@@ -25,6 +25,7 @@ struct AuthGateView: View {
                     .background(Color.secondary.opacity(0.08))
             } else if authManager.canUseApp {
                 AppNavigation()
+                    .presentsReauthentication()
             } else if showsIntro {
                 IntroView(onFinished: { hasSeenIntro = true })
                     .transition(.opacity)

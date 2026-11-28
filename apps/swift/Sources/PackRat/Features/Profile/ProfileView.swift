@@ -120,6 +120,21 @@ struct ProfileView: View {
 
             tripStatsSection
 
+            if authManager.isSignInExpired {
+                Section {
+                    Label {
+                        Text("Sign in to sync your changes.")
+                    } icon: {
+                        Image(systemName: "person.crop.circle.badge.exclamationmark")
+                            .foregroundStyle(.orange)
+                    }
+                    .accessibilityIdentifier("profile_sign_in_to_sync")
+                    SignInToSyncButton()
+                } footer: {
+                    Text("Your packs and trips keep working on this device. Your changes sync once you sign in.")
+                }
+            }
+
             Section("Account Info") {
                 LabeledContent("Email") {
                     Text(authManager.currentUser?.email ?? "")

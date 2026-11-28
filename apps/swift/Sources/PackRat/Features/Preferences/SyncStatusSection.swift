@@ -36,7 +36,9 @@ struct SyncStatusSection: View {
         let failed = outbox.failedCount
         let isFlushing = outbox.isFlushing
 
-        if authManager.isAuthenticated {
+        if authManager.isSignInExpired {
+            expiredSection(pending: pending)
+        } else if authManager.isAuthenticated {
             accountSection(
                 isConnected: isConnected, pending: pending, failed: failed, isFlushing: isFlushing
             )
@@ -113,6 +115,49 @@ struct SyncStatusSection: View {
         \(base) Sign in to sync them to an account and reach them from other \
         devices — the \(subject) uploaded automatically when you do.
         """
+    }
+
+    // MARK: - Expired
+
+    /// The account is still signed in on this device, but the server turned its
+    /// sign-in down, so sync is paused. Quiet rather than alarming: nothing is
+    /// lost, and the one action that resumes sync sits right here.
+    @ViewBuilder
+    private func expiredSection(pending: Int) -> some View {
+        Section {
+            statusLabel(
+                "Sign in to sync your changes.",
+                symbol: "person.crop.circle.badge.exclamationmark",
+                tint: .orange
+            )
+
+            if pending > 0 {
+                LabeledContent("Waiting to Sync") {
+                    Text(pending == 1 ? "1 change" : "\(pending) changes")
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityIdentifier("sync_expired_pending")
+            }
+
+            if let lastSyncedAt = outbox.lastSyncedAt {
+                LabeledContent("Last Synced") {
+                    Text(lastSyncedAt, format: .relative(presentation: .named))
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityIdentifier("sync_last_synced")
+            }
+
+            SignInToSyncButton()
+        } header: {
+            Text("Sync")
+        } footer: {
+            Text(
+                pending > 0
+                    ? "Your changes are saved on this device. They sync as soon as you sign in."
+                    : "Everything you do is saved on this device and syncs as soon as you sign in."
+            )
+        }
+        .task { outbox.refreshCounts(modelContext) }
     }
 
     // MARK: - Signed in

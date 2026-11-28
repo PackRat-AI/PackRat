@@ -193,6 +193,16 @@ private struct AppNavigationContent: View {
             .onOpenURL { url in
                 appState.apply(DeepLink.parse(url))
             }
+            // A guest's packs and trips just joined this account; show them
+            // from the cache now rather than after the upload round-trips.
+            .onReceive(NotificationCenter.default.publisher(for: .accountDataChanged)) { _ in
+                Task {
+                    appState.packsVM.isCacheLoaded = false
+                    appState.tripsVM.isCacheLoaded = false
+                    await appState.packsVM.load(context: modelContext)
+                    await appState.tripsVM.load(context: modelContext)
+                }
+            }
             .modifier(PostLinkPresenter(appState: appState))
             #if os(iOS) || os(macOS)
             // The alert badge has to be right before the user has been
@@ -660,6 +670,19 @@ private struct AppNavigationContent: View {
                         .font(.caption.bold())
                         .lineLimit(1)
                 }
+                if authManager.isSignInExpired {
+                    Button {
+                        ReauthCoordinator.shared.present()
+                    } label: {
+                        Label("Sign in to sync", systemImage: "exclamationmark.circle.fill")
+                            .labelStyle(.titleAndIcon)
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("sidebar_sign_in_to_sync")
+                }
             }
             .help(email)
             Spacer()
@@ -690,6 +713,13 @@ private struct AppNavigationContent: View {
                 // offering to undo something that never happened. Mirror the
                 // affordance ProfileView's guest branch already uses, and
                 // which the menu-bar command already guards on.
+                if authManager.isSignInExpired {
+                    Button {
+                        ReauthCoordinator.shared.present()
+                    } label: {
+                        Label("Sign In to Sync", systemImage: "person.crop.circle.badge.checkmark")
+                    }
+                }
                 if authManager.isAuthenticated {
                     Button("Sign Out", role: .destructive) {
                         Task { try? await authManager.logout() }
