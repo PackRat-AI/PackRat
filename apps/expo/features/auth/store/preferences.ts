@@ -2,7 +2,7 @@ import { observable, syncState } from '@legendapp/state';
 import { synced, syncObservable } from '@legendapp/state/sync';
 import type { UserPreferences } from '@packrat/schemas/users';
 import * as Sentry from '@sentry/react-native';
-import { isAuthed } from 'expo-app/features/auth/store';
+import { canSync } from 'expo-app/features/auth/store';
 import { apiClient } from 'expo-app/lib/api/packrat';
 import { persistPlugin } from 'expo-app/lib/persist-plugin';
 
@@ -17,8 +17,8 @@ syncObservable(
       plugin: persistPlugin,
       name: PREFERENCES_PERSIST_KEY,
     },
-    waitFor: isAuthed,
-    waitForSet: isAuthed,
+    waitFor: canSync,
+    waitForSet: canSync,
     retry: {
       infinite: true,
       backoff: 'exponential',

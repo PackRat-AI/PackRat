@@ -5,6 +5,7 @@ import {
   showSignOutPromptAtom,
   suppressSignOutNavAtom,
 } from 'expo-app/features/auth/atoms/authAtoms';
+import { reloadApp, restoreGuestData } from 'expo-app/features/auth/lib/accountSwitch';
 import AsyncStorage from 'expo-app/lib/asyncStorage';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { router } from 'expo-router';
@@ -39,6 +40,11 @@ export function SignOutPrompt() {
             setIsSignOutRedirecting(false);
             setSuppressSignOutNav(false);
             await AsyncStorage.setItem('skipped_login', 'true');
+            // Guest data kept separate at an earlier sign-in comes back; the stores must re-read it.
+            if (restoreGuestData()) {
+              await reloadApp();
+              return;
+            }
             router.replace('/');
           },
         },

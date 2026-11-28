@@ -1,6 +1,6 @@
 import { createApiClient } from '@packrat/api-client';
-import { store } from 'expo-app/atoms/store';
-import { needsReauthAtom } from 'expo-app/features/auth/atoms/authAtoms';
+import { SessionExpiredError, verifySession } from 'expo-app/features/auth/lib/session';
+import { sessionExpired } from 'expo-app/features/auth/store';
 import { getApiBaseUrl } from 'expo-app/lib/api/getBaseUrl';
 import { authClient, parseSessionToken } from 'expo-app/lib/auth-client';
 import * as SecureStore from 'expo-app/lib/secureStore';
@@ -41,8 +41,13 @@ export async function getSessionToken(): Promise<string | null> {
 export const apiClient = createApiClient({
   baseUrl: getApiBaseUrl(),
   auth: {
-    getAccessToken: getSessionToken,
-    // Better Auth has no separate refresh-token endpoint; the 7-day session
+    // While the sign-in has lapsed, fail before the request leaves the device: sync keeps its
+    // pending changes and retries locally, and nothing hammers the API with doomed requests.
+    getAccessToken: () => {
+      if (sessionExpired.peek()) throw new SessionExpiredError();
+      return getSessionToken();
+    },
+    // Better Auth has no separate refresh-token endpoint; the 60-day sliding session
     // token is the only credential. Returning null here is intentional.
     getRefreshToken: () => null,
     onAccessTokenRefreshed: () => {},
@@ -50,11 +55,8 @@ export const apiClient = createApiClient({
       cachedToken = null;
       cachedTokenExpiresAt = 0;
       pendingTokenRequest = null;
-      // 401 can be transient; verify the session is really gone before
-      // bouncing the user.
-      const { data } = await authClient.getSession();
-      if (data?.session) return;
-      store.set(needsReauthAtom, true);
+      // A 401 alone proves nothing; re-check, try a silent sign-in, and only then pause sync.
+      await verifySession();
     },
   },
 });

@@ -3,7 +3,7 @@ import { syncObservable } from '@legendapp/state/sync';
 import { syncedCrud } from '@legendapp/state/sync-plugins/crud';
 import { isRemoteUrl } from '@packrat/guards';
 import { PackItemSchema, PackWithWeightsSchema } from '@packrat/schemas/packs';
-import { isAuthed } from 'expo-app/features/auth/store';
+import { canSync } from 'expo-app/features/auth/store';
 import { apiClient } from 'expo-app/lib/api/packrat';
 import { persistPlugin } from 'expo-app/lib/persist-plugin';
 import ImageCacheManager from 'expo-app/lib/utils/ImageCacheManager';
@@ -64,8 +64,8 @@ syncObservable(
       retrySync: true,
       name: 'packItems',
     },
-    waitFor: isAuthed,
-    waitForSet: isAuthed,
+    waitFor: canSync,
+    waitForSet: canSync,
     retry: {
       infinite: true, // Keep retrying until it saves
       backoff: 'exponential',

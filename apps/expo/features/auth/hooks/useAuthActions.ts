@@ -1,8 +1,26 @@
 import { asBoolean, asString } from '@packrat/guards';
+import { showAlert } from '@packrat/ui/src/alert-host';
 import { safeJsonParse } from '@packrat/utils';
 import * as Sentry from '@sentry/react-native';
+import {
+  accountHasDormantData,
+  askAboutGuestData,
+  confirmAccountSwitch,
+  consumeJustSignedUp,
+  currentLocalOwner,
+  markJustSignedUp,
+  switchAccount,
+} from 'expo-app/features/auth/lib/accountSwitch';
 import { AuthClientError, toAuthError } from 'expo-app/features/auth/lib/authErrors';
+import { markSessionRestored, setAuthMethod } from 'expo-app/features/auth/lib/session';
 import { userStore } from 'expo-app/features/auth/store';
+import {
+  clearActivePartition,
+  GUEST_OWNER,
+  isNewAccount,
+  planSignIn,
+} from 'expo-app/features/auth/utils/accountPartitions';
+import type { AuthMethod } from 'expo-app/features/auth/utils/sessionHealth';
 import type { User } from 'expo-app/features/profile/types';
 import { resetSafetyCheckIn } from 'expo-app/features/safety-check-in';
 import * as AppleAuthentication from 'expo-app/lib/appleAuthentication';
@@ -19,7 +37,6 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import {
   isLoadingAtom,
   isSignOutRedirectingAtom,
-  needsReauthAtom,
   redirectToAtom,
   suppressSignOutNavAtom,
 } from '../atoms/authAtoms';
@@ -57,38 +74,141 @@ function mapToUser(raw: Record<string, unknown>): User {
   };
 }
 
+type SignInOptions = {
+  /** Navigate to the stored redirect after signing in. The in-app sign-in sheet stays put. */
+  redirectAfter?: boolean;
+  /** Lock the sign-in to this account ("Continue as"). */
+  expectedUserId?: string;
+};
+
 export function useAuthActions() {
   const setIsLoading = useSetAtom(isLoadingAtom);
   const setIsSignOutRedirecting = useSetAtom(isSignOutRedirectingAtom);
   const redirectTo = useAtomValue(redirectToAtom);
-  const setNeedsReauth = useSetAtom(needsReauthAtom);
   const setSuppressSignOutNav = useSetAtom(suppressSignOutNavAtom);
 
   const clearLocalData = async () => {
     queryClient.clear();
-    const allKeys = await Storage.getAllKeys();
-    await Promise.all(allKeys.map((key) => Storage.removeItem(key)));
+    // Only this account's data; other accounts' dormant data and kept-separate guest data stay.
+    clearActivePartition(Storage);
     await AsyncStorage.clear();
     await ImageCacheManager.clearCache();
   };
 
-  const applySession = (user: Record<string, unknown>) => {
-    const mappedUser = mapToUser(user);
-    userStore.set(mappedUser);
+  const applySession = ({
+    user,
+    method,
+    redirectAfter,
+  }: {
+    user: User;
+    method: AuthMethod;
+    redirectAfter: boolean;
+  }) => {
+    userStore.set(user);
+    setAuthMethod(method);
 
     // Identify the user in Sentry so all subsequent events are tagged.
     Sentry.setUser({
-      id: mappedUser.id,
-      email: mappedUser.email,
-      username: `${mappedUser.firstName} ${mappedUser.lastName}`.trim(),
+      id: user.id,
+      email: user.email,
+      username: `${user.firstName} ${user.lastName}`.trim(),
     });
 
-    setNeedsReauth(false);
+    // Same account back: sync resumes and pending local changes upload.
+    markSessionRestored();
     setIsSignOutRedirecting(false);
-    redirect(redirectTo);
+    if (redirectAfter) redirect(redirectTo);
   };
 
-  const signIn = async ({ email, password }: { email: string; password: string }) => {
+  /**
+   * Decides what a successful sign-in does with the data already on the device, then applies it.
+   * Returns false when the user backed out of switching accounts; that sign-in is undone.
+   */
+  const completeSignIn = async ({
+    rawUser,
+    method,
+    redirectAfter = true,
+    expectedUserId,
+  }: {
+    rawUser: Record<string, unknown>;
+    method: AuthMethod;
+    redirectAfter?: boolean;
+    /** Set by "Continue as": the sign-in must land on this account or it is undone. */
+    expectedUserId?: string;
+  }): Promise<boolean> => {
+    const user = mapToUser(rawUser);
+    if (expectedUserId && user.id !== expectedUserId) {
+      await abandonSignIn(method);
+      showAlert({
+        title: t('auth.wrongAccountTitle'),
+        message: t('auth.wrongAccountMessage', { email: userStore.peek()?.email ?? '' }),
+      });
+      return false;
+    }
+    const owner = currentLocalOwner();
+    const plan = planSignIn({
+      owner,
+      userId: user.id,
+      isNew: isNewAccount({
+        createdAt: user.createdAt,
+        now: Date.now(),
+        justSignedUp: consumeJustSignedUp(),
+      }),
+    });
+    Sentry.addBreadcrumb({
+      category: 'auth',
+      message: 'Sign-in ownership plan',
+      level: 'info',
+      data: { action: plan.action, method },
+    });
+
+    switch (plan.action) {
+      case 'continue':
+      case 'adoptGuestData':
+        applySession({ user, method, redirectAfter });
+        return true;
+      case 'confirmSwitch': {
+        const confirmed = await confirmAccountSwitch(userStore.peek()?.email ?? '');
+        if (!confirmed) {
+          await abandonSignIn(method);
+          return false;
+        }
+        await switchAccount({ fromOwner: plan.previousUserId, user, method });
+        return true;
+      }
+      case 'askAboutGuestData': {
+        const choice = await askAboutGuestData();
+        if (choice === 'separate') {
+          await switchAccount({ fromOwner: GUEST_OWNER, user, method });
+        } else if (accountHasDormantData(user.id)) {
+          await switchAccount({ fromOwner: GUEST_OWNER, user, method, mergeIntoTarget: true });
+        } else {
+          applySession({ user, method, redirectAfter });
+        }
+        return true;
+      }
+    }
+  };
+
+  /** Undoes a sign-in the user declined to switch to; the device's data stays as it was. */
+  const abandonSignIn = async (method: AuthMethod) => {
+    try {
+      if (method === 'google' && GoogleSignin.hasPreviousSignIn()) await GoogleSignin.signOut();
+      await authClient.signOut();
+    } catch (error) {
+      Sentry.captureException(error, { tags: { auth_action: 'abandon_sign_in' } });
+    }
+  };
+
+  const signIn = async ({
+    email,
+    password,
+    redirectAfter = true,
+    expectedUserId,
+  }: {
+    email: string;
+    password: string;
+  } & SignInOptions): Promise<boolean> => {
     setIsLoading(true);
     Sentry.addBreadcrumb({
       category: 'auth',
@@ -99,8 +219,13 @@ export function useAuthActions() {
     try {
       const { data, error } = await authClient.signIn.email({ email, password });
       if (error) throw toAuthError({ source: error, fallback: 'Sign in failed' });
-      applySession(data.user as Record<string, unknown>); // safe-cast: Better Auth user type omits additionalFields; role/preferredWeightUnit present at runtime
       Sentry.addBreadcrumb({ category: 'auth', message: 'Email sign in succeeded', level: 'info' });
+      return await completeSignIn({
+        rawUser: data.user as Record<string, unknown>, // safe-cast: Better Auth user type omits additionalFields; role/preferredWeightUnit present at runtime
+        method: 'email',
+        redirectAfter,
+        expectedUserId,
+      });
     } catch (error) {
       Sentry.captureException(error, {
         tags: { auth_method: 'email', auth_action: 'sign_in' },
@@ -117,7 +242,10 @@ export function useAuthActions() {
     }
   };
 
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = async ({
+    redirectAfter = true,
+    expectedUserId,
+  }: SignInOptions = {}): Promise<boolean> => {
     setIsLoading(true);
     Sentry.addBreadcrumb({ category: 'auth', message: 'Google sign in attempt', level: 'info' });
     try {
@@ -133,13 +261,19 @@ export function useAuthActions() {
       });
       if (error) throw toAuthError({ source: error, fallback: t('auth.failedToSignInWithGoogle') });
       if (data && 'user' in data && data.user) {
-        applySession(data.user as Record<string, unknown>); // safe-cast: Better Auth user type omits additionalFields; role/preferredWeightUnit present at runtime
         Sentry.addBreadcrumb({
           category: 'auth',
           message: 'Google sign in succeeded',
           level: 'info',
         });
+        return await completeSignIn({
+          rawUser: data.user as Record<string, unknown>, // safe-cast: Better Auth user type omits additionalFields; role/preferredWeightUnit present at runtime
+          method: 'google',
+          redirectAfter,
+          expectedUserId,
+        });
       }
+      return false;
     } catch (error) {
       if (isErrorWithCode(error) && error.code === statusCodes.SIGN_IN_CANCELLED) {
         Sentry.addBreadcrumb({
@@ -176,7 +310,10 @@ export function useAuthActions() {
     }
   };
 
-  const signInWithApple = async () => {
+  const signInWithApple = async ({
+    redirectAfter = true,
+    expectedUserId,
+  }: SignInOptions = {}): Promise<boolean> => {
     setIsLoading(true);
     Sentry.addBreadcrumb({ category: 'auth', message: 'Apple sign in attempt', level: 'info' });
     try {
@@ -196,13 +333,19 @@ export function useAuthActions() {
       });
       if (error) throw toAuthError({ source: error, fallback: 'Apple sign in failed' });
       if (data && 'user' in data && data.user) {
-        applySession(data.user as Record<string, unknown>); // safe-cast: Better Auth user type omits additionalFields; role/preferredWeightUnit present at runtime
         Sentry.addBreadcrumb({
           category: 'auth',
           message: 'Apple sign in succeeded',
           level: 'info',
         });
+        return await completeSignIn({
+          rawUser: data.user as Record<string, unknown>, // safe-cast: Better Auth user type omits additionalFields; role/preferredWeightUnit present at runtime
+          method: 'apple',
+          redirectAfter,
+          expectedUserId,
+        });
       }
+      return false;
     } catch (error) {
       Sentry.captureException(error, {
         tags: { auth_method: 'apple', auth_action: 'sign_in' },
@@ -244,6 +387,7 @@ export function useAuthActions() {
       const name = [firstName, lastName].filter(Boolean).join(' ') || email;
       const { error } = await authClient.signUp.email({ email, password, name });
       if (error) throw toAuthError({ source: error, fallback: 'Sign up failed' });
+      markJustSignedUp();
       Sentry.addBreadcrumb({
         category: 'auth',
         message: 'Email sign up succeeded',
@@ -289,9 +433,9 @@ export function useAuthActions() {
       console.error('Sign out error:', error);
     } finally {
       userStore.set(null);
+      markSessionRestored();
       await resetSafetyCheckIn();
       await clearLocalData();
-      setNeedsReauth(false);
       // isLoadingAtom intentionally left true — the caller (profile/handleSignOut)
       // shows a post-sign-out Alert and is responsible for clearing it and
       // navigating (either to '/' for guest mode or to /auth via releasing
@@ -363,7 +507,10 @@ export function useAuthActions() {
 
     const session = await authClient.getSession();
     if (session.data?.user) {
-      applySession(session.data.user as Record<string, unknown>); // safe-cast: Better Auth user type omits additionalFields; role/preferredWeightUnit present at runtime
+      await completeSignIn({
+        rawUser: session.data.user as Record<string, unknown>, // safe-cast: Better Auth user type omits additionalFields; role/preferredWeightUnit present at runtime
+        method: 'email',
+      });
     }
     return data;
   };
