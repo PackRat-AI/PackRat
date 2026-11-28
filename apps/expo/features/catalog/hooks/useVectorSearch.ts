@@ -30,6 +30,7 @@ export const useVectorSearch = ({ query, limit }: { query: string; limit?: numbe
 
   return useQuery({
     queryKey: ['vectorSearch', query],
+    meta: { requiresSession: true },
     enabled: isQueryEnabledWithAccessToken && !!query && query.length > 0,
     queryFn: () => vectorSearchApi({ query, limit }),
   });

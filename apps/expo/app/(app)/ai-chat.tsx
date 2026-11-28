@@ -35,6 +35,7 @@ import { createLocalTools } from 'expo-app/features/ai/lib/tools';
 import { useSpeedUnit } from 'expo-app/features/auth/hooks/useSpeedUnit';
 import { useTemperatureUnit } from 'expo-app/features/auth/hooks/useTemperatureUnit';
 import { useWeightUnit } from 'expo-app/features/auth/hooks/useWeightUnit';
+import { ensureSessionForAction } from 'expo-app/features/auth/lib/session';
 import { useCreatePackItem } from 'expo-app/features/packs/hooks/useCreatePackItem';
 import { getPackItems, packItemsStore } from 'expo-app/features/packs/store/packItems';
 import { packsStore } from 'expo-app/features/packs/store/packs';
@@ -500,6 +501,9 @@ export default function AIChat() {
       return;
     }
 
+    // The cloud assistant needs the server; while the sign-in has lapsed, ask to sign in instead.
+    if (transportKey === 'remote' && !ensureSessionForAction()) return;
+
     setLastUserMessage(messageText);
     setPreviousMessages(messages);
     sendMessage({ text: messageText });
@@ -508,6 +512,7 @@ export default function AIChat() {
   };
 
   const handleRetry = () => {
+    if (transportKey === 'remote' && !ensureSessionForAction()) return;
     setMessages(previousMessages);
     sendMessage({ text: lastUserMessage });
   };
