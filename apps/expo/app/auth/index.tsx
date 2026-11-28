@@ -4,11 +4,7 @@ import { showAlert } from '@packrat/ui/src/alert-host';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
-import {
-  isLoadingAtom,
-  needsReauthAtom,
-  redirectToAtom,
-} from 'expo-app/features/auth/atoms/authAtoms';
+import { isLoadingAtom, redirectToAtom } from 'expo-app/features/auth/atoms/authAtoms';
 import { useAuth } from 'expo-app/features/auth/hooks/useAuth';
 import { AuthClientError } from 'expo-app/features/auth/lib/authErrors';
 import { IntroScreen, useIntroSeen } from 'expo-app/features/intro';
@@ -18,7 +14,7 @@ import { isErrorWithCode, statusCodes } from 'expo-app/lib/googleSignin';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { Link, router, useLocalSearchParams } from 'expo-router';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useSetAtom } from 'jotai';
 import * as React from 'react';
 import { Image, Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -44,7 +40,6 @@ export default function AuthIndexScreen() {
     showSignInCopy,
     showSkipLoginBtn,
   } = useLocalSearchParams<RouteParams>();
-  const needsReauth = useAtomValue(needsReauthAtom);
   const enableOAuth = useFeatureFlag('enableOAuth');
   const enableIntro = useFeatureFlag('enableIntroScreens');
   const { hasSeen: hasSeenIntro, markSeen: markIntroSeen } = useIntroSeen();
@@ -124,10 +119,6 @@ export default function AuthIndexScreen() {
               <Text className="ios:font-extrabold text-center text-3xl font-medium">
                 {t('auth.loginRequired')}
               </Text>
-            ) : needsReauth ? (
-              <Text className="ios:font-extrabold text-center text-3xl font-medium">
-                {t('auth.resumeSync')}
-              </Text>
             ) : (
               <>
                 <Text className="ios:font-extrabold text-center text-3xl font-medium">
@@ -144,13 +135,11 @@ export default function AuthIndexScreen() {
               </Text>
             )}
           </View>
-          {!needsReauth && (
-            <Link href="/auth/(create-account)" asChild>
-              <Button size={Platform.select({ ios: 'lg', default: 'md' })}>
-                <Text>{t('auth.signUpFree')}</Text>
-              </Button>
-            </Link>
-          )}
+          <Link href="/auth/(create-account)" asChild>
+            <Button size={Platform.select({ ios: 'lg', default: 'md' })}>
+              <Text>{t('auth.signUpFree')}</Text>
+            </Button>
+          </Link>
           {enableOAuth && (
             <>
               <Button
@@ -185,9 +174,7 @@ export default function AuthIndexScreen() {
               variant={showSkipLoginBtn === 'true' ? 'tonal' : 'plain'}
               size={Platform.select({ ios: 'lg', default: 'md' })}
             >
-              <Text className="text-primary">
-                {needsReauth ? t('auth.signInWithEmail') : t('auth.signIn')}
-              </Text>
+              <Text className="text-primary">{t('auth.signIn')}</Text>
             </Button>
           </Link>
 

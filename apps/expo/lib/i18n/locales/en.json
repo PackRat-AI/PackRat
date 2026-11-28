@@ -65,7 +65,6 @@
   },
   "auth": {
     "signIn": "Sign In",
-    "signInWithEmail": "Sign in with email",
     "signInRequired": "Sign in to use cloud mode",
     "signUp": "Sign Up",
     "signOut": "Sign Out",
@@ -161,9 +160,7 @@
     "failedToDeleteAccount": "Failed to delete account",
     "failedToSendCode": "Failed to send verification code",
     "loginFailed": "Login Failed",
-    "invalidEmailOrPassword": "Invalid email or password",
-    "resumeSync": "Resume Sync",
-    "syncPaused": "Sync paused — please sign in again."
+    "invalidEmailOrPassword": "Invalid email or password"
   },
   "profile": {
     "profile": "Profile",
