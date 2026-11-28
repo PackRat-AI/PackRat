@@ -9,7 +9,6 @@ struct PacksListView: View {
     @State private var needsRefresh = false
     @State private var isExplore = false
     @State private var selectedCategory: PackCategory? = nil
-    @State private var publicPacks: [Pack] = []
     @State private var isLoadingPublic = false
     @State private var packPendingDeletion: Pack?
     @State private var showingDeleteConfirmation = false
@@ -23,7 +22,7 @@ struct PacksListView: View {
     #endif
 
     private var displayedPacks: [Pack] {
-        let base = isExplore ? publicPacks : viewModel.filteredPacks
+        let base = isExplore ? viewModel.publicPacks : viewModel.filteredPacks
         guard let cat = selectedCategory else { return base }
         return base.filter { $0.category == cat }
     }
@@ -37,7 +36,7 @@ struct PacksListView: View {
                     ProgressView("Loading packs…").frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let error = viewModel.error, viewModel.packs.isEmpty, !isExplore {
                     ErrorView(error, retry: { await viewModel.load(context: modelContext) })
-                } else if isLoadingPublic && publicPacks.isEmpty {
+                } else if isLoadingPublic && viewModel.publicPacks.isEmpty {
                     ProgressView("Loading…").frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if displayedPacks.isEmpty && !viewModel.searchText.isEmpty {
                     ContentUnavailableView.search(text: viewModel.searchText)
@@ -92,7 +91,7 @@ struct PacksListView: View {
         }
         .onChange(of: isExplore) { _, explore in
             selectedCategory = nil
-            if explore && publicPacks.isEmpty { Task { await loadPublic() } }
+            if explore && viewModel.publicPacks.isEmpty { Task { await loadPublic() } }
         }
         .sheet(isPresented: $showingCreateSheet) {
             PackFormView(viewModel: viewModel)
@@ -270,10 +269,7 @@ struct PacksListView: View {
     private func loadPublic() async {
         isLoadingPublic = true
         defer { isLoadingPublic = false }
-        do {
-            publicPacks = try await viewModel.service.listPacks(page: 1, limit: 30, includePublic: true)
-                .activePacks
-        } catch { }
+        await viewModel.loadPublicPacks()
     }
 }
 
