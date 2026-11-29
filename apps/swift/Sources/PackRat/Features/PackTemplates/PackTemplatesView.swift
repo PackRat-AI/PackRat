@@ -444,23 +444,14 @@ struct PackTemplateDetailView: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.weightUnit) private var weightUnit
-    @Environment(AppState.self) private var appState
     @State private var showingApplySheet = false
     @State private var showingEditTemplate = false
     @State private var showingAddItem = false
     @State private var editingItem: PackTemplateItem?
-    /// The pack a template was just applied to, pushed onto this stack on
-    /// iPhone so the result is the confirmation (no toast).
+    /// The pack a template was just applied to, pushed onto this stack so
+    /// the result is the confirmation (no toast).
     @State private var appliedPackId: String?
     @State private var applyCount = 0
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    private var isCompact: Bool {
-        horizontalSizeClass == .compact && UIDevice.current.userInterfaceIdiom == .phone
-    }
-    #else
-    private var isCompact: Bool { false }
-    #endif
 
     // Reactive: reads from viewModel so updates propagate live
     private var currentTemplate: PackTemplate {
@@ -546,16 +537,11 @@ struct PackTemplateDetailView: View {
         .task { if packsVM.packs.isEmpty { await packsVM.load(context: modelContext) } }
     }
 
-    /// Lands the user in the pack they just filled. iPhone pushes it onto the
-    /// templates stack (Back returns here); the split layouts select it in the
-    /// Packs column, the same way choosing it from the sidebar would.
+    /// Lands the user in the pack they just filled by pushing it onto this
+    /// template's stack, so Back returns to the template and the Templates
+    /// list keeps its place (switching to the Packs section lost it).
     private func openPack(_ pack: Pack) {
-        if isCompact {
-            appliedPackId = pack.id
-        } else {
-            appState.selectedPackId = pack.id
-            appState.navItem = .packs
-        }
+        appliedPackId = pack.id
     }
 
     @ToolbarContentBuilder
