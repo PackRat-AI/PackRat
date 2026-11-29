@@ -46,14 +46,6 @@ struct CatalogItemDetailView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("Add to Pack", systemImage: "plus.circle") {
-                    showingAddToPack = true
-                }
-                .accessibilityIdentifier("catalog_detail_add_to_pack_button")
-            }
-        }
         .sheet(isPresented: $showingAddToPack) {
             AddCatalogItemToPackSheet(item: item, packsViewModel: packsViewModel)
         }
@@ -138,6 +130,17 @@ struct CatalogItemDetailView: View {
                     }
                 }
             }
+
+            Button {
+                showingAddToPack = true
+            } label: {
+                Label("Add to Pack", systemImage: "plus.circle")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .padding(.top, 4)
+            .accessibilityIdentifier("catalog_detail_add_to_pack_button")
 
             if !item.productUrl.isEmpty, let url = URL(string: item.productUrl) {
                 Link(destination: url) {
