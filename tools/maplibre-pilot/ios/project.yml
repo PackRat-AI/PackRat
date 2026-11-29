@@ -1,0 +1,31 @@
+name: PackRatMapLibrePilot
+packages:
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution.git
+    exactVersion: 7.1.0
+targets:
+  PackRatMapLibrePilot:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - Sources
+      - path: ../shared/day.json
+        buildPhase: resources
+      - path: ../shared/night.json
+        buildPhase: resources
+      - path: ../shared/vector.json
+        buildPhase: resources
+      - path: ../../../scripts/offline-maps/fixtures/synthetic.pmtiles
+        buildPhase: resources
+    dependencies:
+      - package: MapLibre
+        product: MapLibre
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.packrat.dev.maplibre-pilot
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: PackRat Map Pilot
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
