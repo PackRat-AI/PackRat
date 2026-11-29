@@ -113,6 +113,14 @@ actor APIClient {
         return data
     }
 
+    /// Sends with a specific bearer token instead of the stored one — for ending
+    /// a sign-in this device is not keeping.
+    func sendDiscarding(_ endpoint: some APIEndpoint, usingToken token: String) async throws {
+        let request = try buildRequest(endpoint, sessionToken: token)
+        let (data, response) = try await dataWithTransientRetry(for: request)
+        try validateStatus(response, data: data)
+    }
+
     func sendDiscarding(_ endpoint: some APIEndpoint) async throws {
         let token = KeychainService.shared.sessionToken
         let request = try buildRequest(endpoint, sessionToken: token)

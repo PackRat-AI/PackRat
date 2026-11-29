@@ -304,8 +304,9 @@ final class AuthManager {
             try await loginWithSocialIDToken(provider: .google, token: token, expecting: expected)
             AuthTelemetry.breadcrumb("Silent Google restore succeeded")
             return true
-        } catch is SignInAccountMismatch {
+        } catch let mismatch as SignInAccountMismatch {
             AuthTelemetry.breadcrumb("Silent Google restore found a different account")
+            await endUnkeptSignIn(mismatch.result)
             return false
         } catch {
             // Google having nothing to restore, or being offline, is expected.
@@ -598,6 +599,21 @@ final class AuthManager {
         ReauthCoordinator.shared.signInRestored()
         OutboxService.shared.refreshCounts(context)
         Task { @MainActor in await OutboxService.shared.flush(context: context) }
+    }
+
+    /// Ends a sign-in for another account that this device is not keeping —
+    /// the person declined to switch, or a silent restore found someone else.
+    /// Best-effort: the local copy is already gone either way.
+    func endUnkeptSignIn(_ result: SignInResult) async {
+        guard let token = result.token else { return }
+        AuthTelemetry.breadcrumb("Ending a sign-in this device is not keeping")
+        do {
+            try await apiClient.sendDiscarding(Endpoint(.post, "/api/auth/sign-out"), usingToken: token)
+        } catch is CancellationError {
+            return
+        } catch {
+            AuthTelemetry.capture(error, action: "endUnkeptSignIn")
+        }
     }
 
     /// Guest data goes straight into a brand-new account. Signing into an

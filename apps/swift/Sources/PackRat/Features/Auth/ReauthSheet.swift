@@ -79,6 +79,7 @@ struct ReauthSheet: View {
         .frame(width: 440, height: 520)
         #endif
         .interactiveDismissDisabled(isLoading)
+        .onDisappear { declineMismatch() }
         .onChange(of: authManager.isSignInExpired) { _, expired in
             if !expired { dismiss() }
         }
@@ -93,10 +94,10 @@ struct ReauthSheet: View {
         }
         .alert(
             "Switch to \(mismatch?.user.email ?? "this account")?",
-            isPresented: Binding(get: { mismatch != nil }, set: { if !$0 { mismatch = nil } })
+            isPresented: Binding(get: { mismatch != nil }, set: { if !$0 { declineMismatch() } })
         ) {
             Button("Switch Account") { confirmMismatchSwitch() }
-            Button("Cancel", role: .cancel) { mismatch = nil }
+            Button("Cancel", role: .cancel) { declineMismatch() }
         } message: {
             Text(mismatchWarning)
         }
@@ -259,6 +260,14 @@ struct ReauthSheet: View {
                 self.error = error.localizedDescription
             }
         }
+    }
+
+    /// Keeps the expired account and ends the other account's new sign-in on
+    /// the server, so it is not left open with nobody holding it.
+    private func declineMismatch() {
+        guard let result = mismatch else { return }
+        mismatch = nil
+        Task { await authManager.endUnkeptSignIn(result) }
     }
 
     private func confirmMismatchSwitch() {
