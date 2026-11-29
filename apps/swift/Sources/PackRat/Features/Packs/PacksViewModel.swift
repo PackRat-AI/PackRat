@@ -9,6 +9,9 @@ final class PacksViewModel {
     /// Other people's packs shown in Explore. Held here rather than in the list
     /// so the Mac and iPad detail pane and pack windows can resolve them too.
     var publicPacks: [Pack] = []
+    /// The last Explore list any window fetched, so a pack window opened from
+    /// Explore can show its pack at once instead of fetching it again.
+    private static var lastPublicPacks: [Pack] = []
     var isLoading = false
     var isCacheLoaded = false
     var error: String?
@@ -25,6 +28,7 @@ final class PacksViewModel {
     init(service: PackService = .shared, outbox: OutboxService? = nil) {
         self.service = service
         self.outbox = outbox ?? .shared
+        self.publicPacks = Self.lastPublicPacks
     }
 
     var currentPage = 1
@@ -58,6 +62,7 @@ final class PacksViewModel {
         do {
             publicPacks = try await service.listPacks(page: 1, limit: 30, includePublic: true)
                 .activePacks
+            Self.lastPublicPacks = publicPacks
         } catch {}
     }
 
@@ -165,6 +170,7 @@ final class PacksViewModel {
     func reset(context: ModelContext? = nil) {
         packs = []
         publicPacks = []
+        Self.lastPublicPacks = []
         isLoading = false
         isCacheLoaded = false
         error = nil

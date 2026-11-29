@@ -6,7 +6,9 @@ struct PackWindowView: View {
     let packId: String
     @Environment(\.modelContext) private var modelContext
     @State private var viewModel = PacksViewModel()
-    @State private var isLoadingPublic = false
+    /// False until the first lookup finishes, so the window shows a loader
+    /// rather than "Pack not found" before it has looked.
+    @State private var hasLookedUp = false
     @Environment(AuthManager.self) private var authManager
 
     private var pack: Pack? {
@@ -15,14 +17,14 @@ struct PackWindowView: View {
 
     var body: some View {
         Group {
-            if viewModel.isLoading || isLoadingPublic {
-                ProgressView("Loading…")
-                    .frame(minWidth: 600, minHeight: 400)
-            } else if let pack {
+            if let pack {
                 // Its own stack so the detail's links can push.
                 NavigationStack {
                     PackDetailView(pack: pack, viewModel: viewModel)
                 }
+            } else if !hasLookedUp {
+                ProgressView("Loading…")
+                    .frame(minWidth: 600, minHeight: 400)
             } else {
                 ContentUnavailableView("Pack not found", systemImage: "backpack")
                     .frame(minWidth: 600, minHeight: 400)
@@ -32,12 +34,12 @@ struct PackWindowView: View {
         // showing the same pack, or a Trip window linking it (#2667).
         .adoptsPackRevisions(into: viewModel)
         .task {
+            defer { hasLookedUp = true }
+            // Opened from Explore with the list already fetched: nothing to load.
+            if viewModel.publicPacks.contains(where: { $0.id == packId }) { return }
             await viewModel.load(context: modelContext)
-            // Not one of the user's packs: it was opened from Explore.
             if viewModel.pack(withId: packId) == nil {
-                isLoadingPublic = true
                 await viewModel.loadPublicPacks()
-                isLoadingPublic = false
             }
         }
     }
