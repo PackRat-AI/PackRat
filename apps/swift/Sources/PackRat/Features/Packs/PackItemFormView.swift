@@ -143,7 +143,7 @@ struct PackItemFormView: View {
         isLoading = true
         error = nil
         let weight = Double(weightText)
-        Task {
+        UserAction.start {
             defer { isLoading = false }
             do {
                 if let item = existingItem {

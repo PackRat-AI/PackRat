@@ -48,7 +48,7 @@ struct FeedView: View {
             }
         }
         .task { if authManager.isAuthenticated && viewModel.posts.isEmpty { await viewModel.load() } }
-        .refreshable { if authManager.isAuthenticated { await viewModel.load(refresh: true) } }
+        .userRefreshable { if authManager.isAuthenticated { await viewModel.load(refresh: true) } }
         .sheet(isPresented: $showingCompose) {
             ComposePostView(viewModel: viewModel)
         }
@@ -171,7 +171,7 @@ struct ScopedPostListView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .task { if viewModel.posts.isEmpty { await viewModel.load() } }
-        .refreshable { await viewModel.load(refresh: true) }
+        .userRefreshable { await viewModel.load(refresh: true) }
         .feedAlerts(viewModel)
         .accessibilityIdentifier(scope == .saved ? "feed_saved_screen" : "feed_tagged_screen")
     }

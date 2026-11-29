@@ -40,7 +40,7 @@ struct ProfileView: View {
         }
         .alert("Delete Account", isPresented: $showingDeleteAccountAlert) {
             Button("Delete Account", role: .destructive) {
-                Task { await deleteAccount() }
+                UserAction.start { await deleteAccount() }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -250,7 +250,7 @@ struct ProfileView: View {
         #if os(iOS)
         .onChange(of: avatarPhotoItem) { _, item in
             guard let item else { return }
-            Task {
+            UserAction.start {
                 defer { avatarPhotoItem = nil }
                 guard let data = try? await item.loadTransferable(type: Data.self),
                       let image = UIImage(data: data) else { return }
@@ -269,7 +269,7 @@ struct ProfileView: View {
             allowsMultipleSelection: false
         ) { result in
             guard let url = try? result.get().first else { return }
-            Task { await uploadAvatar(url: url) }
+            UserAction.start { await uploadAvatar(url: url) }
         }
         #endif
     }
@@ -301,7 +301,7 @@ struct ProfileView: View {
         isSaving = true
         saveError = nil
         saveSuccess = false
-        Task {
+        UserAction.start {
             defer { isSaving = false }
             do {
                 struct UpdateBody: Encodable { let firstName: String; let lastName: String }

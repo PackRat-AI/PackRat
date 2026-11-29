@@ -312,7 +312,7 @@ struct TripFormView: View {
         guard isValid, !isLoading else { return }
         isLoading = true
         error = nil
-        Task {
+        UserAction.start {
             defer { isLoading = false }
             do {
                 // Geocode location if name provided but no coords yet

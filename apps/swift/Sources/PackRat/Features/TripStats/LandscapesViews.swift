@@ -110,7 +110,7 @@ struct LandscapeTripsView: View {
             set: { chosen in
                 var log = trip.log ?? TripLog()
                 log.landscape = chosen
-                Task { await appState.tripsVM.saveLog(log, for: trip.id, context: modelContext) }
+                UserAction.start { await appState.tripsVM.saveLog(log, for: trip.id, context: modelContext) }
             }
         )) {
             Text("Automatic").tag(TripLandscape?.none)

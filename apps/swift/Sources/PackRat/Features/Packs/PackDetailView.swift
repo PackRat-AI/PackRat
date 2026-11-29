@@ -560,7 +560,7 @@ struct PackDetailView: View {
     /// for replay rather than failing at the call site.
     private func deletePack() {
         let packId = currentPack.id
-        Task {
+        UserAction.start {
             await viewModel.deletePack(packId, context: modelContext)
             dismiss()
         }
@@ -583,7 +583,7 @@ struct PackDetailView: View {
 
     private func deleteItem(_ item: PackItem) {
         itemPendingDeletion = nil
-        Task {
+        UserAction.start {
             do {
                 try await viewModel.deleteItem(item.id, from: currentPack.id, context: modelContext)
                 error = nil
@@ -621,7 +621,7 @@ struct PackDetailView: View {
                   let itemId = itemIds.first,
                   let item = items.first(where: { $0.id == itemId }),
                   item.category != category else { return false }
-            Task {
+            UserAction.start {
                 do {
                     try await viewModel.updateItem(
                         itemId, in: currentPack.id,

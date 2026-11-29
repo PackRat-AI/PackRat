@@ -86,13 +86,13 @@ struct PacksListView: View {
             }
         }
         .task { await viewModel.load(context: modelContext) }
-        .refreshable {
+        .userRefreshable {
             if isExplore { await loadPublic() }
             else { await viewModel.load(context: modelContext) }
         }
         .onChange(of: isExplore) { _, explore in
             selectedCategory = nil
-            if explore && publicPacks.isEmpty { Task { await loadPublic() } }
+            if explore && publicPacks.isEmpty { UserAction.start { await loadPublic() } }
         }
         .sheet(isPresented: $showingCreateSheet) {
             PackFormView(viewModel: viewModel)
@@ -110,7 +110,7 @@ struct PacksListView: View {
         .focusedSceneValue(\.newPackAction, $showingCreateSheet)
         .focusedSceneValue(\.refreshAction, $needsRefresh)
         .onChange(of: needsRefresh) { _, new in
-            if new { Task { await viewModel.load(context: modelContext) }; needsRefresh = false }
+            if new { UserAction.start { await viewModel.load(context: modelContext) }; needsRefresh = false }
         }
     }
 
@@ -257,7 +257,7 @@ struct PacksListView: View {
 
     private func deletePack(_ pack: Pack) {
         packPendingDeletion = nil
-        Task {
+        UserAction.start {
             // Deleting never fails at the call site — an unreachable server queues the
             // delete for replay. Failures surface in Settings → Sync.
             await viewModel.deletePack(pack.id, context: modelContext)

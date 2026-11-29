@@ -77,7 +77,7 @@ struct CaptionEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
-                        Task { await save() }
+                        UserAction.start { await save() }
                     } label: {
                         if isSaving {
                             ProgressView().controlSize(.small)

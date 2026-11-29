@@ -53,7 +53,7 @@ struct PostCard: View {
         #endif
         .confirmationDialog("Delete this post?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete Post", role: .destructive) {
-                Task {
+                UserAction.start {
                     do {
                         try await viewModel.deletePost(post)
                     } catch {
@@ -72,7 +72,7 @@ struct PostCard: View {
         ) {
             Button("Block", role: .destructive) {
                 guard let author = post.author else { return }
-                Task { _ = await viewModel.block(author) }
+                UserAction.start { _ = await viewModel.block(author) }
             }
             .accessibilityIdentifier("feed_confirm_block")
         } message: {
@@ -81,7 +81,7 @@ struct PostCard: View {
         .confirmationDialog("Remove your tag?", isPresented: $confirmingRemoveTag, titleVisibility: .visible) {
             Button("Remove Tag", role: .destructive) {
                 guard let myId else { return }
-                Task { await viewModel.removeMyTag(from: post, userId: myId) }
+                UserAction.start { await viewModel.removeMyTag(from: post, userId: myId) }
             }
             .accessibilityIdentifier("feed_confirm_remove_tag")
         } message: {
@@ -136,7 +136,7 @@ struct PostCard: View {
                 Menu {
                     ForEach(FeedReportReason.allCases) { reason in
                         Button(reason.label, systemImage: reason.systemImage) {
-                            Task { _ = await viewModel.report(post, reason: reason) }
+                            UserAction.start { _ = await viewModel.report(post, reason: reason) }
                         }
                         .accessibilityIdentifier("feed_report_reason_\(reason.rawValue)")
                     }
@@ -187,13 +187,13 @@ struct PostCard: View {
 
     private func likeFromPhoto() {
         withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { showingHeartBurst = true }
-        Task {
+        UserAction.start {
             try? await Task.sleep(for: .milliseconds(650))
             withAnimation(.easeOut(duration: 0.2)) { showingHeartBurst = false }
         }
         // Double-tap only ever likes; undoing a like is the heart button's job.
         guard !post.likedByMe else { return }
-        Task { await viewModel.toggleLike(post) }
+        UserAction.start { await viewModel.toggleLike(post) }
     }
 
     // MARK: - Actions
@@ -201,7 +201,7 @@ struct PostCard: View {
     private var actionBar: some View {
         HStack(spacing: 20) {
             Button {
-                Task { await viewModel.toggleLike(post) }
+                UserAction.start { await viewModel.toggleLike(post) }
             } label: {
                 Label("\(post.likeCount)", systemImage: post.likedByMe ? "heart.fill" : "heart")
                     .font(.callout)
@@ -231,7 +231,7 @@ struct PostCard: View {
             Spacer()
 
             Button {
-                Task { await viewModel.toggleSave(post) }
+                UserAction.start { await viewModel.toggleSave(post) }
             } label: {
                 Image(systemName: post.isSaved ? "bookmark.fill" : "bookmark")
                     .font(.callout)

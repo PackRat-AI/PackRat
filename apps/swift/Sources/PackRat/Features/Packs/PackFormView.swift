@@ -99,7 +99,7 @@ struct PackFormView: View {
         guard isValid, !isLoading else { return }
         isLoading = true
         error = nil
-        Task {
+        UserAction.start {
             defer { isLoading = false }
             do {
                 if let pack = existingPack {

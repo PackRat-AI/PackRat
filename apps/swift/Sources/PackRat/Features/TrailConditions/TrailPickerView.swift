@@ -89,7 +89,7 @@ struct ReportTrailPickerView: View {
                     Text(allowsPin ? "Check your connection and try again, or drop a pin." : "Check your connection and try again.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                    Button("Try Again") { Task { await search() } }
+                    Button("Try Again") { UserAction.start { await search() } }
                         .buttonStyle(.bordered)
                 }
                 .padding(.vertical, 4)

@@ -252,7 +252,7 @@ struct WeatherView: View {
             // Pinning the scheme dark for this list matches the chrome to the
             // background it is actually drawn on.
             .environment(\.colorScheme, .dark)
-            .refreshable { await viewModel.refreshAllLocationSummaries() }
+            .userRefreshable { await viewModel.refreshAllLocationSummaries() }
         }
     }
 
@@ -303,7 +303,7 @@ struct WeatherView: View {
                     // grew the user's list every time they looked something up.
                     Button {
                         viewModel.saveLocation(location)
-                        Task { await viewModel.loadSummary(for: location) }
+                        UserAction.start { await viewModel.loadSummary(for: location) }
                     } label: {
                         Image(systemName: isSaved ? "checkmark.circle.fill" : "plus.circle")
                             .font(.title3)

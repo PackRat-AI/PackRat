@@ -309,7 +309,7 @@ struct GoalEditorView: View {
             .confirmationDialog("Delete this goal?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Delete Goal", role: .destructive) {
                     guard let goal else { return }
-                    Task {
+                    UserAction.start {
                         await appState.tripGoalsVM.delete(goal, context: modelContext)
                         dismiss()
                     }
@@ -584,7 +584,7 @@ struct GoalEditorView: View {
                 localCreatedAt: goal?.localCreatedAt
             )
         }
-        Task { await appState.tripGoalsVM.save(next, context: modelContext) }
+        UserAction.start { await appState.tripGoalsVM.save(next, context: modelContext) }
         dismiss()
     }
 }
@@ -677,7 +677,7 @@ struct ComebackCard: View {
                 Picker("Why were you away?", selection: Binding(
                     get: { reason },
                     set: { newValue in
-                        Task {
+                        UserAction.start {
                             await appState.tripGoalsVM.setBreakReason(newValue, comebackTripId: comeback.trip.id, context: modelContext)
                         }
                     }

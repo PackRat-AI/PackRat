@@ -166,7 +166,7 @@ struct PackItemsScanSheet: View {
                 }
                 .onChange(of: photoItem) { _, item in
                     guard let item else { return }
-                    Task {
+                    UserAction.start {
                         defer { photoItem = nil }
                         guard let data = try? await item.loadTransferable(type: Data.self),
                               !data.isEmpty else {
@@ -198,7 +198,7 @@ struct PackItemsScanSheet: View {
 
     private var addButton: some View {
         Button {
-            Task { await addSelected() }
+            UserAction.start { await addSelected() }
         } label: {
             if viewModel.isAdding {
                 ProgressView().controlSize(.small)

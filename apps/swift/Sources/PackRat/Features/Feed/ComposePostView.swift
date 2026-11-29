@@ -86,7 +86,7 @@ struct ComposePostView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
-                        Task { await post() }
+                        UserAction.start { await post() }
                     } label: {
                         if phase == .editing {
                             Text("Post").fontWeight(.semibold)
@@ -366,7 +366,7 @@ struct ComposePostView: View {
                         .listRowInsets(EdgeInsets())
                     if hasContent {
                         Button {
-                            Task { await post() }
+                            UserAction.start { await post() }
                         } label: {
                             Label("Try Again", systemImage: "arrow.clockwise")
                         }

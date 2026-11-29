@@ -112,7 +112,7 @@ struct SeasonSuggestionsView: View {
             Section {
                 TextField("e.g. Yosemite, Pacific Crest Trail…", text: $viewModel.location)
                     .submitLabel(.go)
-                    .onSubmit { Task { await viewModel.load() } }
+                    .onSubmit { UserAction.start { await viewModel.load() } }
                     .accessibilityIdentifier("season_suggestions_location")
             } header: {
                 Text("Destination")
@@ -128,7 +128,7 @@ struct SeasonSuggestionsView: View {
 
             Section {
                 Button {
-                    Task { await viewModel.load() }
+                    UserAction.start { await viewModel.load() }
                 } label: {
                     Label("Get Suggestions", systemImage: "sparkles")
                 }

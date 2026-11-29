@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 
 /// What a failed request says about the account's sign-in.
 enum SignInFailureKind: Equatable {
@@ -53,6 +54,22 @@ enum UserAction {
     /// made by child tasks count as the same action.
     static func run<T>(_ operation: () async throws -> T) async rethrows -> T {
         try await $id.withValue(UUID()) { try await operation() }
+    }
+
+    /// `Task { … }` for work a person started with a tap, toggle, swipe or
+    /// submit. Background work keeps using a plain `Task`.
+    @MainActor
+    @discardableResult
+    static func start(_ operation: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+        Task { @MainActor in await run { await operation() } }
+    }
+}
+
+extension View {
+    /// `.refreshable` whose pull counts as one user action, so a rejected
+    /// sign-in during it opens the sign-in sheet once.
+    func userRefreshable(action: @escaping @Sendable () async -> Void) -> some View {
+        refreshable { await UserAction.run { await action() } }
     }
 }
 

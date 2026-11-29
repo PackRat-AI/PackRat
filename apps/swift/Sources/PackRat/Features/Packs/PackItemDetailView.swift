@@ -32,7 +32,7 @@ struct PackItemDetailView: View {
     /// so only a real error keeps the user on the screen.
     private func deleteItem() {
         let itemId = item.id
-        Task {
+        UserAction.start {
             do {
                 try await viewModel.deleteItem(itemId, from: packId, context: modelContext)
                 dismiss()

@@ -185,7 +185,7 @@ struct SyncStatusSection: View {
             }
 
             Button {
-                Task { await outbox.flush(context: modelContext) }
+                UserAction.start { await outbox.flush(context: modelContext) }
             } label: {
                 // Apple: a manual refresh must supplement automatic sync, never
                 // replace it. The outbox already flushes on launch, on reconnect,

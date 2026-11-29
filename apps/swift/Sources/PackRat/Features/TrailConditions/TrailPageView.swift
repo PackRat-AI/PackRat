@@ -55,12 +55,12 @@ struct TrailPageView: View {
         #endif
         .trailReportActionDialogs(reportActions)
         .task(id: trail.id) { await load() }
-        .refreshable { await load() }
+        .userRefreshable { await load() }
         .sheet(isPresented: $showingSubmit) {
             SubmitTrailConditionView(
                 viewModel: appState.trailConditionsVM,
                 trail: bestSummary,
-                onSubmitted: { Task { await load() } }
+                onSubmitted: { UserAction.start { await load() } }
             )
         }
         .sheet(isPresented: $showingNewTrip) {
@@ -164,7 +164,7 @@ struct TrailPageView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Try Again") { Task { await load() } }
+                Button("Try Again") { UserAction.start { await load() } }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
             }
