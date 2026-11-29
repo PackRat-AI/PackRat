@@ -27,7 +27,13 @@ struct AsyncButton<Label: View>: View {
             }
         } label: {
             if isLoading {
+                // A Mac toolbar button renders .small at full size; .mini
+                // keeps the spinner the height of the label it replaces.
+                #if os(macOS)
+                ProgressView().controlSize(.mini)
+                #else
                 ProgressView().controlSize(.small)
+                #endif
             } else {
                 label()
             }
