@@ -68,7 +68,16 @@ struct PackTemplatesListView: View {
     private var templateList: some View {
         List(selection: $selectedId) {
             if viewModel.searchText.isEmpty {
-                if !viewModel.officialTemplates.isEmpty {
+                // The split layouts list every official template in this
+                // column. The shelf's "see all" page would push into the
+                // detail column and cover whatever template is selected next.
+                if !isCompact && !viewModel.officialTemplates.isEmpty {
+                    Section {
+                        ForEach(viewModel.officialTemplates) { t in templateRow(t) }
+                    } header: {
+                        sectionHeader("Official")
+                    }
+                } else if !viewModel.officialTemplates.isEmpty {
                     Section {
                         FeaturedTemplatesShelf(
                             templates: viewModel.officialTemplates,
