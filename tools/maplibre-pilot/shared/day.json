@@ -1,0 +1,105 @@
+{
+  "version": 8,
+  "name": "PackRat Pilot Day",
+  "center": [-105.35, 40.02],
+  "zoom": 11.2,
+  "sources": {
+    "basemap": {
+      "type": "raster",
+      "url": "ARCHIVE_URL_PLACEHOLDER",
+      "tileSize": 256,
+      "attribution": "PackRat synthetic raster fixture"
+    },
+    "trial-overlay": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "properties": {
+              "kind": "trail"
+            },
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [-105.387, 40.006],
+                [-105.367, 40.028],
+                [-105.348, 40.019],
+                [-105.329, 40.034],
+                [-105.312, 40.028]
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "properties": {
+              "kind": "waypoint"
+            },
+            "geometry": {
+              "type": "Point",
+              "coordinates": [-105.348, 40.019]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "#f3f1eb"
+      }
+    },
+    {
+      "id": "archive",
+      "type": "raster",
+      "source": "basemap",
+      "paint": {
+        "raster-opacity": 0.4
+      }
+    },
+    {
+      "id": "trail-casing",
+      "type": "line",
+      "source": "trial-overlay",
+      "filter": ["==", ["get", "kind"], "trail"],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-width": 8,
+        "line-color": "#f5f2e7"
+      }
+    },
+    {
+      "id": "trail",
+      "type": "line",
+      "source": "trial-overlay",
+      "filter": ["==", ["get", "kind"], "trail"],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-width": 4,
+        "line-color": "#265e56"
+      }
+    },
+    {
+      "id": "waypoint",
+      "type": "circle",
+      "source": "trial-overlay",
+      "filter": ["==", ["get", "kind"], "waypoint"],
+      "paint": {
+        "circle-radius": 7,
+        "circle-color": "#b85332",
+        "circle-stroke-width": 2,
+        "circle-stroke-color": "#f5f2e7"
+      }
+    }
+  ]
+}

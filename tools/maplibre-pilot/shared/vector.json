@@ -1,0 +1,156 @@
+{
+  "version": 8,
+  "name": "PackRat Boulder Vector Pilot",
+  "center": [-105.306, 39.997],
+  "zoom": 12.1,
+  "sources": {
+    "basemap": {
+      "type": "vector",
+      "url": "ARCHIVE_URL_PLACEHOLDER",
+      "attribution": "© OpenStreetMap contributors · Protomaps · ESA WorldCover (CC BY 4.0)"
+    }
+  },
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "#f4f1e8"
+      }
+    },
+    {
+      "id": "landcover",
+      "type": "fill",
+      "source": "basemap",
+      "source-layer": "landcover",
+      "paint": {
+        "fill-color": [
+          "match",
+          ["get", "kind"],
+          "forest",
+          "#cadcc3",
+          "grassland",
+          "#e0e6c8",
+          "scrub",
+          "#dce0bd",
+          "#e8e7d4"
+        ],
+        "fill-opacity": 0.85
+      },
+      "filter": ["==", ["geometry-type"], "Polygon"]
+    },
+    {
+      "id": "park",
+      "type": "fill",
+      "source": "basemap",
+      "source-layer": "landuse",
+      "paint": {
+        "fill-color": "#c6d9bc",
+        "fill-opacity": 0.5
+      },
+      "filter": [
+        "all",
+        ["==", ["geometry-type"], "Polygon"],
+        [
+          "in",
+          ["get", "kind"],
+          ["literal", ["park", "nature_reserve", "national_park", "protected_area"]]
+        ]
+      ]
+    },
+    {
+      "id": "water-fill",
+      "type": "fill",
+      "source": "basemap",
+      "source-layer": "water",
+      "paint": {
+        "fill-color": "#9fc3d8"
+      },
+      "filter": ["==", ["geometry-type"], "Polygon"]
+    },
+    {
+      "id": "waterways",
+      "type": "line",
+      "source": "basemap",
+      "source-layer": "water",
+      "paint": {
+        "line-color": "#7aaac4",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.3, 12, 0.8, 15, 1.8]
+      },
+      "filter": ["==", ["geometry-type"], "LineString"]
+    },
+    {
+      "id": "buildings",
+      "type": "fill",
+      "source": "basemap",
+      "source-layer": "buildings",
+      "paint": {
+        "fill-color": "#dcd3c3",
+        "fill-opacity": 0.7
+      },
+      "minzoom": 13,
+      "filter": ["==", ["geometry-type"], "Polygon"]
+    },
+    {
+      "id": "road-casing",
+      "type": "line",
+      "source": "basemap",
+      "source-layer": "roads",
+      "paint": {
+        "line-color": "#bfb3a0",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.1, 12, 2.5, 15, 5]
+      },
+      "filter": [
+        "all",
+        ["==", ["geometry-type"], "LineString"],
+        [
+          "in",
+          ["get", "kind"],
+          ["literal", ["highway", "major_road", "medium_road", "minor_road", "other", "service"]]
+        ]
+      ]
+    },
+    {
+      "id": "roads",
+      "type": "line",
+      "source": "basemap",
+      "source-layer": "roads",
+      "paint": {
+        "line-color": [
+          "match",
+          ["get", "kind"],
+          "highway",
+          "#e4bc82",
+          "major_road",
+          "#efd2a3",
+          "medium_road",
+          "#fbebcf",
+          "#fffdf5"
+        ],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.7, 12, 1.7, 15, 3.6]
+      },
+      "filter": [
+        "all",
+        ["==", ["geometry-type"], "LineString"],
+        [
+          "in",
+          ["get", "kind"],
+          ["literal", ["highway", "major_road", "medium_road", "minor_road", "other", "service"]]
+        ]
+      ]
+    },
+    {
+      "id": "trails",
+      "type": "line",
+      "source": "basemap",
+      "source-layer": "roads",
+      "paint": {
+        "line-color": "#647b50",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.4, 12, 1, 15, 2],
+        "line-dasharray": [2, 1.5]
+      },
+      "filter": ["all", ["==", ["geometry-type"], "LineString"], ["==", ["get", "kind"], "path"]],
+      "minzoom": 10
+    }
+  ]
+}
