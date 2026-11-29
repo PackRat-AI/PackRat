@@ -23,12 +23,25 @@ final class SafetyCheckInStore {
     private(set) var queue: [PendingSafetyOperation] = []
     private(set) var isFlushing = false
 
+    /// The account whose contacts, check-ins and queue are loaded; `nil` for a
+    /// guest. Other accounts' data stays on disk, dormant: nothing of theirs is
+    /// shown, notified or uploaded until they sign back in. See `AccountScope`.
+    private(set) var ownerUserId: String?
+    /// Every account's saved state, keyed by `Self.key(for:)`. The loaded
+    /// account's entry is refreshed from memory on each `persist()`.
+    private var accounts: [String: Snapshot] = [:]
+
     private let service: SafetyCheckInService
     private let fileURL: URL?
 
-    init(service: SafetyCheckInService = .shared, fileURL: URL? = SafetyCheckInStore.defaultFileURL) {
+    init(
+        service: SafetyCheckInService = .shared,
+        fileURL: URL? = SafetyCheckInStore.defaultFileURL,
+        owner: String? = AccountScope.currentOwnerId
+    ) {
         self.service = service
         self.fileURL = fileURL
+        self.ownerUserId = owner
         restore()
     }
 
@@ -274,10 +287,15 @@ final class SafetyCheckInStore {
         guard !isFlushing, !queue.isEmpty else { return }
         isFlushing = true
         defer { isFlushing = false }
+        // The queue belongs to one account. If the account changes mid-drain,
+        // stop: the next account's writes must go out under its own sign-in.
+        let flushingOwner = ownerUserId
 
         while let operation = queue.first {
+            guard ownerUserId == flushingOwner else { return }
             do {
                 try await perform(operation)
+                guard ownerUserId == flushingOwner else { return }
                 queue.removeFirst()
                 persist()
             } catch where Self.isRetryable(error) {
@@ -334,40 +352,96 @@ final class SafetyCheckInStore {
         var contacts: [EmergencyContact]
         var active: [String: LocalSafetyCheckIn]
         var queue: [PendingSafetyOperation]
+
+        static let empty = Snapshot(contacts: [], active: [:], queue: [])
     }
 
+    /// On-disk format: one snapshot per account.
+    private struct AccountsFile: Codable {
+        var accounts: [String: Snapshot]
+    }
+
+    /// The guest's entry uses the empty key; Better Auth ids are never empty.
+    static func key(for owner: String?) -> String { owner ?? "" }
+
     private func persist() {
+        accounts[Self.key(for: ownerUserId)] = Snapshot(contacts: contacts, active: active, queue: queue)
         guard let fileURL else { return }
-        let snapshot = Snapshot(contacts: contacts, active: active, queue: queue)
         do {
             try FileManager.default.createDirectory(
                 at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true
             )
-            try JSONEncoder().encode(snapshot).write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            try JSONEncoder().encode(AccountsFile(accounts: accounts))
+                .write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         } catch {
             SentrySDK.capture(error: error) { $0.setTag(value: "safetyCheckIn", key: "feature") }
         }
     }
 
     private func restore() {
-        guard let fileURL, let data = try? Data(contentsOf: fileURL),
-              let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data)
-        else { return }
+        guard let fileURL, let data = try? Data(contentsOf: fileURL) else { return }
+        if let file = try? JSONDecoder().decode(AccountsFile.self, from: data) {
+            accounts = file.accounts
+        } else if let legacy = try? JSONDecoder().decode(Snapshot.self, from: data) {
+            // Written before ownership: earlier builds wiped this file on every
+            // sign-out, so it belongs to whoever is signed in now.
+            accounts = [Self.key(for: ownerUserId): legacy]
+        }
+        load(accounts[Self.key(for: ownerUserId)] ?? .empty)
+    }
+
+    private func load(_ snapshot: Snapshot) {
         contacts = snapshot.contacts
         active = snapshot.active
         queue = snapshot.queue
+        contactsLoaded = false
     }
 
-    /// Clears everything on sign-out.
-    func reset() {
+    /// Loads another account's safety data, leaving the current account's
+    /// saved and dormant. Its reminders are cancelled and tracking stops; the
+    /// incoming account's are restored.
+    func switchAccount(to owner: String?) {
+        guard owner != ownerUserId else { return }
+        let crumb = Breadcrumb(level: .info, category: "safetyCheckIn")
+        crumb.message = "Safety data switched account"
+        crumb.data = ["activeCheckIns": active.count, "queued": queue.count]
+        SentrySDK.addBreadcrumb(crumb)
+
+        persist()
+        deactivateLocalEffects()
+        ownerUserId = owner
+        load(accounts[Self.key(for: owner)] ?? .empty)
+        for checkIn in active.values { SafetyCheckInNotifications.schedule(for: checkIn) }
+        #if os(iOS)
+        if hasTrackingCheckIn { SafetyLocationTracker.shared.start() }
+        #endif
+        persist()
+        if !queue.isEmpty { Task { await flush() } }
+    }
+
+    /// Deletes one account's safety data from this device, for a deliberate
+    /// sign-out. Other accounts' data is untouched.
+    func discard(owner: String?) {
+        if owner == ownerUserId {
+            deactivateLocalEffects()
+            load(.empty)
+        }
+        accounts.removeValue(forKey: Self.key(for: owner))
+        persist()
+    }
+
+    private func deactivateLocalEffects() {
         for checkIn in active.values { SafetyCheckInNotifications.cancel(for: checkIn) }
-        contacts = []
-        active = [:]
-        queue = []
-        contactsLoaded = false
         #if os(iOS)
         SafetyLocationTracker.shared.stop()
         #endif
+    }
+
+    /// Clears every account's safety data, for Clear Data.
+    func reset() {
+        deactivateLocalEffects()
+        load(.empty)
+        accounts = [:]
         if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
     }
 

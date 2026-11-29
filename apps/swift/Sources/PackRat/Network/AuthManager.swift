@@ -498,9 +498,12 @@ final class AuthManager {
     @MainActor
     private static func purgeCachedUserContent(owner: String?, discardsOwnerData: Bool) {
         let context = PersistenceController.shared.container.mainContext
-        // Contacts and check-ins belong to the account; never leave another
-        // user's emergency contacts or location history on the device.
-        SafetyCheckInStore.shared.reset()
+        // Contacts and check-ins belong to the account: deleted with a
+        // deliberate sign-out, otherwise kept dormant for its return.
+        if discardsOwnerData {
+            SafetyCheckInStore.shared.discard(owner: owner)
+        }
+        SafetyCheckInStore.shared.switchAccount(to: AccountScope.currentOwnerId)
         do {
             try purgeCachedUserContent(owner: owner, discardsOwnerData: discardsOwnerData, in: context)
         } catch {
@@ -584,9 +587,10 @@ final class AuthManager {
         persistUser(result.user)
         SentryConfig.setUser(id: result.user.id, email: result.user.email)
 
+        // Loads this account's contacts and check-ins; any other account's stay
+        // dormant on the device.
+        SafetyCheckInStore.shared.switchAccount(to: result.user.id)
         if let previousOwner, previousOwner != result.user.id {
-            // Another account's emergency contacts must not carry over.
-            SafetyCheckInStore.shared.reset()
             AuthTelemetry.breadcrumb("Signed in as a different account")
         } else if previousOwner == result.user.id {
             AuthTelemetry.breadcrumb("Signed back in to the same account")
@@ -718,6 +722,7 @@ final class AuthManager {
     private func adoptLegacyRows() {
         let owner = isGuest ? nil : currentUser?.id
         Task { @MainActor in
+            SafetyCheckInStore.shared.switchAccount(to: owner)
             let context = PersistenceController.shared.container.mainContext
             AccountData.adoptLegacyRowsIfNeeded(owner: owner, in: context)
             OutboxService.shared.refreshCounts(context)
