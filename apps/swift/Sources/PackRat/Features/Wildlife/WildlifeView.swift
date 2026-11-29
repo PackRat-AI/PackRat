@@ -96,6 +96,7 @@ struct WildlifeView: View {
     @Environment(AuthManager.self) private var authManager
     @State private var viewModel = WildlifeViewModel()
     @State private var photoItem: PhotosPickerItem?
+    @State private var showingFileImporter = false
 
     var body: some View {
         Group {
@@ -122,6 +123,13 @@ struct WildlifeView: View {
                     }
                 }
             }
+            #if os(macOS)
+            ToolbarItem(placement: .primaryAction) {
+                if authManager.isAuthenticated {
+                    ChooseFileButton(isPresented: $showingFileImporter)
+                }
+            }
+            #endif
         }
         .onChange(of: photoItem) { _, item in
             guard authManager.isAuthenticated, let item else { return }
@@ -131,6 +139,12 @@ struct WildlifeView: View {
                 photoItem = nil
             }
         }
+        #if os(macOS)
+        .finderPhotoImport(isPresented: $showingFileImporter) { datas in
+            guard authManager.isAuthenticated, !viewModel.isLoading, let data = datas.first else { return }
+            Task { await viewModel.identify(imageData: data) }
+        }
+        #endif
         .alert("Error", isPresented: Binding(
             get: { viewModel.error != nil },
             set: { if !$0 { viewModel.error = nil } }
@@ -151,6 +165,9 @@ struct WildlifeView: View {
                 Label("Choose Photo", systemImage: "photo.on.rectangle")
             }
             .buttonStyle(.borderedProminent)
+            #if os(macOS)
+            ChooseFileButton(isPresented: $showingFileImporter)
+            #endif
         }
     }
 

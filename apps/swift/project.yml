@@ -373,6 +373,9 @@ targets:
         # Sandboxed Mac apps get no location at all without this; the trail
         # picker sat on "Finding trails near you" forever.
         com.apple.security.personal-information.location: YES
+        # Photos chosen in Finder (avatar, and the photo inputs that accept a
+        # file). Without it the sandbox refuses to read the picked file.
+        com.apple.security.files.user-selected.read-only: YES
         # Google sign-in keeps its session in this keychain group; a sandboxed
         # Mac app without it fails every Google sign-in with a keychain error.
         keychain-access-groups:

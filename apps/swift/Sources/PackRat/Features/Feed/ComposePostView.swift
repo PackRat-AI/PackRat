@@ -30,6 +30,7 @@ struct ComposePostView: View {
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var isImporting = false
     @State private var showingCamera = false
+    @State private var showingFileImporter = false
     @State private var mentions = MentionSuggester()
     @State private var phase: Phase = .editing
     @State private var error: String?
@@ -122,6 +123,12 @@ struct ComposePostView: View {
                     onCancel: { showingCamera = false }
                 )
                 .ignoresSafeArea()
+            }
+            #endif
+            #if os(macOS)
+            .finderPhotoImport(isPresented: $showingFileImporter, allowsMultipleSelection: true) { datas in
+                guard remainingSlots > 0, !isImporting else { return }
+                Task { await addPhotos(datas) }
             }
             #endif
         }
@@ -255,6 +262,15 @@ struct ComposePostView: View {
             .disabled(isImporting)
             .accessibilityIdentifier("feed_compose_camera")
         }
+        #elseif os(macOS)
+        Button {
+            showingFileImporter = true
+        } label: {
+            AddPhotoTile(title: "Files", systemImage: "folder")
+        }
+        .buttonStyle(.plain)
+        .disabled(isImporting)
+        .accessibilityIdentifier("feed_compose_add_files")
         #endif
     }
 
