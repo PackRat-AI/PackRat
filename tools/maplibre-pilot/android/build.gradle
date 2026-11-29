@@ -1,0 +1,51 @@
+plugins {
+    id 'com.android.application' version '8.9.3'
+}
+
+def pilotAssetDirectory = layout.buildDirectory.dir('generated/pilotAssets')
+def vectorArchivePath = providers.gradleProperty('pilotVectorArchive')
+def pilotAssets = tasks.register('stagePilotAssets', Sync) {
+    from('../shared') {
+        include 'day.json', 'night.json'
+    }
+    from('../../../scripts/offline-maps/fixtures/synthetic.pmtiles')
+    if (vectorArchivePath.isPresent()) {
+        File vectorArchive = file(vectorArchivePath.get())
+        if (!vectorArchive.isFile()) {
+            throw new GradleException("Vector archive does not exist: ${vectorArchive}")
+        }
+        from('../shared/vector.json')
+        from(vectorArchive) {
+            rename { 'boulder.pmtiles' }
+        }
+    }
+    into(pilotAssetDirectory)
+}
+
+android {
+    namespace 'com.packrat.maplibrepilot'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.packrat.maplibrepilot'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '0.1'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets.main.assets.srcDir(pilotAssetDirectory)
+}
+
+tasks.named('preBuild').configure {
+    dependsOn(pilotAssets)
+}
+
+dependencies {
+    implementation 'org.maplibre.gl:android-sdk:11.13.5'
+}
