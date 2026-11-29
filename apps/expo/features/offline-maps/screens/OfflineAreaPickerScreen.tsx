@@ -5,12 +5,14 @@ import { SegmentedControl } from '@packrat/ui/src/segmented-control';
 import { Text } from '@packrat/ui/src/text';
 import { TextField } from '@packrat/ui/src/text-field';
 import Mapbox from '@rnmapbox/maps';
+import * as Sentry from '@sentry/react-native';
 import { useTrail } from 'expo-app/features/trail-conditions/hooks/useTrailConditions';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
+import * as Location from 'expo-location';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AreaOutline, cameraBounds, TrailLines } from '../components/MapLayers';
@@ -19,6 +21,7 @@ import { getNamedRegion } from '../lib/namedRegions';
 import { connectionIsCellular, OUTDOORS_STYLE, saveArea } from '../lib/offlineMapManager';
 import { offlineMapsStore } from '../store/offlineMaps';
 import type { OfflineAreaBounds, OfflineDetailLevel } from '../types';
+import { boundsCenter, placeNameFrom, resolveAreaName } from '../utils/areaName';
 import {
   boundsEnclosing,
   boundsFromCorners,
@@ -65,6 +68,12 @@ export function OfflineAreaPickerScreen() {
   const [isMoving, setIsMoving] = useState(false);
   const [detail, setDetail] = useState<OfflineDetailLevel>('standard');
   const [name, setName] = useState(params.name ?? region?.name ?? '');
+  // The place the frame shows, offered as the name until the user types their own.
+  const [placeName, setPlaceName] = useState<string | null>(null);
+  // Mirrors `placeName` for the lookup, which must not overwrite a name the user typed.
+  const placeNameRef = useRef<string | null>(null);
+  // A trip, trail or region arrives named; a freely framed area names itself.
+  const namesItself = !region && !params.name;
   // The region is too large, so the user is framing part of it instead of saving its outline.
   const [framingPart, setFramingPart] = useState(false);
   const outline = framingPart ? undefined : region;
@@ -97,12 +106,41 @@ export function OfflineAreaPickerScreen() {
   const isOutOfRoom = fit?.fitsAlone === true && !fit.fits;
   // An area saved from a trail keeps its line, so wait for it before saving.
   const trailReady = !params.trailId || trail.isSuccess;
+  const fallbackName = t('offlineMaps.defaultAreaName');
+  const savedName = resolveAreaName({ typed: name, placeName, fallback: fallbackName });
+
+  useEffect(() => {
+    if (!namesItself || !bounds) return;
+    let cancelled = false;
+    const lookup = async () => {
+      try {
+        const [place] = await Location.reverseGeocodeAsync(boundsCenter(bounds));
+        if (cancelled) return;
+        const found = placeNameFrom(place);
+        const previous = placeNameRef.current;
+        placeNameRef.current = found;
+        setPlaceName(found);
+        // Follow the frame until the user names it themselves.
+        if (found) setName((current) => (current === '' || current === previous ? found : current));
+      } catch (error) {
+        // Offline or no geocoder: the area saves under the fallback name.
+        Sentry.addBreadcrumb({
+          category: 'offlineMaps',
+          message: 'Area name lookup failed',
+          level: 'info',
+          data: { error: String(error) },
+        });
+      }
+    };
+    // onMapIdle already fires once the camera settles, so one lookup per settled frame.
+    lookup();
+    return () => {
+      cancelled = true;
+    };
+  }, [namesItself, bounds]);
+
   const canSave =
-    estimate !== null &&
-    fit?.fits === true &&
-    name.trim().length > 0 &&
-    (outline !== undefined || !isMoving) &&
-    trailReady;
+    estimate !== null && fit?.fits === true && (outline !== undefined || !isMoving) && trailReady;
 
   const footer = isTooLarge
     ? tooLargeMessage({ named: outline !== undefined, detail, name: name.trim(), t })
@@ -117,7 +155,7 @@ export function OfflineAreaPickerScreen() {
     if (!savedBounds) return;
     const tripEndsAt = Number(params.tripEndsAt);
     saveArea({
-      name: name.trim(),
+      name: savedName,
       bounds: savedBounds,
       boundary: outline?.rings,
       detail,
@@ -236,6 +274,7 @@ export function OfflineAreaPickerScreen() {
             label={t('offlineMaps.name')}
             value={name}
             onChangeText={setName}
+            placeholder={placeName ?? fallbackName}
             testID={testIds.offlineMaps.name}
           />
           <View className="flex-row items-center justify-between">
