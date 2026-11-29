@@ -294,6 +294,7 @@ enum VoiceCommandSettings {
     static let wakeWordKey = "voiceWakeWord"
     static let safetyAlertsSpokenKey = "voiceSafetyAlertsSpoken"
     static let wakeWordOfferedKey = "voiceWakeWordOffered"
+    static let betterVoiceOfferedKey = "voiceBetterVoiceOffered"
     static let siriTipVisibleKey = "voiceSiriTipVisible"
 
     static var isAvailable: Bool {
