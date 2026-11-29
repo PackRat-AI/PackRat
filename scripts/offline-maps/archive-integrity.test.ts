@@ -36,7 +36,7 @@ test('inspects and verifies an archive using its exact bytes', async () => {
     format: 'pmtiles-v3',
     bytes: file.length,
     sha256: createHash('sha256').update(file).digest('hex'),
-  };
+  } as const;
   expect(await inspectArchive(archivePath)).toEqual(expected);
   expect(await inspectArchive(archivePath, parseIntegrity(expected))).toEqual(expected);
 });
@@ -63,7 +63,7 @@ test('rejects non-PMTiles and incomplete headers', async () => {
 });
 
 test('accepts large safe byte counts and rejects invalid integrity metadata', () => {
-  const record = { format: 'pmtiles-v3', bytes: 2 ** 42, sha256: 'a'.repeat(64) };
+  const record = { format: 'pmtiles-v3', bytes: 2 ** 42, sha256: 'a'.repeat(64) } as const;
   expect(parseIntegrity(record)).toEqual(record);
   for (const invalid of [
     null,
