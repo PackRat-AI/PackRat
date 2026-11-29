@@ -457,7 +457,7 @@ private struct AppNavigationContent: View {
         switch appState.navItem {
         case .packs:
             if let id = appState.selectedPackId,
-               let pack = appState.packsVM.packs.first(where: { $0.id == id }) {
+               let pack = appState.packsVM.pack(withId: id) {
                 // Its own stack so Weight Analysis and other pack links can push.
                 NavigationStack {
                     PackDetailView(pack: pack, viewModel: appState.packsVM)
