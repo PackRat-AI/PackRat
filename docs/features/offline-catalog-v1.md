@@ -42,3 +42,22 @@ python3 scripts/offline-maps/build-walking-graph.py utah-261128.osm.pbf /output/
 ```
 
 The November 28 Utah source produced a 304,394,240-byte graph. The local Moab walking check returned a 0.754 km route. The build emits a graph tar and a receipt with source and output digests. This workflow validates a pedestrian query locally. It leaves client embedding, regional graph stitching, terrain and motorized guidance with effective restrictions as separate delivery gates. The graph includes upstream OSM routing details. It does not establish current motorized authorization.
+
+## BLM camping reference layers
+
+Generate separate nationwide-source snapshots with the overlay builder. Counts describe the records exposed by each agency service, which can vary by state and field office.
+
+```sh
+python3 scripts/offline-maps/build-outdoor-overlay.py blm-camping /output/blm-camping.geojson --bounds=-180,-90,180,90
+python3 scripts/offline-maps/build-outdoor-overlay.py blm-campground-boundaries /output/blm-campground-boundaries.geojson --bounds=-180,-90,180,90
+```
+
+The November 29, 2026 local snapshot returned 583 campgrounds, 1,462 developed campsite points, 1,386 primitive campsite points, and 240 separately published campground footprints. Every feature keeps its source layer, original identifier, and type. [BLM national recreation points](https://gis.blm.gov/natl/rest/services/recreation/BLM_Natl_Recs_pts/FeatureServer) · [BLM national recreation polygons](https://gis.blm.gov/natl/rest/services/recreation/BLM_Natl_Recs_poly/FeatureServer/0)
+
+The surface management layer remains separate. Dispersed-camping permission, signed local orders, seasonal closures, and vehicle approach rules require a current source for the specific place. For example, the Moab Field Office publishes corridors where camping is limited to designated sites. [BLM camping guidance](https://www.blm.gov/programs/recreation/camping) · [Utah field-office guidance](https://www.blm.gov/programs/recreation/recreation-activities/utah)
+
+## Bring your own map server
+
+Publish a catalog and PMTiles archives over trusted HTTPS and use the PackRat catalog importer. The server can be on a local network if the phone can resolve the hostname, reach it, and validate its TLS certificate. Installed archives render independently of the server.
+
+For live browsing, an XYZ source provides a raster `/{z}/{x}/{y}.png`-style URL. Select TMS if the server numbers rows from the bottom. A vector TileJSON feed also needs a style that matches its source-layer schema. Live sources require a reachable server each time uncached tiles are requested. [MapLibre source specification](https://maplibre.org/maplibre-style-spec/sources/)

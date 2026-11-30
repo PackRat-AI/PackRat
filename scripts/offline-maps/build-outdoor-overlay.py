@@ -44,6 +44,7 @@ class ReferenceLayer:
     fields: tuple
     id_field: str = "OBJECTID"
     stable_field: str = "GlobalID"
+    where: str = "1=1"
 
 
 SURFACE_MANAGEMENT_GENERALIZATION = 0.0002
@@ -76,6 +77,14 @@ LAYERS = {
             stable_field="SMA_ID",
         ),
     ),
+    "blm-campground-boundaries": (
+        ReferenceLayer(
+            "blm-campground-boundary",
+            "https://gis.blm.gov/natl/rest/services/recreation/BLM_Natl_Recs_poly/FeatureServer/0",
+            "Bureau of Land Management", frozenset({"Polygon", "MultiPolygon"}),
+            BLM_SITE_FIELDS, where="FET_SUBTYPE = 'Campground'",
+        ),
+    ),
     "blm-camping": tuple(
         ReferenceLayer(
             f"blm-{kind}", f"{BLM_SITES}/{layer_id}", "Bureau of Land Management",
@@ -87,6 +96,7 @@ LAYERS = {
 NOTES = {
     "mvum": "MVUM designation reference. Verify the official map and active closure orders.",
     "blm-land": "Surface management reference. Ownership or management does not establish access.",
+    "blm-campground-boundaries": "Listed campground footprints. Check site access, posted rules and current status.",
     "blm-camping": "Agency-listed destinations. Check open status, access, fees and restrictions.",
 }
 
@@ -107,7 +117,7 @@ def query(layer, **parameters):
 
 def extract(layer, bounds):
     result = query(
-        layer, f="json", where="1=1", geometry=",".join(map(str, bounds)),
+        layer, f="json", where=layer.where, geometry=",".join(map(str, bounds)),
         geometryType="esriGeometryEnvelope", inSR=4326, spatialRel="esriSpatialRelIntersects",
         returnIdsOnly="true",
     )
@@ -119,12 +129,12 @@ def extract(layer, bounds):
     for start in range(0, len(ids), 100):
         batch = ids[start:start + 100]
         page = query(
-            layer, f="geojson", objectIds=",".join(map(str, batch)),
+            layer, f="geojson", where=layer.where, objectIds=",".join(map(str, batch)),
             outFields=",".join(layer.fields), returnGeometry="true", outSR=4326,
             **surface_options,
         )
         features = page["features"]
-        if {feature["properties"][layer.id_field] for feature in features} != set(batch):
+        if len(features) != len(batch) or {feature["properties"][layer.id_field] for feature in features} != set(batch):
             raise RuntimeError(f"{layer.key} changed during extraction; retry")
         for feature in sorted(features, key=lambda item: item["properties"][layer.id_field]):
             properties = feature["properties"]
