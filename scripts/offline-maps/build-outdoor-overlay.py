@@ -1,0 +1,180 @@
+"""Extract source-preserving USFS and BLM reference overlays for offline maps."""
+import argparse
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+SERVICE = "https://apps.fs.usda.gov/ArcX/rest/services/EDW/EDW_MVUM_02/MapServer"
+VEHICLES = {
+    "passengervehicle": "passengervehicle_datesopen",
+    "highclearancevehicle": "highclearancevehicle_datesopen",
+    "truck": "truck_datesopen",
+    "bus": "bus_datesopen",
+    "motorhome": "motorhome_datesopen",
+    "fourwd_gt50inches": "fourwd_gt50_datesopen",
+    "twowd_gt50inches": "twowd_gt50_datesopen",
+    "tracked_ohv_gt50inches": "tracked_ohv_gt50_datesopen",
+    "other_ohv_gt50inches": "other_ohv_gt50_datesopen",
+    "atv": "atv_datesopen",
+    "motorcycle": "motorcycle_datesopen",
+    "otherwheeled_ohv": "otherwheeled_ohv_datesopen",
+    "tracked_ohv_lt50inches": "tracked_ohv_lt50_datesopen",
+    "other_ohv_lt50inches": "other_ohv_lt50_datesopen",
+    "e_bike_class1": "e_bike_class1_dur",
+    "e_bike_class2": "e_bike_class2_dur",
+    "e_bike_class3": "e_bike_class3_dur",
+}
+COMMON = (
+    "objectid", "globalid", "rte_cn", "id", "name", "bmp", "emp", "jurisdiction",
+    "seasonal", "forestname", "districtname", "mvum_symbol_name",
+    *VEHICLES, *VEHICLES.values(),
+)
+
+
+@dataclass(frozen=True)
+class ReferenceLayer:
+    key: str
+    url: str
+    agency: str
+    geometry_types: frozenset
+    fields: tuple
+    id_field: str = "OBJECTID"
+    stable_field: str = "GlobalID"
+
+
+BLM_SITES = "https://gis.blm.gov/natl/rest/services/recreation/BLM_Natl_Recs_pts/FeatureServer"
+BLM_SITE_FIELDS = (
+    "OBJECTID", "GlobalID", "FET_NAME", "FET_TYPE", "FET_SUBTYPE",
+    "ADMIN_ST", "UNIT_NAME", "WEB_LINK",
+)
+LAYERS = {
+    "mvum": (
+        ReferenceLayer(
+            "usfs-mvum-roads", f"{SERVICE}/1", "USDA Forest Service",
+            frozenset({"LineString", "MultiLineString"}),
+            (*COMMON, "routestatus", "surfacetype", "operationalmaintlevel"),
+            "objectid", "globalid",
+        ),
+        ReferenceLayer(
+            "usfs-mvum-trails", f"{SERVICE}/2", "USDA Forest Service",
+            frozenset({"LineString", "MultiLineString"}),
+            (*COMMON, "trailstatus", "trailsystem", "trailclass"),
+            "objectid", "globalid",
+        ),
+    ),
+    "blm-land": (
+        ReferenceLayer(
+            "blm-surface-management",
+            "https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/Natl_BLM_SMA/FeatureServer/0",
+            "Bureau of Land Management", frozenset({"Polygon", "MultiPolygon"}),
+            ("OBJECTID", "SMA_ID", "ADMIN_UNIT_NAME", "ADMIN_AGENCY_CODE", "HOLD_AGENCY_CODE"),
+            stable_field="SMA_ID",
+        ),
+    ),
+    "blm-camping": tuple(
+        ReferenceLayer(
+            f"blm-{kind}", f"{BLM_SITES}/{layer_id}", "Bureau of Land Management",
+            frozenset({"Point"}), BLM_SITE_FIELDS,
+        )
+        for layer_id, kind in [(2, "campground"), (3, "developed-campsite"), (4, "primitive-campsite")]
+    ),
+}
+NOTES = {
+    "mvum": "MVUM designation reference. Verify the official map and active closure orders.",
+    "blm-land": "Surface management reference. Ownership or management does not establish access.",
+    "blm-camping": "Agency-listed destinations. Check open status, access, fees and restrictions.",
+}
+
+
+def query(layer, **parameters):
+    query_string = urlencode(parameters)
+    request = Request(
+        f"{layer.url}/query?{query_string}",
+        headers={"User-Agent": "PackRat offline map reference builder", "Accept": "application/json"},
+    )
+    with urlopen(request, timeout=45) as response:
+        payload = json.load(response)
+    if "error" in payload or payload.get("exceededTransferLimit"):
+        error = payload.get("error")
+        raise RuntimeError(f"{layer.key} returned an error or incomplete page: {error}")
+    return payload
+
+
+def extract(layer, bounds):
+    result = query(
+        layer, f="json", where="1=1", geometry=",".join(map(str, bounds)),
+        geometryType="esriGeometryEnvelope", inSR=4326, spatialRel="esriSpatialRelIntersects",
+        returnIdsOnly="true",
+    )
+    ids = sorted(set(result["objectIds"] or []))
+    for start in range(0, len(ids), 100):
+        batch = ids[start:start + 100]
+        page = query(
+            layer, f="geojson", objectIds=",".join(map(str, batch)),
+            outFields=",".join(layer.fields), returnGeometry="true", outSR=4326,
+        )
+        features = page["features"]
+        if {feature["properties"][layer.id_field] for feature in features} != set(batch):
+            raise RuntimeError(f"{layer.key} changed during extraction; retry")
+        for feature in sorted(features, key=lambda item: item["properties"][layer.id_field]):
+            properties = feature["properties"]
+            object_id = properties[layer.id_field]
+            geometry = feature.get("geometry")
+            if not geometry or geometry["type"] not in layer.geometry_types:
+                raise ValueError(f"Unexpected geometry for {layer.key}, ID {object_id}")
+            yield {
+                "type": "Feature",
+                "id": f"{layer.key}:{properties.get(layer.stable_field) or object_id}",
+                "geometry": geometry,
+                "properties": {
+                    **properties,
+                    "agency": layer.agency,
+                    "sourceLayer": layer.url,
+                    "referenceType": layer.key,
+                },
+            }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("layer", choices=LAYERS)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--bounds", required=True, help="west,south,east,north in EPSG:4326")
+    args = parser.parse_args()
+    try:
+        west, south, east, north = map(float, args.bounds.split(","))
+        if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+            raise ValueError
+    except ValueError:
+        parser.error("Expected valid non-crossing longitude and latitude bounds")
+    bounds = [west, south, east, north]
+    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    layers = LAYERS[args.layer]
+    features = [feature for layer in layers for feature in extract(layer, bounds)]
+    output = {
+        "type": "FeatureCollection",
+        "metadata": {
+            "sources": [layer.url for layer in layers],
+            "retrievedAt": started,
+            "requestedBounds": bounds,
+            "coverage": NOTES[args.layer],
+        },
+        "features": features,
+    }
+    with NamedTemporaryFile(mode="w", dir=args.output.parent, delete=False, encoding="utf-8") as file:
+        temporary = Path(file.name)
+        try:
+            json.dump(output, file, ensure_ascii=False, separators=(",", ":"))
+            file.close()
+            temporary.replace(args.output)
+        finally:
+            temporary.unlink(missing_ok=True)
+    print(f"Wrote {len(features)} {args.layer} reference features to {args.output}")
+
+
+if __name__ == "__main__":
+    main()
