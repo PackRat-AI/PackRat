@@ -522,3 +522,82 @@ func makeOwnershipPack(id: String) -> Pack {
         createdAt: Date.iso8601Now(), updatedAt: Date.iso8601Now()
     )
 }
+
+// MARK: - Item creates missing a weight
+
+/// A name-only item queued without a weight drew a 400 from the add-item route
+/// and sat failed for good. Replay now sends a default weight, and rows already
+/// stranded that way are made eligible again.
+@Suite("Stranded item creates")
+@MainActor
+struct StrandedItemCreateTests {
+    private func makeContext() throws -> ModelContext {
+        let container = try ModelContainer(
+            for: PendingMutation.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        return ModelContext(container)
+    }
+
+    private func failedRow(_ context: ModelContext, payload: PackItemMutationPayload, owner: String?) -> PendingMutation {
+        let row = PendingMutation(
+            entityType: .packItem, entityId: "item-1", operation: .create,
+            parentId: "seed-pack", payload: OutboxService.encode(payload), ownerUserId: owner
+        )
+        row.failed = true
+        row.attemptCount = 1
+        row.lastError = "Validation failed"
+        context.insert(row)
+        return row
+    }
+
+    @Test("a failed name-only create is completed and retried")
+    func repairsMissingWeight() throws {
+        let context = try makeContext()
+        let row = failedRow(
+            context,
+            payload: PackItemMutationPayload(name: "Bear Canister", quantity: 1, consumable: false, worn: false),
+            owner: "user-a"
+        )
+        try context.save()
+
+        #expect(OutboxService.repairStrandedItemCreates(owner: "user-a", in: context) == 1)
+
+        #expect(!row.failed)
+        #expect(row.attemptCount == 0)
+        let payload = try JSONDecoder().decode(PackItemMutationPayload.self, from: try #require(row.payload))
+        #expect(payload.weight == 0)
+        #expect(payload.weightUnit == "g")
+        #expect(OutboxService.replayable(owner: "user-a", now: Date(), in: context).map(\.entityId) == ["item-1"])
+    }
+
+    @Test("a failure with a complete payload stays failed")
+    func leavesRealFailuresAlone() throws {
+        let context = try makeContext()
+        let row = failedRow(
+            context,
+            payload: PackItemMutationPayload(
+                name: "Tent", weight: 1200, weightUnit: "g", quantity: 1, consumable: false, worn: false
+            ),
+            owner: "user-a"
+        )
+        try context.save()
+
+        #expect(OutboxService.repairStrandedItemCreates(owner: "user-a", in: context) == 0)
+        #expect(row.failed)
+    }
+
+    @Test("another account's stranded rows are left for that account")
+    func repairIsScopedToOwner() throws {
+        let context = try makeContext()
+        let row = failedRow(
+            context,
+            payload: PackItemMutationPayload(name: "Bear Canister", consumable: false, worn: false),
+            owner: "user-b"
+        )
+        try context.save()
+
+        #expect(OutboxService.repairStrandedItemCreates(owner: "user-a", in: context) == 0)
+        #expect(row.failed)
+    }
+}

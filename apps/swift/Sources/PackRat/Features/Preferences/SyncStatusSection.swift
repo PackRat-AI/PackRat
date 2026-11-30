@@ -37,7 +37,7 @@ struct SyncStatusSection: View {
         let isFlushing = outbox.isFlushing
 
         if authManager.isSignInExpired {
-            expiredSection(pending: pending)
+            expiredSection(pending: pending, failed: failed)
         } else if authManager.isAuthenticated {
             accountSection(
                 isConnected: isConnected, pending: pending, failed: failed, isFlushing: isFlushing
@@ -123,8 +123,15 @@ struct SyncStatusSection: View {
     /// sign-in down, so sync is paused. Quiet rather than alarming: nothing is
     /// lost, and the one action that resumes sync sits right here.
     @ViewBuilder
-    private func expiredSection(pending: Int) -> some View {
+    private func expiredSection(pending: Int, failed: Int) -> some View {
         Section {
+            if failed > 0 {
+                statusLabel(
+                    changeCount(failed, singular: "change couldn't be synced", plural: "changes couldn't be synced"),
+                    symbol: "exclamationmark.triangle.fill",
+                    tint: .red
+                )
+            }
             statusLabel(
                 "Sign in to sync your changes.",
                 symbol: "person.crop.circle.badge.exclamationmark",
@@ -148,6 +155,13 @@ struct SyncStatusSection: View {
             }
 
             SignInToSyncButton()
+
+            if failed > 0 {
+                Button("Discard Unsynced Changes", role: .destructive) {
+                    showingDiscardConfirmation = true
+                }
+                .accessibilityIdentifier("sync_discard_button")
+            }
         } header: {
             Text("Sync")
         } footer: {
@@ -156,6 +170,14 @@ struct SyncStatusSection: View {
                     ? "Your changes are saved on this device. They sync as soon as you sign in."
                     : "Everything you do is saved on this device and syncs as soon as you sign in."
             )
+        }
+        .alert("Discard unsynced changes?", isPresented: $showingDiscardConfirmation) {
+            Button("Discard", role: .destructive) {
+                outbox.discardFailed(context: modelContext)
+            }
+            Button("Keep", role: .cancel) {}
+        } message: {
+            Text(discardWarning(failed: outbox.failedCount))
         }
         .task { outbox.refreshCounts(modelContext) }
     }

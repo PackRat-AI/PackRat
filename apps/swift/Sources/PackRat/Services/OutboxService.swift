@@ -192,6 +192,7 @@ final class OutboxService {
             refreshCounts(context)
         }
 
+        Self.repairStrandedItemCreates(owner: owner, in: context)
         let queued = Self.replayable(owner: owner, now: Date(), in: context)
         guard !queued.isEmpty else { return false }
 
@@ -263,6 +264,42 @@ final class OutboxService {
         )
         descriptor.sortBy = [SortDescriptor(\.createdAt, order: .forward)]
         return (try? context.fetch(descriptor)) ?? []
+    }
+
+    /// Gives item creates that were rejected for a missing weight another go.
+    ///
+    /// Earlier builds queued a name-only item without a weight, which the API
+    /// requires, so the server answered 400 and the write was marked failed for
+    /// good. Replay now fills the default (see `CreatePackItemRequest`), so those
+    /// writes can land: complete the payload and make them eligible again.
+    @discardableResult
+    static func repairStrandedItemCreates(owner: String?, in context: ModelContext) -> Int {
+        let itemType = OutboxEntityType.packItem.rawValue
+        let create = OutboxOperation.create.rawValue
+        let failed = ((try? context.fetch(FetchDescriptor<PendingMutation>(
+            predicate: #Predicate { $0.failed && $0.entityTypeRaw == itemType && $0.operationRaw == create }
+        ))) ?? []).filter { $0.ownerUserId == owner }
+
+        var repaired = 0
+        for mutation in failed {
+            guard let data = mutation.payload,
+                  var payload = try? JSONDecoder().decode(PackItemMutationPayload.self, from: data),
+                  payload.weight == nil || payload.weightUnit == nil
+            else { continue }
+            payload.weight = payload.weight ?? 0
+            payload.weightUnit = payload.weightUnit ?? WeightUnit.g.rawValue
+            mutation.payload = encode(payload)
+            mutation.failed = false
+            mutation.attemptCount = 0
+            mutation.lastError = nil
+            mutation.nextAttemptAt = .distantPast
+            repaired += 1
+        }
+        if repaired > 0 {
+            try? context.save()
+            logger.info("Repaired \(repaired, privacy: .public) queued item creates missing a weight")
+        }
+        return repaired
     }
 
     /// Whether `mutation` must wait because the parent it belongs to has a queued

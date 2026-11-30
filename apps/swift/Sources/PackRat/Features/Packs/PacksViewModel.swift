@@ -371,8 +371,11 @@ final class PacksViewModel {
             quantity: quantity, category: category, consumable: consumable, worn: worn, notes: notes,
             catalogItemId: catalogItemId, image: image
         )
+        // A create carries the complete record: the API requires a weight, so a
+        // name-only item queues as weighing nothing rather than leaving it out.
         let payload = PackItemMutationPayload(
-            name: name, weight: weight, weightUnit: weightUnit, quantity: quantity,
+            name: name, weight: weight ?? 0, weightUnit: weightUnit ?? WeightUnit.g.rawValue,
+            quantity: quantity ?? 1,
             category: category, consumable: consumable, worn: worn, notes: notes,
             catalogItemId: catalogItemId, image: image
         )

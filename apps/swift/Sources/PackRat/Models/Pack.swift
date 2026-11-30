@@ -339,8 +339,11 @@ struct UpdatePackRequest: Encodable {
 struct CreatePackItemRequest: Encodable {
     let id: String
     let name: String
-    let weight: Double?
-    let weightUnit: String?
+    /// Required by the API's add-item schema. An item added by name alone
+    /// weighs nothing until the person enters a weight; leaving the field out
+    /// drew a 400 that stranded queued items in the outbox for good.
+    let weight: Double
+    let weightUnit: String
     let quantity: Int?
     let category: String?
     let consumable: Bool?
@@ -368,8 +371,8 @@ struct CreatePackItemRequest: Encodable {
     ) {
         self.id = id
         self.name = name
-        self.weight = weight
-        self.weightUnit = weightUnit
+        self.weight = weight ?? 0
+        self.weightUnit = weightUnit.flatMap { WeightUnit(rawValue: $0)?.rawValue } ?? WeightUnit.g.rawValue
         self.quantity = quantity
         self.category = category
         self.consumable = consumable
