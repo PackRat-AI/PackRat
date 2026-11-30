@@ -2397,6 +2397,14 @@
       "channel": "Hands-free listening",
       "headsetTitle": "Ready for your headset",
       "headsetBody": "Press and hold your headset's button to give a command."
+    },
+    "betterVoice": {
+      "title": "Get a More Natural Voice",
+      "message": "PackRat reads answers in your phone's voice. Download a higher-quality voice in your phone's settings and answers will sound more natural.",
+      "openSettings": "Open Settings",
+      "notNow": "Not Now",
+      "row": "Speaking Voice",
+      "rowSubtitle": "Download a more natural voice in your phone's settings."
     }
   },
   "offlineMaps": {

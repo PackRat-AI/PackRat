@@ -356,6 +356,7 @@ export const testIds = Object.freeze({
     safetyAlertsToggle: 'voice:settings-safety-alerts',
     wakeWordToggle: 'voice:settings-wake-word',
     headsetToggle: 'voice:settings-headset',
+    betterVoiceRow: 'voice:settings-better-voice',
     trackingSection: 'voice:tracking',
     trackTotals: 'voice:track-totals',
     trackStart: 'voice:track-start',
