@@ -77,12 +77,12 @@ struct CatalogView: View {
                     // A status indicator, not a control: without this it sits in a
                     // button-sized glass pill of its own and reads as oversized.
                     ToolbarItem(placement: Self.refreshSpinnerPlacement) {
-                        ProgressView().controlSize(.small)
+                        ProgressView().toolbarSpinnerSize()
                     }
                     .sharedBackgroundVisibility(.hidden)
                 } else {
                     ToolbarItem(placement: Self.refreshSpinnerPlacement) {
-                        ProgressView().controlSize(.small)
+                        ProgressView().toolbarSpinnerSize()
                     }
                 }
             }
@@ -142,7 +142,7 @@ struct CatalogView: View {
             // bottom of the list they just scrolled to. Reserving the height
             // when idle also stops the list jumping as each page arrives.
             if vm.isLoadingMore {
-                ProgressView()
+                ProgressView().inlineSpinnerSize()
                     .controlSize(.small)
                     .padding(.vertical, 16)
                     .frame(maxWidth: .infinity)

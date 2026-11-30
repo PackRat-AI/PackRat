@@ -735,7 +735,7 @@ private struct ApplyTemplateSheet: View {
                 }
                 Spacer()
                 if applyingPackId == pack.id {
-                    ProgressView()
+                    ProgressView().inlineSpinnerSize()
                 }
             }
             .contentShape(Rectangle())
@@ -820,7 +820,7 @@ private struct NewPackFromTemplateForm: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 if isCreating {
-                    ProgressView()
+                    ProgressView().toolbarSpinnerSize()
                 } else {
                     Button("Create") { Task { await create() } }
                         .disabled(trimmed.isEmpty)

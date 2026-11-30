@@ -215,7 +215,7 @@ struct LocationSearchView: View {
     private var resultsList: some View {
         List {
             if isSearching && results.isEmpty {
-                HStack { Spacer(); ProgressView(); Spacer() }
+                HStack { Spacer(); ProgressView().inlineSpinnerSize(); Spacer() }
                     .listRowSeparator(.hidden)
             } else if results.isEmpty {
                 ContentUnavailableView.search(text: query)

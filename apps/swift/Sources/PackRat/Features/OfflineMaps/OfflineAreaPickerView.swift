@@ -216,7 +216,7 @@ struct OfflineAreaPickerView: View {
         } else if estimateFailed {
             Text("Unavailable").foregroundStyle(.secondary)
         } else {
-            ProgressView()
+            ProgressView().inlineSpinnerSize()
         }
     }
 

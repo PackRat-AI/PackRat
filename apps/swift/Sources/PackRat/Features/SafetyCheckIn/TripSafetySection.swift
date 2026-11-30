@@ -342,7 +342,7 @@ private struct CheckInSheet: View {
                 Button(action: checkIn) {
                     Group {
                         if isLocating {
-                            HStack(spacing: 8) { ProgressView(); Text("Getting your location…") }
+                            HStack(spacing: 8) { ProgressView().inlineSpinnerSize(); Text("Getting your location…") }
                         } else {
                             Label("Check In", systemImage: "location.fill")
                         }

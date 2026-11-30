@@ -132,7 +132,7 @@ struct LocationForecastView: View {
                         // simply unresponsive, so the tap gets repeated.
                         if viewModel.isUpdatingWatchForSelectedLocation {
                             ProgressView()
-                                .controlSize(.small)
+                                .toolbarSpinnerSize()
                                 .tint(.white)
                         } else {
                             Label(

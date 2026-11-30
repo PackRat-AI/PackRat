@@ -353,7 +353,7 @@ struct PackItemDetailView: View {
                 .padding(.horizontal)
 
             if isLoadingSimilar {
-                ProgressView()
+                ProgressView().inlineSpinnerSize()
                     .frame(maxWidth: .infinity)
                     .padding()
             } else if similarItems.isEmpty {

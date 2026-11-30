@@ -173,7 +173,7 @@ struct TrailPageView: View {
             .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         } else {
             HStack(spacing: 10) {
-                ProgressView()
+                ProgressView().inlineSpinnerSize()
                 Text("Loading reports…").font(.callout).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
