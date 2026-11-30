@@ -53,7 +53,7 @@ export function LiveTileSourceCard() {
 
   const busy = status === 'loading' || status === 'working';
 
-  function update(field: keyof PortableLiveTileSource, value: string) {
+  function update({ field, value }: { field: keyof PortableLiveTileSource; value: string }) {
     setStatus('idle');
     setSource((current) => ({ ...current, [field]: value }));
   }
@@ -105,7 +105,7 @@ export function LiveTileSourceCard() {
         enabled={!busy}
         onIndexChange={(index) => {
           const kind = kinds.at(index);
-          if (kind) update('kind', kind);
+          if (kind) update({ field: 'kind', value: kind });
         }}
       />
       {fields
@@ -115,7 +115,7 @@ export function LiveTileSourceCard() {
             <Text variant="footnote">{field.label}</Text>
             <TextInput
               value={source[field.key]}
-              onChangeText={(value) => update(field.key, value)}
+              onChangeText={(value) => update({ field: field.key, value })}
               accessibilityLabel={field.label}
               editable={!busy}
               maxLength={field.max}
