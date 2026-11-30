@@ -109,8 +109,34 @@ export function OfflineAreaPickerScreen() {
   const fallbackName = t('offlineMaps.defaultAreaName');
   const savedName = resolveAreaName({ typed: name, placeName, fallback: fallbackName });
 
+  // Android looks up place names only with location access; a framed area asks for it once, and
+  // the lookup waits for the answer. Denied, the area saves under the fallback name.
+  const [canLookUpPlace, setCanLookUpPlace] = useState(false);
   useEffect(() => {
-    if (!namesItself || !bounds) return;
+    if (!namesItself) return;
+    let cancelled = false;
+    const ask = async () => {
+      try {
+        const current = await Location.getForegroundPermissionsAsync();
+        const result =
+          current.granted || !current.canAskAgain
+            ? current
+            : await Location.requestForegroundPermissionsAsync();
+        if (!cancelled) setCanLookUpPlace(result.granted);
+      } catch (error) {
+        Sentry.captureException(error, {
+          tags: { feature: 'offlineMaps', action: 'requestLocationForAreaName' },
+        });
+      }
+    };
+    ask();
+    return () => {
+      cancelled = true;
+    };
+  }, [namesItself]);
+
+  useEffect(() => {
+    if (!namesItself || !canLookUpPlace || !bounds) return;
     let cancelled = false;
     const lookup = async () => {
       try {
@@ -137,7 +163,7 @@ export function OfflineAreaPickerScreen() {
     return () => {
       cancelled = true;
     };
-  }, [namesItself, bounds]);
+  }, [namesItself, canLookUpPlace, bounds]);
 
   const canSave =
     estimate !== null && fit?.fits === true && (outline !== undefined || !isMoving) && trailReady;
