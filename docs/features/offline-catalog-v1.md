@@ -27,11 +27,14 @@ The November 28, 2026 upstream build yielded 57 verified shards: all 50 states, 
 
 ```sh
 python3 scripts/offline-maps/build-outdoor-overlay.py mvum /output/mvum.geojson --bounds=-105.82,39.78,-105.18,40.31
+python3 scripts/offline-maps/build-outdoor-overlay.py mvum /output/moab-mvum.geojson --bounds=-110.25,38.25,-109.25,39.05
 python3 scripts/offline-maps/build-outdoor-overlay.py blm-land /output/land.geojson --bounds=-110.25,38.25,-109.25,39.05
 python3 scripts/offline-maps/build-outdoor-overlay.py blm-camping /output/camping.geojson --bounds=-110.25,38.25,-109.25,39.05
 ```
 
 These are separate GeoJSON references with retrieval dates, original identifiers and source URLs. Query bounds select intersecting features and can include geometry beyond the selection. BLM land polygons use a 0.0002-degree generalization request for compact reference rendering. [ArcGIS query semantics](https://developers.arcgis.com/rest/services-reference/query-feature-service-layer-.htm) The builder rejects incomplete service pages. The Front Range extract returned 628 MVUM lines. The Moab extract returned six surface-management features and 39 campground or campsite points, including one agency-classified primitive campsite. Surface management does not establish access. Listed recreation points do not establish current availability or surrounding dispersed-camping permission. Validated access and closure rules remain required for routing. [USFS MVUM layer](https://apps.fs.usda.gov/ArcX/rest/services/EDW/EDW_MVUM_02/MapServer) · [BLM recreation layer](https://gis.blm.gov/natl/rest/services/recreation/BLM_Natl_Recs_pts/FeatureServer) · [BLM SMA layer](https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/Natl_BLM_SMA/FeatureServer)
+
+The builder streams verified pages into a temporary file and replaces the destination when the export completes. It retries transient HTTP and connection failures. Use smaller bounds for mobile GeoJSON imports, which currently accept documents up to 16 MiB on iOS. The Colorado and Utah state-envelope extracts exceed that limit and are staging inputs for tiled overlays. Envelope extracts can include features in neighboring states.
 
 ## Build and verify a local walking graph
 

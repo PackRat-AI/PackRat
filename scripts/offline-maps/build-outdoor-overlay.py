@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from time import sleep
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -107,8 +109,17 @@ def query(layer, **parameters):
         f"{layer.url}/query?{query_string}",
         headers={"User-Agent": "PackRat offline map reference builder", "Accept": "application/json"},
     )
-    with urlopen(request, timeout=45) as response:
-        payload = json.load(response)
+    for attempt in range(3):
+        try:
+            with urlopen(request, timeout=45) as response:
+                payload = json.load(response)
+            break
+        except (URLError, TimeoutError) as error:
+            if isinstance(error, HTTPError) and error.code not in {429, 500, 502, 503, 504}:
+                raise
+            if attempt == 2:
+                raise
+            sleep(2 ** attempt)
     if "error" in payload or payload.get("exceededTransferLimit"):
         error = payload.get("error")
         raise RuntimeError(f"{layer.key} returned an error or incomplete page: {error}")
@@ -170,7 +181,6 @@ def main():
     bounds = [west, south, east, north]
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     layers = LAYERS[args.layer]
-    features = [feature for layer in layers for feature in extract(layer, bounds)]
     output = {
         "type": "FeatureCollection",
         "metadata": {
@@ -179,19 +189,27 @@ def main():
             "requestedBounds": bounds,
             "coverage": NOTES[args.layer],
         },
-        "features": features,
     }
     if args.layer == "blm-land":
         output["metadata"]["requestedGeneralizationDegrees"] = SURFACE_MANAGEMENT_GENERALIZATION
     with NamedTemporaryFile(mode="w", dir=args.output.parent, delete=False, encoding="utf-8") as file:
         temporary = Path(file.name)
         try:
-            json.dump(output, file, ensure_ascii=False, separators=(",", ":"))
+            header = json.dumps(output, ensure_ascii=False, separators=(",", ":"))
+            file.write(header.removesuffix("}") + ',"features":[')
+            count = 0
+            for layer in layers:
+                for feature in extract(layer, bounds):
+                    if count:
+                        file.write(",")
+                    json.dump(feature, file, ensure_ascii=False, separators=(",", ":"))
+                    count += 1
+            file.write("]}")
             file.close()
             temporary.replace(args.output)
         finally:
             temporary.unlink(missing_ok=True)
-    print(f"Wrote {len(features)} {args.layer} reference features to {args.output}")
+    print(f"Wrote {count} {args.layer} reference features to {args.output}")
 
 
 if __name__ == "__main__":
