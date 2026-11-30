@@ -269,15 +269,17 @@ struct OfflineAreaPickerView: View {
             latitude: (bounds.south + bounds.north) / 2,
             longitude: (bounds.west + bounds.east) / 2
         )
-        guard let placemark = try? await CLGeocoder().reverseGeocodeLocation(location).first,
-              !Task.isCancelled
-        else { return }
-        let found = placemark.areasOfInterest?.first ?? placemark.locality
-            ?? placemark.subAdministrativeArea ?? placemark.administrativeArea
-        let previous = placeName
+        let placemark = try? await CLGeocoder().reverseGeocodeLocation(location).first
+        guard !Task.isCancelled else { return }
+        let found = placemark.flatMap {
+            $0.areasOfInterest?.first ?? $0.locality
+                ?? $0.subAdministrativeArea ?? $0.administrativeArea
+        }
+        // Follow the frame until the user names it themselves. A frame with no
+        // place, or a failed lookup, clears the old place rather than keeping it.
+        let followsFrame = name.isEmpty || name == placeName
         placeName = found
-        // Follow the frame until the user names it themselves.
-        if let found, name.isEmpty || name == previous { name = found }
+        if followsFrame { name = found ?? "" }
     }
 
     private func attemptSave() {
