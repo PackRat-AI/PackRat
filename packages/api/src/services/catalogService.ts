@@ -2,6 +2,7 @@ import { createDb, createDbClient } from '@packrat/api/db';
 import { generateEmbedding, generateManyEmbeddings } from '@packrat/api/services/embeddingService';
 import type { Env } from '@packrat/api/utils/env-validation';
 import { getEnv } from '@packrat/api/utils/env-validation';
+import { withQueryTag } from '@packrat/api/utils/queryMetrics';
 import {
   type CatalogItem,
   catalogItemEtlJobs,
@@ -207,123 +208,68 @@ export class CatalogService {
       }
     }
 
-    if (!limit) {
-      const items = await this.db
-        .tag('catalog.getCatalogItems')
-        .select({
-          // List-context projection: scalar fields callers actually need for
-          // browsing + filtering. Drops embedding (1536-dim, ~6KB JSON-encoded
-          // per row) AND the fat JSONB (variants/techs/links/reviews/qas/faqs,
-          // 10s of KB each). Keep these for /catalog/:id detail.
-          // The win lands at the DB→Worker boundary, not just response Zod —
-          // see plan Summary "Cost-mechanism note".
-          id: catalogItems.id,
-          name: catalogItems.name,
-          productUrl: catalogItems.productUrl,
-          sku: catalogItems.sku,
-          weight: catalogItems.weight,
-          weightUnit: catalogItems.weightUnit,
-          description: catalogItems.description,
-          categories: catalogItems.categories,
-          images: catalogItems.images,
-          brand: catalogItems.brand,
-          model: catalogItems.model,
-          ratingValue: catalogItems.ratingValue,
-          color: catalogItems.color,
-          size: catalogItems.size,
-          price: catalogItems.price,
-          availability: catalogItems.availability,
-          seller: catalogItems.seller,
-          productSku: catalogItems.productSku,
-          material: catalogItems.material,
-          currency: catalogItems.currency,
-          condition: catalogItems.condition,
-          reviewCount: catalogItems.reviewCount,
-          createdAt: catalogItems.createdAt,
-          updatedAt: catalogItems.updatedAt,
-          pack_item_count: sql<number>`COALESCE(pack_item_counts.count, 0)`,
-        })
-        .from(catalogItems)
-        .leftJoin(
-          sql`(
-            SELECT catalog_item_id, COUNT(*) as count
-            FROM pack_items 
-            WHERE deleted = false
-            GROUP BY catalog_item_id
-          ) as pack_item_counts`,
-          sql`pack_item_counts.catalog_item_id = ${catalogItems.id}`,
-        )
-        .where(where)
-        .orderBy(...orderBy);
+    const pageQuery = this.db
+      .select({
+        // Keep embeddings and large JSONB fields on the detail query.
+        id: catalogItems.id,
+        name: catalogItems.name,
+        productUrl: catalogItems.productUrl,
+        sku: catalogItems.sku,
+        weight: catalogItems.weight,
+        weightUnit: catalogItems.weightUnit,
+        description: catalogItems.description,
+        categories: catalogItems.categories,
+        images: catalogItems.images,
+        brand: catalogItems.brand,
+        model: catalogItems.model,
+        ratingValue: catalogItems.ratingValue,
+        color: catalogItems.color,
+        size: catalogItems.size,
+        price: catalogItems.price,
+        availability: catalogItems.availability,
+        seller: catalogItems.seller,
+        productSku: catalogItems.productSku,
+        material: catalogItems.material,
+        currency: catalogItems.currency,
+        condition: catalogItems.condition,
+        reviewCount: catalogItems.reviewCount,
+        createdAt: catalogItems.createdAt,
+        updatedAt: catalogItems.updatedAt,
+      })
+      .from(catalogItems);
 
-      return {
-        items: items.map(({ pack_item_count, ...item }) => normalizeCatalogItem(item)),
-        limit: items.length,
-        total: items.length,
-        offset: 0,
-        nextOffset: items.length,
-      };
+    // Explicit non-usage sorts do not read the usage counts. Joining them
+    // would aggregate every active pack item before returning a single page.
+    if (!sort || sort.field === 'usage') {
+      pageQuery.leftJoin(
+        sql`(
+          SELECT catalog_item_id, COUNT(*) as count
+          FROM pack_items
+          WHERE deleted = false AND catalog_item_id IS NOT NULL
+          GROUP BY catalog_item_id
+        ) as pack_item_counts`,
+        sql`pack_item_counts.catalog_item_id = ${catalogItems.id}`,
+      );
     }
 
-    const [itemsWithCounts, totalCountResult] = await Promise.all([
-      this.db
-        .tag('catalog.getCatalogItems')
-        .select({
-          // List-context projection: scalar fields callers actually need for
-          // browsing + filtering. Drops embedding (1536-dim, ~6KB JSON-encoded
-          // per row) AND the fat JSONB (variants/techs/links/reviews/qas/faqs,
-          // 10s of KB each). Keep these for /catalog/:id detail.
-          // The win lands at the DB→Worker boundary, not just response Zod —
-          // see plan Summary "Cost-mechanism note".
-          id: catalogItems.id,
-          name: catalogItems.name,
-          productUrl: catalogItems.productUrl,
-          sku: catalogItems.sku,
-          weight: catalogItems.weight,
-          weightUnit: catalogItems.weightUnit,
-          description: catalogItems.description,
-          categories: catalogItems.categories,
-          images: catalogItems.images,
-          brand: catalogItems.brand,
-          model: catalogItems.model,
-          ratingValue: catalogItems.ratingValue,
-          color: catalogItems.color,
-          size: catalogItems.size,
-          price: catalogItems.price,
-          availability: catalogItems.availability,
-          seller: catalogItems.seller,
-          productSku: catalogItems.productSku,
-          material: catalogItems.material,
-          currency: catalogItems.currency,
-          condition: catalogItems.condition,
-          reviewCount: catalogItems.reviewCount,
-          createdAt: catalogItems.createdAt,
-          updatedAt: catalogItems.updatedAt,
-          pack_item_count: sql<number>`COALESCE(pack_item_counts.count, 0)`,
-        })
-        .from(catalogItems)
-        .leftJoin(
-          sql`(
-            SELECT catalog_item_id, COUNT(*) as count
-            FROM pack_items
-            WHERE deleted = false
-            GROUP BY catalog_item_id
-          ) as pack_item_counts`,
-          sql`pack_item_counts.catalog_item_id = ${catalogItems.id}`,
-        )
-        .where(where)
-        .orderBy(...orderBy)
-        .limit(limit)
-        .offset(offset),
-      this.db
-        .tag('catalog.getCatalogItemsCount')
-        .select({ totalCount: count() })
-        .from(catalogItems)
-        .where(where),
+    const [items, totalCountResult] = await Promise.all([
+      withQueryTag({
+        tag: 'catalog.getCatalogItems',
+        execute: () =>
+          pageQuery
+            .where(where)
+            .orderBy(...orderBy)
+            .limit(limit)
+            .offset(offset)
+            .execute(),
+      }),
+      withQueryTag({
+        tag: 'catalog.getCatalogItemsCount',
+        execute: () =>
+          this.db.select({ totalCount: count() }).from(catalogItems).where(where).execute(),
+      }),
     ]);
     const totalCount = totalCountResult[0]?.totalCount ?? 0;
-
-    const items = itemsWithCounts.map(({ pack_item_count, ...item }) => normalizeCatalogItem(item));
 
     return {
       items: items.map(normalizeCatalogItem),
