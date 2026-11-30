@@ -204,6 +204,19 @@ def main():
                 ),
                 regions,
             ))
+        import_receipts = output / "import-receipts"
+        import_receipts.mkdir(exist_ok=True)
+        for entry in entries:
+            archive = entry["archive"]
+            atomic_json(import_receipts / f"{entry['id']}.json", {
+                "name": entry["name"],
+                "attribution": archive["attribution"],
+                "integrity": {
+                    "format": "pmtiles-v3",
+                    "bytes": archive["bytes"],
+                    "sha256": archive["sha256"],
+                },
+            })
         catalog = {
             "schemaVersion": 1,
             "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),

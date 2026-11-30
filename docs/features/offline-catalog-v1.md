@@ -21,7 +21,7 @@ Upload the files beneath `archives/` at the configured origin first. Object name
 bun scripts/offline-maps/verify-catalog-release.ts /output/us-z10/catalog.json https://maps.example.com/releases/us-z10
 ```
 
-The November 28, 2026 upstream build yielded 57 verified shards: all 50 states, D.C., American Samoa, Guam, the Northern Mariana Islands, Puerto Rico and the U.S. Virgin Islands. The overview through zoom 8 took 120,333,898 bytes across the archives. The zoom 10 version took 485,188,190 bytes. These are actual archive sizes from staging. Separate zoom 14 archives were built for Colorado (250,889,482 bytes) and Utah (133,499,504 bytes). Terrain and imagery require separate packages. No PackRat-hosted origin is wired to the clients for these staged artifacts.
+The November 28, 2026 upstream build yielded 57 verified shards: all 50 states, D.C., American Samoa, Guam, the Northern Mariana Islands, Puerto Rico and the U.S. Virgin Islands. The overview through zoom 8 took 120,333,898 bytes across the archives. The zoom 10 version took 485,188,190 bytes. These are actual archive sizes from staging. Separate zoom 14 archives were built for Colorado (250,889,482 bytes) and Utah (133,499,504 bytes). Terrain and imagery require separate packages. No PackRat-hosted origin is wired to the clients for these staged artifacts. For a network-free transfer, copy a file from `archives/` along with the matching region JSON in `import-receipts/` and select both in PackRat. The receipt SHA-256 matches the archive filename.
 
 ## Separate outdoor reference overlays
 
@@ -41,4 +41,4 @@ Install the Valhalla CLI, or use the official `pyvalhalla==3.9.3` wheel where av
 python3 scripts/offline-maps/build-walking-graph.py utah-261128.osm.pbf /output/utah-walking --source https://download.geofabrik.de/north-america/us/utah/utah-261128.osm.pbf --smoke=38.5733,-109.5498,38.5793,-109.5506
 ```
 
-The build emits a graph tar and a receipt with source and output digests. This workflow validates a pedestrian query locally. It leaves client embedding, regional graph stitching, terrain and motorized guidance with effective restrictions as separate delivery gates. The graph includes upstream OSM routing details. It does not establish current motorized authorization.
+The November 28 Utah source produced a 304,394,240-byte graph. The local Moab walking check returned a 0.754 km route. The build emits a graph tar and a receipt with source and output digests. This workflow validates a pedestrian query locally. It leaves client embedding, regional graph stitching, terrain and motorized guidance with effective restrictions as separate delivery gates. The graph includes upstream OSM routing details. It does not establish current motorized authorization.
