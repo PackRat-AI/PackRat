@@ -2441,6 +2441,7 @@
     "trailSummary": "Adds the closest zoom levels for following a path.",
     "pickerTitle": "Save map area",
     "name": "Name",
+    "defaultAreaName": "Map Area",
     "size": "Size",
     "about": "About {{size}}",
     "tooLarge": "Too large",
