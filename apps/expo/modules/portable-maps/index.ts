@@ -13,7 +13,21 @@ export interface PortableCatalogRegion {
   bytes: number;
 }
 
+export interface PortableLiveTileSource {
+  name: string;
+  url: string;
+  kind: 'xyz' | 'tms' | 'vector';
+  attribution: string;
+  center: string;
+  zoom: string;
+  minZoom: string;
+  maxZoom: string;
+}
+
 interface PortableMapsNativeModule {
+  readLiveTileSource?(): Promise<PortableLiveTileSource | null>;
+  removeLiveTileSource?(): Promise<void>;
+  openLiveTileSource?(input: PortableLiveTileSource): Promise<void>;
   list(): Promise<PortableArchive[]>;
   readCatalog(uri: string): Promise<PortableCatalogRegion[]>;
   installFromCatalog(regionId: string, allowCellular: boolean): Promise<void>;

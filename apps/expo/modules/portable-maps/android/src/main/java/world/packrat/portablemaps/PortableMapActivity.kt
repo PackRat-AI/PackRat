@@ -19,21 +19,12 @@ internal class PortableMapActivity : Activity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    val entry = runCatching { PortableArchiveLibrary(this).entry(intent.getStringExtra(ARCHIVE_ID).orEmpty()) }
-      .getOrElse {
-        renderFailure()
-        return
-      }
-    val center = runCatching { readVectorHeader(entry.archive) }.getOrElse {
-      renderFailure()
-      return
-    }
-    val style = runCatching { buildStyle(entry) }.getOrElse {
+    val display = runCatching { readDisplay() }.getOrElse {
       renderFailure()
       return
     }
 
-    title = entry.name
+    title = display.name
     MapLibre.getInstance(this)
     val map = MapView(this)
     mapView = map
@@ -41,7 +32,7 @@ internal class PortableMapActivity : Activity() {
     scene.addView(map, FrameLayout.LayoutParams(-1, -1))
 
     val source = TextView(this).apply {
-      text = entry.attribution
+      text = display.attribution
       setTextColor(Color.BLACK)
       setBackgroundColor(Color.WHITE)
     }
@@ -60,16 +51,30 @@ internal class PortableMapActivity : Activity() {
     map.getMapAsync { controller ->
       if (savedInstanceState == null) {
         controller.cameraPosition = CameraPosition.Builder()
-          .target(LatLng(center.latitude, center.longitude))
-          .zoom(center.zoom)
+          .target(LatLng(display.camera.latitude, display.camera.longitude))
+          .zoom(display.camera.zoom)
           .build()
       }
-      controller.setStyle(Style.Builder().fromJson(style))
+      controller.setStyle(Style.Builder().fromJson(display.style))
     }
   }
 
+  private data class Display(val name: String, val attribution: String, val camera: MapCenter, val style: String)
+
+  private fun readDisplay(): Display {
+    intent.getStringExtra(LiveTileSource.EXTRA)?.let { encoded ->
+      val source = LiveTileSource.decode(encoded)
+      return Display(source.name, source.attribution, source.camera, source.style(::vectorStyle))
+    }
+    val entry = PortableArchiveLibrary(this).entry(intent.getStringExtra(ARCHIVE_ID).orEmpty())
+    return Display(entry.name, entry.attribution, readVectorHeader(entry.archive), buildStyle(entry))
+  }
+
+  private fun vectorStyle(): JSONObject =
+    assets.open("packrat-portable-map.json").bufferedReader().use { JSONObject(it.readText()) }
+
   private fun buildStyle(entry: MapEntry): String {
-    val style = assets.open("packrat-portable-map.json").bufferedReader().use { JSONObject(it.readText()) }
+    val style = vectorStyle()
     val source = style.getJSONObject("sources").getJSONObject("basemap")
     source.put("url", "pmtiles://" + Uri.fromFile(entry.archive))
     // The plain-text view displays the catalog attribution without interpreting markup.

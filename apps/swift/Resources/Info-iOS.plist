@@ -68,6 +68,8 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>This app requires access to your camera to let you take photos or scan items.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>PackRat connects to tile servers you add on your local network.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>During a safety check-in you chose to share, PackRat follows your progress in the background so your emergency contacts can see where you are. It stops when you mark yourself safe.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

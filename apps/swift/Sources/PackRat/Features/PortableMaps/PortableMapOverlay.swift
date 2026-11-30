@@ -6,6 +6,7 @@ enum PortableMapOverlay: String, CaseIterable, Identifiable, Sendable {
     case mvum
     case land
     case camping
+    case campgroundBoundary
 
     var id: String { rawValue }
 
@@ -13,7 +14,8 @@ enum PortableMapOverlay: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .mvum: return String(localized: "Motor vehicle use reference")
         case .land: return String(localized: "BLM surface management")
-        case .camping: return String(localized: "BLM camping")
+        case .camping: return String(localized: "BLM camping destinations")
+        case .campgroundBoundary: return String(localized: "BLM campground boundaries")
         }
     }
 
@@ -22,6 +24,7 @@ enum PortableMapOverlay: String, CaseIterable, Identifiable, Sendable {
         case .mvum: return String(localized: "Check the official motor vehicle use map and active closure orders before travel.")
         case .land: return String(localized: "Land management boundaries do not establish public access.")
         case .camping: return String(localized: "Check official access, open status, fees and restrictions before travel.")
+        case .campgroundBoundary: return String(localized: "Campground boundaries do not establish dispersed camping permission.")
         }
     }
 
@@ -30,13 +33,14 @@ enum PortableMapOverlay: String, CaseIterable, Identifiable, Sendable {
         case .mvum: return ["usfs-mvum-roads", "usfs-mvum-trails"]
         case .land: return ["blm-surface-management"]
         case .camping: return ["blm-campground", "blm-developed-campsite", "blm-primitive-campsite"]
+        case .campgroundBoundary: return ["blm-campground-boundary"]
         }
     }
 
     private var geometryTypes: Set<String> {
         switch self {
         case .mvum: return ["LineString", "MultiLineString"]
-        case .land: return ["Polygon", "MultiPolygon"]
+        case .land, .campgroundBoundary: return ["Polygon", "MultiPolygon"]
         case .camping: return ["Point"]
         }
     }
@@ -48,8 +52,17 @@ enum PortableMapOverlay: String, CaseIterable, Identifiable, Sendable {
             definition = ("line", ["line-color": "#87552c", "line-width": 2.3, "line-dasharray": [3, 2]])
         case .land:
             definition = ("fill", ["fill-color": "#e8ab49", "fill-opacity": 0.24, "fill-outline-color": "#946819"])
+        case .campgroundBoundary:
+            definition = ("fill", ["fill-color": "#3b9a7f", "fill-opacity": 0.22, "fill-outline-color": "#126759"])
         case .camping:
-            definition = ("circle", ["circle-color": "#126759", "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5, "circle-radius": 5])
+            let color: [Any] = [
+                "match", ["get", "referenceType"],
+                "blm-campground", "#126759",
+                "blm-developed-campsite", "#2854a0",
+                "blm-primitive-campsite", "#8d4924",
+                "#126759",
+            ]
+            definition = ("circle", ["circle-color": color, "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5, "circle-radius": 5])
         }
         return ["id": "reference-\(rawValue)", "source": "reference-\(rawValue)", "type": definition.type, "paint": definition.paint]
     }
@@ -91,7 +104,7 @@ enum PortableMapOverlay: String, CaseIterable, Identifiable, Sendable {
               var sources = style["sources"] as? [String: Any],
               var layers = style["layers"] as? [[String: Any]] else { throw CocoaError(.fileReadCorruptFile) }
         // Fill below linear and point reference layers.
-        for kind in [Self.land, .mvum, .camping] where overlays.contains(kind) {
+        for kind in [Self.land, .campgroundBoundary, .mvum, .camping] where overlays.contains(kind) {
             let document = try parse(readMapDocument(kind.url(for: map)))
             sources["reference-\(kind.rawValue)"] = [
                 "type": "geojson",

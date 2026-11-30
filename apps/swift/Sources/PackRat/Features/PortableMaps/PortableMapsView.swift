@@ -34,6 +34,13 @@ struct PortableMapsView: View {
             statusSections
             catalogSection
             installedSection
+            Section {
+                NavigationLink {
+                    PortableLiveRasterSourcesView()
+                } label: {
+                    Label("Live Tile Sources", systemImage: "network")
+                }
+            }
         }
         .navigationTitle("Portable Maps")
         .fileImporter(isPresented: $choosingFile, allowedContentTypes: selectingArchive ? [.item] : [.json]) { result in
@@ -434,7 +441,23 @@ private struct PortableInstalledMapView: View {
                 Link(source.host ?? source.absoluteString, destination: source)
             }
         } footer: {
-            Text(layer.guidance)
+            VStack(alignment: .leading, spacing: 4) {
+                if layer == .camping {
+                    campingLegend("Campground", color: Color(red: 18 / 255, green: 103 / 255, blue: 89 / 255))
+                    campingLegend("Developed campsite", color: Color(red: 40 / 255, green: 84 / 255, blue: 160 / 255))
+                    campingLegend("Primitive campsite", color: Color(red: 141 / 255, green: 73 / 255, blue: 36 / 255))
+                }
+                Text(layer.guidance)
+            }
+        }
+    }
+
+    private func campingLegend(_ label: LocalizedStringKey, color: Color) -> some View {
+        Label {
+            Text(label)
+        } icon: {
+            Image(systemName: "circle.fill")
+                .foregroundStyle(color)
         }
     }
 

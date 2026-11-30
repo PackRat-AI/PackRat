@@ -11,6 +11,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { formatBytes } from '../utils/offlineArea';
+import { LiveTileSourceCard } from './LiveTileSourceCard';
 
 const PAGE_SIZE = 20;
 
@@ -227,6 +228,7 @@ export function PortableMapLibrary({ allowCellular }: { allowCellular: boolean }
           </View>
         ) : null}
       </View>
+      <LiveTileSourceCard />
       <Alert title="" buttons={[]} ref={alert} />
     </View>
   );

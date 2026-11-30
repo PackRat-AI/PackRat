@@ -158,6 +158,7 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
         NSLocationWhenInUseUsageDescription: "PackRat uses your location to show your position on maps, record hikes, mark waypoints and check in with your contacts."
+        NSLocalNetworkUsageDescription: "PackRat connects to tile servers you add on your local network."
         NSLocationAlwaysAndWhenInUseUsageDescription: "During a safety check-in you chose to share, PackRat follows your progress in the background so your emergency contacts can see where you are. It stops when you mark yourself safe."
         NSMicrophoneUsageDescription: "PackRat listens while you hold Hold to Talk on a trip. If you turn on “Hey PackRat”, it listens for the phrase throughout the trip, even with your phone locked."
         NSSpeechRecognitionUsageDescription: "Voice commands are recognised on your iPhone, so they work with no signal. Recordings are never kept. Notes and waypoint names you dictate are saved to your trip."
