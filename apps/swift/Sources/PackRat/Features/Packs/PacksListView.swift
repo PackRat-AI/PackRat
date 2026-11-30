@@ -87,7 +87,7 @@ struct PacksListView: View {
                 // Only a refresh over a list already on screen; a first load
                 // shows its own spinner in the column.
                 if isRefreshingShownList {
-                    ProgressView().controlSize(.small)
+                    ProgressView().toolbarSpinnerSize()
                 }
             }
             // A Mac puts secondary actions at the leading edge of the column's

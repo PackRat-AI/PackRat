@@ -77,7 +77,7 @@ struct PostList: View {
                         .frame(maxWidth: 640)
                 }
                 if viewModel.hasMore {
-                    ProgressView()
+                    ProgressView().inlineSpinnerSize()
                         .padding(.bottom)
                         .task { await viewModel.loadMore() }
                 }

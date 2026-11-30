@@ -212,6 +212,7 @@ struct PackDetailView: View {
                 }
             }
             .padding(.bottom)
+            .readableWidth()
         }
         .navigationTitle(currentPack.name)
         #if os(iOS)

@@ -152,7 +152,7 @@ struct TripVoiceBar: View {
         HStack(alignment: .top, spacing: 12) {
             Group {
                 if controller.phase == .working {
-                    ProgressView()
+                    ProgressView().inlineSpinnerSize()
                 } else {
                     Image(systemName: bannerSymbol)
                         .font(.title3)

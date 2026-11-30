@@ -80,7 +80,7 @@ struct CaptionEditorView: View {
                         Task { await save() }
                     } label: {
                         if isSaving {
-                            ProgressView().controlSize(.small)
+                            ProgressView().toolbarSpinnerSize()
                         } else {
                             Text("Save").fontWeight(.semibold)
                         }

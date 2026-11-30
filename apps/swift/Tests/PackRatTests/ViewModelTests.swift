@@ -394,6 +394,18 @@ struct CatalogViewModelTests {
         #expect(service.requestedPages == [1, 2])
     }
 
+    @Test("the browse list still fills when the view that opened it goes away")
+    @MainActor func browseSurvivesCancelledOpen() async {
+        let service = PagingStubCatalogService(pages: [PagingStubCatalogService.page(count: 20, startingAt: 1)])
+        let vm = CatalogViewModel(service: service)
+        let open = Task { await vm.loadIfNeeded() }
+        open.cancel()
+        await open.value
+        await vm.searchTaskForTesting?.value
+        #expect(vm.items.count == 20)
+        #expect(vm.hasSearched)
+    }
+
     @Test("the browse list is newest first and filters by the chosen category")
     @MainActor func browseSortsNewestAndFilters() async {
         let service = PagingStubCatalogService(pages: [PagingStubCatalogService.page(count: 3, startingAt: 1)])

@@ -63,6 +63,7 @@ struct PackItemDetailView: View {
                     similarSection
                 }
                 .padding(.bottom, 24)
+                .readableWidth()
             }
             .navigationTitle(item.name)
             #if os(iOS)
@@ -352,7 +353,7 @@ struct PackItemDetailView: View {
                 .padding(.horizontal)
 
             if isLoadingSimilar {
-                ProgressView()
+                ProgressView().inlineSpinnerSize()
                     .frame(maxWidth: .infinity)
                     .padding()
             } else if similarItems.isEmpty {
