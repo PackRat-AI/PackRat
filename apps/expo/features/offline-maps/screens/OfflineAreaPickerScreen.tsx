@@ -70,8 +70,13 @@ export function OfflineAreaPickerScreen() {
   const [name, setName] = useState(params.name ?? region?.name ?? '');
   // The place the frame shows, offered as the name until the user types their own.
   const [placeName, setPlaceName] = useState<string | null>(null);
-  // Mirrors `placeName` for the lookup, which must not overwrite a name the user typed.
-  const placeNameRef = useRef<string | null>(null);
+  // Whether the field still shows the place name, not one the user typed. Clearing the field hands
+  // it back to the frame. A ref, so a lookup that lands mid-typing reads the latest answer.
+  const followsFrameRef = useRef(true);
+  const editName = (text: string) => {
+    followsFrameRef.current = text.trim() === '';
+    setName(text);
+  };
   // A trip, trail or region arrives named; a freely framed area names itself.
   const namesItself = !region && !params.name;
   // The region is too large, so the user is framing part of it instead of saving its outline.
@@ -143,11 +148,10 @@ export function OfflineAreaPickerScreen() {
         const [place] = await Location.reverseGeocodeAsync(boundsCenter(bounds));
         if (cancelled) return;
         const found = placeNameFrom(place);
-        const previous = placeNameRef.current;
-        placeNameRef.current = found;
         setPlaceName(found);
-        // Follow the frame until the user names it themselves.
-        if (found) setName((current) => (current === '' || current === previous ? found : current));
+        // Follow the frame until the user names it themselves. A frame with no place in it (open
+        // ocean, the whole globe) clears the old place's name rather than keeping it.
+        if (followsFrameRef.current) setName(found ?? '');
       } catch (error) {
         // Offline or no geocoder: the area saves under the fallback name.
         Sentry.addBreadcrumb({
@@ -299,7 +303,7 @@ export function OfflineAreaPickerScreen() {
           <TextField
             label={t('offlineMaps.name')}
             value={name}
-            onChangeText={setName}
+            onChangeText={editName}
             placeholder={placeName ?? fallbackName}
             testID={testIds.offlineMaps.name}
           />
