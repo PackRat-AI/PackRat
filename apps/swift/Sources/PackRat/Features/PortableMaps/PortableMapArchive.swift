@@ -155,7 +155,7 @@ enum PortableMapArchive {
         }
         let archive = try url(for: map)
         let values = try archive.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
-        guard values.isRegularFile == true, values.fileSize == map.integrity.bytes else {
+        guard values.isRegularFile == true, let bytes = values.fileSize, Int64(bytes) == map.integrity.bytes else {
             throw PortableMapError.archiveMismatch
         }
         let template = try String(contentsOf: style, encoding: .utf8)
