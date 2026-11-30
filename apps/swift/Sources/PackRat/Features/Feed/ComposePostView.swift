@@ -159,8 +159,15 @@ struct ComposePostView: View {
                         Text("Say something about the trip. Type @ to tag who was there.")
                             .foregroundStyle(.tertiary)
                             .allowsHitTesting(false)
+                            // Lines up with the editor's first line: UIKit's
+                            // text view insets its text 8pt down, AppKit's
+                            // starts at the top with a 5pt line padding.
+                            #if os(macOS)
+                            .padding(.leading, 5)
+                            #else
                             .padding(.top, 8)
                             .padding(.leading, 4)
+                            #endif
                     }
                 }
             }
