@@ -247,13 +247,7 @@ enum PortableMapArchive {
               header[7] == 3, header[99] == 1 else {
             throw PortableMapError.unsupportedArchive
         }
-        let longitude = Double(Int32(littleEndian: header.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 119, as: Int32.self) })) / 10_000_000
-        let latitude = Double(Int32(littleEndian: header.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 123, as: Int32.self) })) / 10_000_000
-        let zoom = Double(header[118])
-        guard (-180...180).contains(longitude), (-85.0511...85.0511).contains(latitude),
-              header[100] <= header[118], header[118] <= header[101], zoom <= 22 else {
-            throw PortableMapError.unsupportedArchive
-        }
+        let camera = try initialCamera(in: header)
         for field in stride(from: 8, through: 56, by: 16) {
             let offset = header.withUnsafeBytes { UInt64(littleEndian: $0.loadUnaligned(fromByteOffset: field, as: UInt64.self)) }
             let length = header.withUnsafeBytes { UInt64(littleEndian: $0.loadUnaligned(fromByteOffset: field + 8, as: UInt64.self)) }
@@ -279,7 +273,43 @@ enum PortableMapArchive {
         let digest = sha256.finalize().map { String(format: "%02x", $0) }.joined()
         guard bytesRead == integrity.bytes, digest == integrity.sha256 else { throw PortableMapError.archiveMismatch }
         try output.synchronize()
-        return (longitude, latitude, zoom)
+        return camera
+    }
+
+    private static func initialCamera(in header: Data) throws -> (longitude: Double, latitude: Double, zoom: Double) {
+        func degrees(at offset: Int) -> Double {
+            Double(Int32(littleEndian: header.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: offset, as: Int32.self) })) / 10_000_000
+        }
+
+        let longitude = degrees(at: 119)
+        let latitude = degrees(at: 123)
+        let centerZoom = header[118]
+        let maxLatitude = 85.0511288
+        guard (-180...180).contains(longitude), (-maxLatitude...maxLatitude).contains(latitude),
+              header[100] <= centerZoom, centerZoom <= header[101], centerZoom <= 22 else {
+            throw PortableMapError.unsupportedArchive
+        }
+        let archived = (longitude, latitude, Double(centerZoom))
+        guard centerZoom == 0 else { return archived }
+
+        let west = degrees(at: 102)
+        let south = degrees(at: 106)
+        let east = degrees(at: 110)
+        let north = degrees(at: 114)
+        guard -180 <= west, west < east, east <= 180,
+              -maxLatitude <= south, south < north, north <= maxLatitude else { return archived }
+
+        func mercator(_ latitude: Double) -> Double {
+            log(tan(.pi / 4 + latitude * .pi / 360)) / (2 * .pi)
+        }
+        let minY = mercator(south)
+        let maxY = mercator(north)
+        let span = max((east - west) / 360, maxY - minY)
+        // Use 60% of a world tile to leave margin on narrow phone displays.
+        let zoom = min(Double(header[101]), 22, floor(log2(0.6 / span)))
+        guard zoom > 0 else { return archived }
+        let middleLatitude = atan(sinh((minY + maxY) * .pi)) * 180 / .pi
+        return ((west + east) / 2, middleLatitude, zoom)
     }
 }
 #endif

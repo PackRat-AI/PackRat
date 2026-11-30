@@ -61,6 +61,14 @@ struct PortableMapCatalogTests {
         let tileData = Data(UUID().uuidString.utf8)
         header[64] = UInt8(tileData.count)
         header[99] = 1
+        header[101] = 14
+        for (index, degrees) in [-105.5, 39.94, -105.19, 40.1].enumerated() {
+            let offset = 102 + index * 4
+            var fixedPoint = Int32((degrees * 10_000_000).rounded()).littleEndian
+            withUnsafeBytes(of: &fixedPoint) {
+                header.replaceSubrange(offset..<(offset + 4), with: $0)
+            }
+        }
         var archive = header + Data([0, 0]) + tileData
         let sha256 = SHA256.hash(data: archive).map { String(format: "%02x", $0) }.joined()
         let expected = PortableMapIntegrity(format: "pmtiles-v3", bytes: Int64(archive.count), sha256: sha256)
@@ -76,6 +84,9 @@ struct PortableMapCatalogTests {
         try archive.write(to: source)
         let map = try PortableMapArchive.install(from: source, name: "Test archive", integrity: expected, attribution: nil)
         defer { try? PortableMapArchive.delete(map) }
+        #expect(map.zoom == 9)
+        #expect(abs(map.longitude - (-105.345)) < 0.001)
+        #expect(abs(map.latitude - 40.02) < 0.001)
         #expect(try Data(contentsOf: PortableMapArchive.url(for: map)) == archive)
         #expect(try PortableMapArchive.installedMaps().contains { $0.id == expected.sha256 })
     }

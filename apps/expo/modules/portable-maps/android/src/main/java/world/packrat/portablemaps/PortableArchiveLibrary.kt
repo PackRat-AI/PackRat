@@ -19,6 +19,13 @@ import java.nio.ByteOrder
 import java.security.MessageDigest
 import java.util.UUID
 import javax.net.ssl.HttpsURLConnection
+import kotlin.math.PI
+import kotlin.math.atan
+import kotlin.math.exp
+import kotlin.math.floor
+import kotlin.math.ln
+import kotlin.math.log2
+import kotlin.math.tan
 
 internal data class MapEntry(
   val id: String,
@@ -260,8 +267,29 @@ internal fun readVectorHeader(file: File): MapCenter {
   val latitude = header.getInt(123) / 1e7
   val longitude = header.getInt(119) / 1e7
   val zoom = bytes[118].toInt()
-  check(latitude in -85.051..85.051 && longitude in -180.0..180.0 && zoom in 0..24) {
-    "Map archive has an invalid center"
+  val minZoom = bytes[100].toInt()
+  val maxZoom = bytes[101].toInt()
+  check(latitude in -85.051..85.051 && longitude in -180.0..180.0 &&
+    minZoom in 0..24 && maxZoom in minZoom..24 && zoom in 0..24) {
+    "Map archive has an invalid center or zoom range"
   }
-  return MapCenter(latitude, longitude, zoom.toDouble())
+  if (zoom == 0) {
+    val west = header.getInt(102) / 1e7
+    val south = header.getInt(106) / 1e7
+    val east = header.getInt(110) / 1e7
+    val north = header.getInt(114) / 1e7
+    if (west in -180.0..180.0 && east in west..180.0 && east > west &&
+      south in -85.051..85.051 && north in south..85.051 && north > south) {
+      val southY = mercatorY(south)
+      val northY = mercatorY(north)
+      val span = maxOf((east - west) / 360, northY - southY)
+      val middleLatitude = (2 * atan(exp(PI * (southY + northY))) - PI / 2) * 180 / PI
+      val initialZoom = floor(log2(0.6 / span)).coerceIn(minZoom.toDouble(), maxZoom.toDouble())
+      return MapCenter(middleLatitude, (west + east) / 2, initialZoom)
+    }
+  }
+  return MapCenter(latitude, longitude, zoom.coerceIn(minZoom, maxZoom).toDouble())
 }
+
+private fun mercatorY(latitude: Double): Double =
+  ln(tan(PI / 4 + latitude * PI / 360)) / (2 * PI)
