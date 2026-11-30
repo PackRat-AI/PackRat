@@ -50,12 +50,12 @@ export function PortableMapLibrary({ allowCellular }: { allowCellular: boolean }
   if (!PortableMaps) return null;
   const maps = PortableMaps;
 
-  async function run(operation: () => Promise<void>) {
+  async function run<Result>(operation: () => Promise<Result>) {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     try {
-      await operation();
+      return await operation();
     } catch {
       alert.current?.alert({
         title: t('offlineMaps.portableError'),
@@ -70,6 +70,32 @@ export function PortableMapLibrary({ allowCellular }: { allowCellular: boolean }
       inFlight.current = false;
       setBusy(false);
     }
+  }
+
+  async function startImport() {
+    const file = await run(pickFile);
+    if (!file) return;
+
+    alert.current?.alert({
+      title: t('offlineMaps.portableChecksumTitle'),
+      message: t('offlineMaps.portableChecksumDescription'),
+      buttons: [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('offlineMaps.portableSelectChecksum'),
+          onPress: () =>
+            void run(async () => {
+              const record = await pickFile();
+              if (!record) return;
+              await maps.importArchive({
+                archiveUri: file.uri,
+                integrityUri: record.uri,
+                name: file.name,
+              });
+            }),
+        },
+      ],
+    });
   }
 
   function confirmDownload(region: PortableCatalogRegion) {
@@ -125,36 +151,7 @@ export function PortableMapLibrary({ allowCellular }: { allowCellular: boolean }
         >
           <Text>{t('offlineMaps.portableCatalog')}</Text>
         </Button>
-        <Button
-          variant="outlined"
-          disabled={busy}
-          onPress={() =>
-            void run(async () => {
-              const file = await pickFile();
-              if (!file) return;
-              alert.current?.alert({
-                title: t('offlineMaps.portableChecksumTitle'),
-                message: t('offlineMaps.portableChecksumDescription'),
-                buttons: [
-                  { text: t('common.cancel'), style: 'cancel' },
-                  {
-                    text: t('offlineMaps.portableSelectChecksum'),
-                    onPress: () =>
-                      void run(async () => {
-                        const record = await pickFile();
-                        if (!record) return;
-                        await maps.importArchive({
-                          archiveUri: file.uri,
-                          integrityUri: record.uri,
-                          name: file.name,
-                        });
-                      }),
-                  },
-                ],
-              });
-            })
-          }
-        >
+        <Button variant="outlined" disabled={busy} onPress={() => void startImport()}>
           <Text>{t('offlineMaps.portableImport')}</Text>
         </Button>
         {busy ? <Text variant="footnote">{t('offlineMaps.portableWorking')}</Text> : null}

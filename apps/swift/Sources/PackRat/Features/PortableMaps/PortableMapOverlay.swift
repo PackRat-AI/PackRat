@@ -1,4 +1,5 @@
 #if os(iOS)
+import CoreFoundation
 import Foundation
 
 enum PortableMapOverlay: String, CaseIterable, Identifiable, Sendable {
@@ -134,8 +135,48 @@ enum PortableMapOverlay: String, CaseIterable, Identifiable, Sendable {
                   let referenceType = properties["referenceType"] as? String,
                   let geometry = feature["geometry"] as? [String: Any],
                   let geometryType = geometry["type"] as? String,
-                  geometry["coordinates"] is [Any] else { return false }
-            return referenceTypes.contains(referenceType) && geometryTypes.contains(geometryType)
+                  let coordinates = geometry["coordinates"] else { return false }
+            return referenceTypes.contains(referenceType) && geometryTypes.contains(geometryType) &&
+                Self.hasValidCoordinates(for: geometryType, coordinates: coordinates)
+        }
+    }
+
+    static func hasValidCoordinates(for geometryType: String, coordinates: Any) -> Bool {
+        func position(_ value: Any) -> [Double]? {
+            guard let numbers = value as? [NSNumber], (2...3).contains(numbers.count),
+                  numbers.allSatisfy({ CFGetTypeID($0) != CFBooleanGetTypeID() }) else { return nil }
+            let point = numbers.map(\.doubleValue)
+            guard point.allSatisfy(\.isFinite), (-180...180).contains(point[0]), (-90...90).contains(point[1]) else {
+                return nil
+            }
+            return point
+        }
+
+        func line(_ value: Any) -> Bool {
+            guard let positions = value as? [Any], positions.count >= 2 else { return false }
+            return positions.allSatisfy { position($0) != nil }
+        }
+
+        func polygon(_ value: Any) -> Bool {
+            guard let rings = value as? [[Any]], !rings.isEmpty else { return false }
+            return rings.allSatisfy { ring in
+                guard ring.count >= 4, let first = ring.first, let last = ring.last,
+                      let start = position(first), let end = position(last), start == end else { return false }
+                return ring.allSatisfy { position($0) != nil }
+            }
+        }
+
+        switch geometryType {
+        case "Point": return position(coordinates) != nil
+        case "LineString": return line(coordinates)
+        case "MultiLineString":
+            guard let lines = coordinates as? [Any], !lines.isEmpty else { return false }
+            return lines.allSatisfy(line)
+        case "Polygon": return polygon(coordinates)
+        case "MultiPolygon":
+            guard let polygons = coordinates as? [Any], !polygons.isEmpty else { return false }
+            return polygons.allSatisfy(polygon)
+        default: return false
         }
     }
 

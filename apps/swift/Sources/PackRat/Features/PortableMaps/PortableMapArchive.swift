@@ -154,6 +154,10 @@ enum PortableMapArchive {
             throw CocoaError(.fileNoSuchFile)
         }
         let archive = try url(for: map)
+        let values = try archive.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+        guard values.isRegularFile == true, values.fileSize == map.integrity.bytes else {
+            throw PortableMapError.archiveMismatch
+        }
         let template = try String(contentsOf: style, encoding: .utf8)
         guard template.contains("ARCHIVE_URL_PLACEHOLDER") else { throw CocoaError(.fileReadCorruptFile) }
         return template.replacingOccurrences(of: "ARCHIVE_URL_PLACEHOLDER", with: "pmtiles://" + archive.absoluteString)

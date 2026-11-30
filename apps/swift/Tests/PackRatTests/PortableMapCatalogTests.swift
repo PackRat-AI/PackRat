@@ -91,6 +91,21 @@ struct PortableMapCatalogTests {
         #expect(try PortableMapArchive.installedMaps().contains { $0.id == expected.sha256 })
     }
 
+    @Test func rejectsMalformedReferenceGeometry() throws {
+        let point = [-105.3, 40.02]
+        let closedRing = [point, [-105.4, 40.04], [-105.6, 40.1], point]
+        #expect(PortableMapOverlay.hasValidCoordinates(for: "Point", coordinates: point))
+        #expect(PortableMapOverlay.hasValidCoordinates(for: "MultiLineString", coordinates: [[point, [-105.4, 40.04]]]))
+        #expect(PortableMapOverlay.hasValidCoordinates(for: "MultiPolygon", coordinates: [[closedRing]]))
+        #expect(!PortableMapOverlay.hasValidCoordinates(for: "Point", coordinates: [true, false]))
+        #expect(!PortableMapOverlay.hasValidCoordinates(for: "Point", coordinates: [0, 91]))
+        #expect(!PortableMapOverlay.hasValidCoordinates(for: "Point", coordinates: [0, Double.infinity]))
+        #expect(!PortableMapOverlay.hasValidCoordinates(for: "LineString", coordinates: [point]))
+        #expect(!PortableMapOverlay.hasValidCoordinates(for: "MultiLineString", coordinates: [point, point]))
+        #expect(!PortableMapOverlay.hasValidCoordinates(for: "Polygon", coordinates: [Array(closedRing.dropFirst())]))
+        #expect(!PortableMapOverlay.hasValidCoordinates(for: "MultiPolygon", coordinates: [closedRing]))
+    }
+
     private func region(scheme: String = "https") -> String {
         """
         {"id":"boulder","name":"Boulder","bounds":[-105.5,39.94,-105.19,40.1],
