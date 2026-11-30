@@ -153,7 +153,10 @@ export function OfflineAreaPickerScreen() {
         // ocean, the whole globe) clears the old place's name rather than keeping it.
         if (followsFrameRef.current) setName(found ?? '');
       } catch (error) {
-        // Offline or no geocoder: the area saves under the fallback name.
+        // Offline or no geocoder: drop the last place's name, so the area saves under the fallback.
+        if (cancelled) return;
+        setPlaceName(null);
+        if (followsFrameRef.current) setName('');
         Sentry.addBreadcrumb({
           category: 'offlineMaps',
           message: 'Area name lookup failed',
