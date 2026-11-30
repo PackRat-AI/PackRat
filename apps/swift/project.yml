@@ -75,6 +75,9 @@ packages:
     from: "1.3.0"
   # In-app maps and offline map downloads. iOS only: the watch and macOS
   # apps keep MapKit.
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution.git
+    exactVersion: "7.1.0"
   MapboxMaps:
     url: https://github.com/mapbox/mapbox-maps-ios
     from: "11.0.0"
@@ -107,6 +110,8 @@ targets:
         buildPhase: resources
       # Outlines for saving an offline map by forest name. iOS only, like Mapbox.
       - path: Resources/NationalForests.json
+        buildPhase: resources
+      - path: ../../tools/maplibre-pilot/shared/vector.json
         buildPhase: resources
       - path: Resources/Landscapes.bin
         buildPhase: resources
@@ -152,7 +157,8 @@ targets:
           UIColorName: ""
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
-        NSLocationWhenInUseUsageDescription: "PackRat uses your location to record your hikes, mark waypoints and check in with your contacts."
+        NSLocationWhenInUseUsageDescription: "PackRat uses your location to show your position on maps, record hikes, mark waypoints and check in with your contacts."
+        NSLocalNetworkUsageDescription: "PackRat connects to tile servers you add on your local network."
         NSLocationAlwaysAndWhenInUseUsageDescription: "During a safety check-in you chose to share, PackRat follows your progress in the background so your emergency contacts can see where you are. It stops when you mark yourself safe."
         NSMicrophoneUsageDescription: "PackRat listens while you hold Hold to Talk on a trip. If you turn on “Hey PackRat”, it listens for the phrase throughout the trip, even with your phone locked."
         NSSpeechRecognitionUsageDescription: "Voice commands are recognised on your iPhone, so they work with no signal. Recordings are never kept. Notes and waypoint names you dictate are saved to your trip."
@@ -220,6 +226,8 @@ targets:
         product: Tokenizers
       - package: MapboxMaps
         product: MapboxMaps
+      - package: MapLibre
+        product: MapLibre
       # The watch app ships from 2.2.1 on, so it is embedded in the iOS app.
       # WKCompanionAppBundleIdentifier must resolve to the iOS bundle id or
       # installs fail with "Unable to Install PackRat".

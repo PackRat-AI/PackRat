@@ -122,6 +122,17 @@ struct TripDetailView: View {
                     .padding(.horizontal)
                 }
 
+                #if os(iOS)
+                if OfflineMapStore.isEnabled, let plannedRoute = trip.plannedRoute, plannedRoute.count >= 2 {
+                    NavigationLink {
+                        PortableMapsView(plannedRoute: plannedRoute)
+                    } label: {
+                        Label("Open Route in Portable Maps", systemImage: "map")
+                    }
+                    .padding(.horizontal)
+                }
+                #endif
+
                 TripTrailConditionsSection(trip: trip)
 
                 if let desc = trip.description, !desc.isEmpty {

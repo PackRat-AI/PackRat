@@ -1,0 +1,4 @@
+<resources>
+  <string name="packrat_car_preview_title">PackRat Navigation Preview</string>
+  <string name="packrat_car_preview_connected">PackRat is connected. No trip is active.</string>
+</resources>

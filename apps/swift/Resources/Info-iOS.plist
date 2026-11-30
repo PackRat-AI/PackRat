@@ -68,10 +68,12 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>This app requires access to your camera to let you take photos or scan items.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>PackRat connects to tile servers you add on your local network.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>During a safety check-in you chose to share, PackRat follows your progress in the background so your emergency contacts can see where you are. It stops when you mark yourself safe.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>PackRat uses your location to record your hikes, mark waypoints and check in with your contacts.</string>
+	<string>PackRat uses your location to show your position on maps, record hikes, mark waypoints and check in with your contacts.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>PackRat listens while you hold Hold to Talk on a trip. If you turn on “Hey PackRat”, it listens for the phrase throughout the trip, even with your phone locked.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
