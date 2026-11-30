@@ -90,6 +90,7 @@ struct LocationForecastView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
+                .readableWidth()
             }
         }
         .navigationTitle("")

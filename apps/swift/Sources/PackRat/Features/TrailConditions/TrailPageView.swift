@@ -48,6 +48,7 @@ struct TrailPageView: View {
                 content
             }
             .padding()
+            .readableWidth()
         }
         .navigationTitle("Trail")
         #if os(iOS)

@@ -63,6 +63,7 @@ struct PackItemDetailView: View {
                     similarSection
                 }
                 .padding(.bottom, 24)
+                .readableWidth()
             }
             .navigationTitle(item.name)
             #if os(iOS)

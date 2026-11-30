@@ -518,6 +518,7 @@ struct PackTemplateDetailView: View {
                 }
             }
             .padding(.bottom)
+            .readableWidth()
         }
         .navigationTitle(currentTemplate.name)
         .toolbar { toolbarContent }

@@ -41,6 +41,7 @@ struct CatalogItemDetailView: View {
                 detailsGrid
             }
             .padding(.bottom, 20)
+            .readableWidth()
         }
         .navigationTitle(item.displayName)
         #if os(iOS)
