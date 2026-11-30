@@ -373,6 +373,17 @@ targets:
         # Sandboxed Mac apps get no location at all without this; the trail
         # picker sat on "Finding trails near you" forever.
         com.apple.security.personal-information.location: YES
+        # Photos chosen in Finder (avatar, and the photo inputs that accept a
+        # file). Without it the sandbox refuses to read the picked file.
+        com.apple.security.files.user-selected.read-only: YES
+        # Google sign-in keeps its session in this keychain group; a sandboxed
+        # Mac app without it fails every Google sign-in with a keychain error.
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.google.GIDSignIn
+        # Shared post links open in the Mac app, as on iPhone. Same App ID, so
+        # the site's apple-app-site-association already covers it.
+        com.apple.developer.associated-domains:
+          - applinks:packratai.com
     info:
       path: Resources/Info-macOS.plist
       properties:
@@ -400,6 +411,17 @@ targets:
         REVENUECAT_API_KEY: $(REVENUECAT_API_KEY)
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        # Same iOS-type client as the iPhone app: Google issues macOS apps an
+        # iOS client, and its reversed id below is the sign-in callback.
+        GOOGLE_IOS_CLIENT_ID: 993694750638-f2pbg3e5tkt2btn9eih6c8ah8igal55m.apps.googleusercontent.com
+        CFBundleURLTypes:
+          # packrat:// links open the Mac app, as they open the iPhone app.
+          - CFBundleURLName: world.packrat.deeplinks
+            CFBundleURLSchemes:
+              - packrat
+          - CFBundleURLName: world.packrat.google
+            CFBundleURLSchemes:
+              - com.googleusercontent.apps.993694750638-f2pbg3e5tkt2btn9eih6c8ah8igal55m
     dependencies:
       - package: Nuke
         product: NukeUI
@@ -411,6 +433,8 @@ targets:
         product: OpenAPIURLSession
       - package: HTTPTypes
         product: HTTPTypes
+      - package: GoogleSignIn
+        product: GoogleSignIn
       - package: Algorithms
         product: Algorithms
       - package: Collections
