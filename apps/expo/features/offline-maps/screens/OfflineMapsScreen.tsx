@@ -14,6 +14,7 @@ import { useRef } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { failureText, ProgressLine, WaitingLine } from '../components/DownloadStatus';
+import { PortableMapLibrary } from '../components/PortableMapLibrary';
 import { useDownloadState, useOfflineAreas } from '../hooks/useOfflineAreas';
 import {
   cancelArea,
@@ -141,6 +142,8 @@ export function OfflineMapsScreen() {
             </Button>
           </View>
         )}
+
+        <PortableMapLibrary allowCellular={allowCellular} />
 
         <View className="gap-2">
           <Text variant="subhead">{t('offlineMaps.downloads')}</Text>

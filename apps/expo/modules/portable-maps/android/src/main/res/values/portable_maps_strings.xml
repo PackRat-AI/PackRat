@@ -1,0 +1,3 @@
+<resources>
+  <string name="packrat_portable_map_load_failed">Could not open this offline map.</string>
+</resources>

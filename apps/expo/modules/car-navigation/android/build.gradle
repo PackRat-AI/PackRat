@@ -1,0 +1,30 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'world.packrat.carnavigation'
+version = '1.0.0'
+
+def previewEnabled = providers.gradleProperty('packratCarPreview').map { it == 'true' }.orElse(false)
+
+android {
+  namespace 'world.packrat.carnavigation'
+
+  if (previewEnabled.get()) {
+    sourceSets {
+      debug {
+        manifest.srcFile 'src/preview/AndroidManifest.xml'
+        java.srcDir 'src/preview/java'
+        res.srcDir 'src/preview/res'
+      }
+    }
+  }
+}
+
+dependencies {
+  if (previewEnabled.get()) {
+    debugImplementation 'androidx.car.app:app:1.7.0'
+    debugImplementation 'androidx.car.app:app-projected:1.7.0'
+  }
+}

@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <meta-data
+      android:name="com.google.android.gms.car.application"
+      android:resource="@xml/packrat_car_app" />
+    <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
+    <service
+      android:name="world.packrat.carnavigation.PackRatCarAppService"
+      android:exported="true"
+      android:label="@string/packrat_car_preview_title">
+      <intent-filter>
+        <action android:name="androidx.car.app.CarAppService" />
+        <category android:name="androidx.car.app.category.NAVIGATION" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>
