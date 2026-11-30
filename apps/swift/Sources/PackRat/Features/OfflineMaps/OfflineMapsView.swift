@@ -14,6 +14,15 @@ struct OfflineMapsView: View {
 
     var body: some View {
         List {
+            Section {
+                NavigationLink {
+                    PortableMapsView()
+                } label: {
+                    Label("Portable Maps", systemImage: "externaldrive")
+                }
+                .accessibilityIdentifier("offline_maps_portable_library")
+            }
+
             if store.areas.isEmpty {
                 ContentUnavailableView {
                     Label("No saved maps", systemImage: "map")
