@@ -350,26 +350,30 @@ export const oauthClientAssertion = pgTable('oauthClientAssertion', {
 });
 
 // Packs table
-export const packs = pgTable('packs', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  description: text('description'),
-  category: text('category').notNull().$type<PackCategory>(),
-  userId: text('user_id')
-    .references(() => users.id, { onDelete: 'cascade' })
-    .notNull(),
-  templateId: text('template_id').references(() => packTemplates.id),
+export const packs = pgTable(
+  'packs',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    description: text('description'),
+    category: text('category').notNull().$type<PackCategory>(),
+    userId: text('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    templateId: text('template_id').references(() => packTemplates.id),
 
-  isPublic: boolean('is_public').notNull().default(false),
-  image: text('image'),
-  tags: jsonb('tags').$type<string[]>(),
-  deleted: boolean('deleted').notNull().default(false),
-  isAIGenerated: boolean('is_ai_generated').notNull().default(false),
-  localCreatedAt: timestamp('local_created_at').notNull(),
-  localUpdatedAt: timestamp('local_updated_at').notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-});
+    isPublic: boolean('is_public').notNull().default(false),
+    image: text('image'),
+    tags: jsonb('tags').$type<string[]>(),
+    deleted: boolean('deleted').notNull().default(false),
+    isAIGenerated: boolean('is_ai_generated').notNull().default(false),
+    localCreatedAt: timestamp('local_created_at').notNull(),
+    localUpdatedAt: timestamp('local_updated_at').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [index('packs_user_id_deleted_idx').on(table.userId, table.deleted)],
+);
 
 // Catalog items table
 export const catalogItems = pgTable(
@@ -494,6 +498,7 @@ export const packItems = pgTable(
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   (table) => ({
+    packIdDeletedIndex: index('pack_items_pack_id_deleted_idx').on(table.packId, table.deleted),
     embeddingIndex: index('pack_items_embedding_idx').using(
       'hnsw',
       table.embedding.op('vector_cosine_ops'),
@@ -501,18 +506,22 @@ export const packItems = pgTable(
   }),
 );
 
-export const packWeightHistory = pgTable('weight_history', {
-  id: text('id').primaryKey(),
-  userId: text('user_id')
-    .references(() => users.id, { onDelete: 'cascade' })
-    .notNull(),
-  packId: text('pack_id')
-    .references(() => packs.id, { onDelete: 'cascade' })
-    .notNull(),
-  weight: real('weight').notNull(),
-  localCreatedAt: timestamp('local_created_at').notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+export const packWeightHistory = pgTable(
+  'weight_history',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    packId: text('pack_id')
+      .references(() => packs.id, { onDelete: 'cascade' })
+      .notNull(),
+    weight: real('weight').notNull(),
+    localCreatedAt: timestamp('local_created_at').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('weight_history_user_id_idx').on(table.userId)],
+);
 
 export const packTemplates = pgTable('pack_templates', {
   id: text('id').primaryKey(),
@@ -536,30 +545,36 @@ export const packTemplates = pgTable('pack_templates', {
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
-export const packTemplateItems = pgTable('pack_template_items', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  description: text('description'),
-  weight: real('weight').notNull(),
-  weightUnit: text('weight_unit').notNull().$type<WeightUnit>(),
-  quantity: integer('quantity').default(1).notNull(),
-  category: text('category'),
-  consumable: boolean('consumable').notNull().default(false),
-  worn: boolean('worn').notNull().default(false),
-  image: text('image'),
-  notes: text('notes'),
-  packTemplateId: text('pack_template_id')
-    .references(() => packTemplates.id, { onDelete: 'cascade' })
-    .notNull(),
-  catalogItemId: integer('catalog_item_id').references(() => catalogItems.id),
-  userId: text('user_id')
-    .references(() => users.id)
-    .notNull(),
-  deleted: boolean('deleted').notNull().default(false),
+export const packTemplateItems = pgTable(
+  'pack_template_items',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    description: text('description'),
+    weight: real('weight').notNull(),
+    weightUnit: text('weight_unit').notNull().$type<WeightUnit>(),
+    quantity: integer('quantity').default(1).notNull(),
+    category: text('category'),
+    consumable: boolean('consumable').notNull().default(false),
+    worn: boolean('worn').notNull().default(false),
+    image: text('image'),
+    notes: text('notes'),
+    packTemplateId: text('pack_template_id')
+      .references(() => packTemplates.id, { onDelete: 'cascade' })
+      .notNull(),
+    catalogItemId: integer('catalog_item_id').references(() => catalogItems.id),
+    userId: text('user_id')
+      .references(() => users.id)
+      .notNull(),
+    deleted: boolean('deleted').notNull().default(false),
 
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-});
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('pack_template_items_template_id_deleted_idx').on(table.packTemplateId, table.deleted),
+  ],
+);
 
 // Trail condition reports table
 export const trailConditionReports = pgTable(
@@ -711,44 +726,50 @@ export type TripSummit = {
   osmId?: number | null;
 };
 
-export const trips = pgTable('trips', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  description: text('description'),
-  startDate: timestamp('start_date'),
-  endDate: timestamp('end_date'),
-  location: jsonb('location').$type<{ latitude: number; longitude: number; name?: string }>(),
-  notes: text('notes'),
-  // The trip's "Before you go" list: non-gear tasks (permits, passes,
-  // reservations) the user ticks off before leaving.
-  checklist: jsonb('checklist').$type<{ id: string; title: string; done: boolean }[]>(),
-  userId: text('user_id')
-    .references(() => users.id)
-    .notNull(),
-  packId: text('pack_id').references(() => packs.id, { onDelete: 'set null' }),
-  // The trail the trip is for: `trails.id` on the trail database
-  // (OSM_DATABASE_URL), so no FK. The name is kept so the trip can show it
-  // without a trail-database round trip.
-  trailId: text('trail_id'),
-  trailName: text('trail_name'),
-  // Lifecycle: a trip is planned until the user starts it, and complete once
-  // they mark themselves safe (or finish it without a safety check-in).
-  status: text('status', { enum: ['planned', 'in_progress', 'complete'] })
-    .notNull()
-    .default('planned'),
-  startedAt: timestamp('started_at'),
-  completedAt: timestamp('completed_at'),
-  // The route the user intends to follow (e.g. an imported GPX track), used
-  // to notice when a safety check-in drifts well off it.
-  plannedRoute: jsonb('planned_route').$type<{ latitude: number; longitude: number }[]>(),
-  log: jsonb('log').$type<TripLog>(),
-  excludedFromStats: boolean('excluded_from_stats').notNull().default(false),
-  localCreatedAt: timestamp('local_created_at').notNull(),
-  localUpdatedAt: timestamp('local_updated_at').notNull(),
-  deleted: boolean('deleted').notNull().default(false),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-});
+export const trips = pgTable(
+  'trips',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    description: text('description'),
+    startDate: timestamp('start_date'),
+    endDate: timestamp('end_date'),
+    location: jsonb('location').$type<{ latitude: number; longitude: number; name?: string }>(),
+    notes: text('notes'),
+    // The trip's "Before you go" list: non-gear tasks (permits, passes,
+    // reservations) the user ticks off before leaving.
+    checklist: jsonb('checklist').$type<{ id: string; title: string; done: boolean }[]>(),
+    userId: text('user_id')
+      .references(() => users.id)
+      .notNull(),
+    packId: text('pack_id').references(() => packs.id, { onDelete: 'set null' }),
+    // The trail the trip is for: `trails.id` on the trail database
+    // (OSM_DATABASE_URL), so no FK. The name is kept so the trip can show it
+    // without a trail-database round trip.
+    trailId: text('trail_id'),
+    trailName: text('trail_name'),
+    // Lifecycle: a trip is planned until the user starts it, and complete once
+    // they mark themselves safe (or finish it without a safety check-in).
+    status: text('status', { enum: ['planned', 'in_progress', 'complete'] })
+      .notNull()
+      .default('planned'),
+    startedAt: timestamp('started_at'),
+    completedAt: timestamp('completed_at'),
+    // The route the user intends to follow (e.g. an imported GPX track), used
+    // to notice when a safety check-in drifts well off it.
+    plannedRoute: jsonb('planned_route').$type<{ latitude: number; longitude: number }[]>(),
+    log: jsonb('log').$type<TripLog>(),
+    excludedFromStats: boolean('excluded_from_stats').notNull().default(false),
+    localCreatedAt: timestamp('local_created_at').notNull(),
+    localUpdatedAt: timestamp('local_updated_at').notNull(),
+    deleted: boolean('deleted').notNull().default(false),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('trips_user_id_deleted_created_at_idx').on(table.userId, table.deleted, table.createdAt),
+  ],
+);
 
 /**
  * A user's trip stats goal. `annual` goals cover `year` and reset on 1 January;

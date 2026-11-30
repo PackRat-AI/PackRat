@@ -2,6 +2,7 @@ import { createDb, createDbClient } from '@packrat/api/db';
 import { generateEmbedding, generateManyEmbeddings } from '@packrat/api/services/embeddingService';
 import type { Env } from '@packrat/api/utils/env-validation';
 import { getEnv } from '@packrat/api/utils/env-validation';
+import { withQueryTag } from '@packrat/api/utils/queryMetrics';
 import {
   type CatalogItem,
   catalogItemEtlJobs,
@@ -208,7 +209,6 @@ export class CatalogService {
     }
 
     const pageQuery = this.db
-      .tag('catalog.getCatalogItems')
       .select({
         // Keep embeddings and large JSONB fields on the detail query.
         id: catalogItems.id,
@@ -245,7 +245,7 @@ export class CatalogService {
         sql`(
           SELECT catalog_item_id, COUNT(*) as count
           FROM pack_items
-          WHERE deleted = false
+          WHERE deleted = false AND catalog_item_id IS NOT NULL
           GROUP BY catalog_item_id
         ) as pack_item_counts`,
         sql`pack_item_counts.catalog_item_id = ${catalogItems.id}`,
@@ -253,16 +253,21 @@ export class CatalogService {
     }
 
     const [items, totalCountResult] = await Promise.all([
-      pageQuery
-        .where(where)
-        .orderBy(...orderBy)
-        .limit(limit)
-        .offset(offset),
-      this.db
-        .tag('catalog.getCatalogItemsCount')
-        .select({ totalCount: count() })
-        .from(catalogItems)
-        .where(where),
+      withQueryTag({
+        tag: 'catalog.getCatalogItems',
+        execute: () =>
+          pageQuery
+            .where(where)
+            .orderBy(...orderBy)
+            .limit(limit)
+            .offset(offset)
+            .execute(),
+      }),
+      withQueryTag({
+        tag: 'catalog.getCatalogItemsCount',
+        execute: () =>
+          this.db.select({ totalCount: count() }).from(catalogItems).where(where).execute(),
+      }),
     ]);
     const totalCount = totalCountResult[0]?.totalCount ?? 0;
 

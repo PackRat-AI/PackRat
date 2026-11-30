@@ -3,8 +3,8 @@ import type { ValidatedEnv } from '@packrat/api/utils/env-validation';
 import { getEnv } from '@packrat/api/utils/env-validation';
 import {
   estimateResultBytes,
+  getQueryTag,
   hashQuery,
-  queryMetricsAls,
   recordQueryExecution,
   setQueryTag,
 } from '@packrat/api/utils/queryMetrics';
@@ -105,13 +105,14 @@ function instrumentNeonFn(fn: ReturnType<typeof neon>): ReturnType<typeof neon> 
   const orig = fn.query.bind(fn);
   fn.query = (async (...args: Parameters<typeof orig>) => {
     const sql = args[0] as string;
+    const callSite = getQueryTag();
     const start = Date.now();
     const result = await orig(...args);
     const hash = hashQuery(sql);
     recordQueryExecution({
       hash,
       preview: sql.slice(0, 120),
-      callSite: queryMetricsAls.getStore()?.currentQueryTag,
+      callSite,
       durationMs: Date.now() - start,
       resultBytes: estimateResultBytes((result as { rows?: unknown }).rows),
     });
@@ -128,13 +129,14 @@ function instrumentPool<T extends { query: (...args: unknown[]) => Promise<unkno
   pool.query = (async (...args: Parameters<typeof orig>) => {
     const first = args[0];
     const sql = isString(first) ? first : ((first as { text?: string })?.text ?? '');
+    const callSite = getQueryTag();
     const start = Date.now();
     const result = await orig(...args);
     const hash = hashQuery(sql);
     recordQueryExecution({
       hash,
       preview: sql.slice(0, 120),
-      callSite: queryMetricsAls.getStore()?.currentQueryTag,
+      callSite,
       durationMs: Date.now() - start,
       resultBytes: estimateResultBytes((result as { rows?: unknown })?.rows),
     });

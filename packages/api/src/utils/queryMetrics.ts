@@ -17,6 +17,16 @@ export interface QueryMetricsStore {
 }
 
 export const queryMetricsAls = new AsyncLocalStorage<QueryMetricsStore>();
+const queryTagAls = new AsyncLocalStorage<string>();
+
+/** Scope the tag to query execution, including lazy queries started in parallel. */
+export function withQueryTag<T>({ tag, execute }: { tag: string; execute: () => T }): T {
+  return queryTagAls.run(tag, execute);
+}
+
+export function getQueryTag(): string | undefined {
+  return queryTagAls.getStore() ?? queryMetricsAls.getStore()?.currentQueryTag;
+}
 
 const SKIP_ROUTES = new Set(['/', '/health', '/openapi', '/openapi.json']);
 const stringifyForByteEstimate = configureJsonStringify({
