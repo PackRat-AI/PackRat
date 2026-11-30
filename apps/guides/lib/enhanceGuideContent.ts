@@ -83,7 +83,7 @@ export async function enhanceGuideContent({
   try {
     const { text: enhancedContent } = await generateText({
       model: openai(MODEL),
-      system: SYSTEM_PROMPT,
+      instructions: SYSTEM_PROMPT,
       prompt: [
         {
           role: 'user',
