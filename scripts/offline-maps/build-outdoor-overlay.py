@@ -46,6 +46,7 @@ class ReferenceLayer:
     stable_field: str = "GlobalID"
 
 
+SURFACE_MANAGEMENT_GENERALIZATION = 0.0002
 BLM_SITES = "https://gis.blm.gov/natl/rest/services/recreation/BLM_Natl_Recs_pts/FeatureServer"
 BLM_SITE_FIELDS = (
     "OBJECTID", "GlobalID", "FET_NAME", "FET_TYPE", "FET_SUBTYPE",
@@ -111,11 +112,16 @@ def extract(layer, bounds):
         returnIdsOnly="true",
     )
     ids = sorted(set(result["objectIds"] or []))
+    surface_options = (
+        {"maxAllowableOffset": SURFACE_MANAGEMENT_GENERALIZATION, "geometryPrecision": 6}
+        if layer.key == "blm-surface-management" else {}
+    )
     for start in range(0, len(ids), 100):
         batch = ids[start:start + 100]
         page = query(
             layer, f="geojson", objectIds=",".join(map(str, batch)),
             outFields=",".join(layer.fields), returnGeometry="true", outSR=4326,
+            **surface_options,
         )
         features = page["features"]
         if {feature["properties"][layer.id_field] for feature in features} != set(batch):
@@ -165,6 +171,8 @@ def main():
         },
         "features": features,
     }
+    if args.layer == "blm-land":
+        output["metadata"]["requestedGeneralizationDegrees"] = SURFACE_MANAGEMENT_GENERALIZATION
     with NamedTemporaryFile(mode="w", dir=args.output.parent, delete=False, encoding="utf-8") as file:
         temporary = Path(file.name)
         try:
