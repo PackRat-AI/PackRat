@@ -247,6 +247,9 @@ struct ParkDetailView: View {
                     ForEach(status.visits) { visit in
                         VisitRow(visit: visit)
                             .deleteDisabled(visit.tripId != nil)
+                            .macDeleteMenu("Delete Visit", isEnabled: visit.tripId == nil) {
+                                Task { await appState.tripGoalsVM.deleteEntries(ids: [visit.id], context: modelContext) }
+                            }
                     }
                     .onDelete { offsets in
                         let ids = offsets.map { status.visits[$0] }.filter { $0.tripId == nil }.map(\.id)
@@ -421,6 +424,9 @@ struct PeaksListView: View {
                 ForEach(record.ascents) { ascent in
                     AscentRow(ascent: ascent, unit: unit)
                         .deleteDisabled(ascent.tripId != nil)
+                        .macDeleteMenu("Delete Summit", isEnabled: ascent.tripId == nil) {
+                            Task { await appState.tripGoalsVM.deleteEntries(ids: [ascent.id], context: modelContext) }
+                        }
                 }
                 .onDelete { offsets in
                     let ids = offsets.map { record.ascents[$0] }.filter { $0.tripId == nil }.map(\.id)
@@ -428,7 +434,11 @@ struct PeaksListView: View {
                 }
             } footer: {
                 if !record.ascents.isEmpty {
+                    #if os(macOS)
+                    Text("Summits from trips live in each trip's log. Control-click to remove one you added by hand.")
+                    #else
                     Text("Summits from trips live in each trip's log. Swipe to remove one you added by hand.")
+                    #endif
                 }
             }
         }

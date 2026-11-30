@@ -26,6 +26,7 @@ struct IdentificationHistoryView: View {
                         } label: {
                             SightingRow(sighting: sighting)
                         }
+                        .macDeleteMenu { modelContext.delete(sighting) }
                     }
                     .onDelete(perform: delete)
                 }

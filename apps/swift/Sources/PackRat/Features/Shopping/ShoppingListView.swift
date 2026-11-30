@@ -101,6 +101,7 @@ struct ShoppingListView: View {
         List {
             ForEach(filteredItems) { item in
                 ShoppingItemRow(item: item)
+                    .macDeleteMenu { modelContext.delete(item) }
             }
             .onDelete(perform: deleteItems)
         }

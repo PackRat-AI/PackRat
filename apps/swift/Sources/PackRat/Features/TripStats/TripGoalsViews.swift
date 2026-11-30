@@ -405,6 +405,9 @@ struct GoalEditorView: View {
                             .accessibilityLabel("Climbed")
                     }
                 }
+                .macDeleteMenu("Remove Peak") {
+                    peaks.removeAll { $0.peakKey == peak.peakKey }
+                }
             }
             .onDelete { peaks.remove(atOffsets: $0) }
             Button {
