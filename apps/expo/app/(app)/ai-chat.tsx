@@ -309,7 +309,7 @@ export default function AIChat() {
     id: transportKey,
     transport,
     onError: (error: Error) => console.log(error, 'ERROR'),
-    experimental_throttle: 200,
+    throttle: 200,
     messages: initialMessages,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
     onToolCall: ({ toolCall }) => {

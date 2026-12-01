@@ -206,15 +206,21 @@ export const chatRoutes = new Elysia({ prefix: '/chat' })
         },
       });
 
-      const { convertToModelMessages, stepCountIs, streamText } = await import('ai');
+      const {
+        convertToModelMessages,
+        createUIMessageStreamResponse,
+        isStepCount,
+        streamText,
+        toUIMessageStream,
+      } = await import('ai');
       const result = streamText({
         model: aiProvider(DEFAULT_MODELS.OPENAI_CHAT),
-        system: systemPrompt,
+        instructions: systemPrompt,
         messages: await convertToModelMessages(messages || []),
         tools,
         maxOutputTokens: 1000,
         temperature: 0.7,
-        stopWhen: stepCountIs(5),
+        stopWhen: isStepCount(5),
         onError: ({ error }) => {
           captureApiException({
             error: error,
@@ -226,7 +232,9 @@ export const chatRoutes = new Elysia({ prefix: '/chat' })
         },
       });
 
-      const response = result.toUIMessageStreamResponse();
+      const response = createUIMessageStreamResponse({
+        stream: toUIMessageStream({ stream: result.stream }),
+      });
 
       if (CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_AI_GATEWAY_ID) {
         response.headers.set('Access-Control-Allow-Origin', '*');
