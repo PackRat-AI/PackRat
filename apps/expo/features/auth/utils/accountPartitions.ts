@@ -1,3 +1,5 @@
+import { isObject, isString } from '@packrat/guards';
+import { safeJsonParse, safeJsonStringify } from '@packrat/utils';
 /**
  * Local data ownership. Everything the app persists lives in one key-value store under global
  * keys (`packs`, `trips`, …), which is the *active* partition: it belongs to whoever is signed in,
@@ -58,22 +60,22 @@ export function hasVault({ store, owner }: { store: SyncKeyValueStore; owner: st
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>) // safe-cast: narrowed to a non-null, non-array object
+  return isObject(value)
+    ? (value as Record<string, unknown>) // safe-cast: narrowed to a plain object
     : null;
 }
 
 function parseRecord(raw: string | null): Record<string, unknown> | null {
   if (raw === null) return null;
   try {
-    return asRecord(JSON.parse(raw));
+    return asRecord(safeJsonParse(raw, { strict: true }));
   } catch {
     return null;
   }
 }
 
 function isLiveRow(row: unknown): boolean {
-  return !(row !== null && typeof row === 'object' && (row as { deleted?: unknown }).deleted);
+  return !asRecord(row)?.deleted;
 }
 
 /** Whether the active partition holds anything the user made (a live row or a pending change). */
@@ -108,10 +110,10 @@ export function mergeStoredValue({
   if (key.endsWith(METADATA_SUFFIX)) {
     const basePending = asRecord(baseRecord.pending) ?? {};
     const incomingPending = asRecord(incomingRecord.pending) ?? {};
-    return JSON.stringify({ ...baseRecord, pending: { ...basePending, ...incomingPending } });
+    return safeJsonStringify({ ...baseRecord, pending: { ...basePending, ...incomingPending } });
   }
   if (!CONTENT_TABLES.includes(key)) return base;
-  return JSON.stringify({ ...incomingRecord, ...baseRecord });
+  return safeJsonStringify({ ...incomingRecord, ...baseRecord });
 }
 
 /**
@@ -284,7 +286,7 @@ export function writePartitionJournal({
   store: SyncKeyValueStore;
   operation: PartitionOperation;
 }): void {
-  store.setItemSync(PARTITION_JOURNAL_KEY, JSON.stringify(operation));
+  store.setItemSync(PARTITION_JOURNAL_KEY, safeJsonStringify(operation));
 }
 
 function readPartitionJournal(store: SyncKeyValueStore): PartitionOperation | null {
@@ -292,10 +294,10 @@ function readPartitionJournal(store: SyncKeyValueStore): PartitionOperation | nu
   if (record?.kind === 'clear') return { kind: 'clear' };
   if (
     record?.kind === 'switch' &&
-    typeof record.toUserId === 'string' &&
-    typeof record.toUserJson === 'string' &&
-    typeof record.method === 'string' &&
-    (record.fromOwner === null || typeof record.fromOwner === 'string')
+    isString(record.toUserId) &&
+    isString(record.toUserJson) &&
+    isString(record.method) &&
+    (record.fromOwner === null || isString(record.fromOwner))
   ) {
     return {
       kind: 'switch',
@@ -329,7 +331,7 @@ function applySwitch({
 
 function activeUserId(store: SyncKeyValueStore): string | null {
   const id = parseRecord(store.getItemSync(USER_KEY))?.id;
-  return typeof id === 'string' && id ? id : null;
+  return isString(id) && id ? id : null;
 }
 
 /**

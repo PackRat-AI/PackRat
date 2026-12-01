@@ -1,4 +1,5 @@
 import { showAlert } from '@packrat/ui/src/alert-host';
+import { safeJsonStringify } from '@packrat/utils';
 import * as Sentry from '@sentry/react-native';
 import { userStore } from 'expo-app/features/auth/store';
 import {
@@ -92,7 +93,7 @@ export async function switchAccount({
         kind: 'switch',
         fromOwner,
         toUserId: user.id,
-        toUserJson: JSON.stringify(user),
+        toUserJson: safeJsonStringify(user),
         method,
       },
     });

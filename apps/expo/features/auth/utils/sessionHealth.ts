@@ -1,3 +1,4 @@
+import { isNumber } from '@packrat/guards';
 /**
  * Pure decisions behind offline-first re-authentication: when a failed session check means the
  * account is really signed out, and when the app may ask the user to sign in again.
@@ -21,7 +22,7 @@ export function classifySessionCheck(result: SessionCheckResult): SessionCheckOu
   if ('thrown' in result) return 'unknown';
   const { data, error } = result;
   if (error) {
-    return typeof error.status === 'number' && DEFINITIVE_REJECTION_STATUSES.has(error.status)
+    return isNumber(error.status) && DEFINITIVE_REJECTION_STATUSES.has(error.status)
       ? 'expired'
       : 'unknown';
   }
