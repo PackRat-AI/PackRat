@@ -1,6 +1,6 @@
 import { observable } from '@legendapp/state';
 import * as Sentry from '@sentry/react-native';
-import { sessionExpired, userStore } from 'expo-app/features/auth/store';
+import { accountSwitchPending, sessionExpired, userStore } from 'expo-app/features/auth/store';
 import {
   type AuthMethod,
   classifySessionCheck,
@@ -141,6 +141,30 @@ async function trySilentGoogleSignIn(): Promise<boolean> {
   }
 }
 
+/**
+ * At launch, the stored session belongs to another account than the data on this device: a switch
+ * was never settled (the app stopped while the user was deciding, or the switch failed). That
+ * account's session is ended so nothing of this account's syncs under it; this account's own sign-in
+ * is gone, so it stays expired until the user signs back in.
+ */
+export async function endUnsettledSession(): Promise<void> {
+  accountSwitchPending.set(true);
+  Sentry.addBreadcrumb({
+    category: 'auth',
+    message: 'Ending an unsettled account switch',
+    level: 'warning',
+  });
+  try {
+    const { error } = await authClient.signOut();
+    if (error) throw error;
+    sessionExpired.set(true);
+    accountSwitchPending.set(false);
+  } catch (error) {
+    // Sync stays paused; the next launch tries again.
+    Sentry.captureException(error, { tags: { feature: 'auth', action: 'endUnsettledSession' } });
+  }
+}
+
 let pendingVerification: Promise<SessionCheckOutcome> | null = null;
 
 /**
@@ -158,6 +182,11 @@ export function verifySession(): Promise<SessionCheckOutcome> {
       return outcome;
     }
     if (outcome === 'unknown') return outcome;
+    if (generation !== sessionGeneration) {
+      // A sign-in finished while this check was in flight; its answer is stale, and a silent
+      // sign-in now could overwrite or clear the newer session.
+      return 'valid' as const;
+    }
 
     Sentry.addBreadcrumb({
       category: 'auth',
@@ -171,10 +200,6 @@ export function verifySession(): Promise<SessionCheckOutcome> {
         level: 'info',
       });
       markSessionRestored();
-      return 'valid' as const;
-    }
-    if (generation !== sessionGeneration) {
-      // A sign-in finished while this check was in flight; its answer is stale.
       return 'valid' as const;
     }
     Sentry.addBreadcrumb({ category: 'auth', message: 'Sign-in expired', level: 'warning' });

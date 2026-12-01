@@ -118,7 +118,9 @@ export function useAuthActions() {
       username: `${user.firstName} ${user.lastName}`.trim(),
     });
 
-    // Same account back: sync resumes and pending local changes upload.
+    // Same account back: sync resumes and pending local changes upload. The stored session is now
+    // this account's, so no earlier unsettled switch can leak anything.
+    accountSwitchPending.set(false);
     markSessionRestored();
     setIsSignOutRedirecting(false);
     if (redirectAfter) redirect(redirectTo);
@@ -179,18 +181,16 @@ export function useAuthActions() {
       case 'confirmSwitch': {
         // The new account's session is already stored; hold this account's sync until the
         // choice is made, so none of its queued writes go out under the other account.
+        // It lifts only once the other account's session is gone; a switch that fails before the
+        // restart leaves it paused, and the next launch ends the unsettled session.
         accountSwitchPending.set(true);
-        try {
-          const confirmed = await confirmAccountSwitch(userStore.peek()?.email ?? '');
-          if (!confirmed) {
-            await abandonSignIn(method);
-            return false;
-          }
-          await switchAccount({ fromOwner: plan.previousUserId, user, method });
-          return true;
-        } finally {
-          accountSwitchPending.set(false);
+        const confirmed = await confirmAccountSwitch(userStore.peek()?.email ?? '');
+        if (!confirmed) {
+          if (await abandonSignIn(method)) accountSwitchPending.set(false);
+          return false;
         }
+        await switchAccount({ fromOwner: plan.previousUserId, user, method });
+        return true;
       }
       case 'askAboutGuestData': {
         const choice = await askAboutGuestData();
@@ -206,8 +206,11 @@ export function useAuthActions() {
     }
   };
 
-  /** Undoes a sign-in the user declined to switch to; the device's data stays as it was. */
-  const abandonSignIn = async (method: AuthMethod) => {
+  /**
+   * Undoes a sign-in the user declined to switch to; the device's data stays as it was. Resolves
+   * whether the app's session for that account was removed.
+   */
+  const abandonSignIn = async (method: AuthMethod): Promise<boolean> => {
     // Each step runs on its own: a Google sign-out failure must not leave the app's
     // session for the declined account in place.
     if (method === 'google') {
@@ -220,9 +223,12 @@ export function useAuthActions() {
       }
     }
     try {
-      await authClient.signOut();
+      const { error } = await authClient.signOut();
+      if (error) throw toAuthError({ source: error, fallback: 'Sign out failed' });
+      return true;
     } catch (error) {
       Sentry.captureException(error, { tags: { auth_action: 'abandon_sign_in', step: 'session' } });
+      return false;
     }
   };
 
