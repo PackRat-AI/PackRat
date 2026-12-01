@@ -15,7 +15,7 @@ import { showSignOutPromptAtom } from 'expo-app/features/auth/atoms/authAtoms';
 import { withAuthWall } from 'expo-app/features/auth/hocs';
 import { useAuth } from 'expo-app/features/auth/hooks/useAuth';
 import { useUser } from 'expo-app/features/auth/hooks/useUser';
-import { requestReauthPrompt } from 'expo-app/features/auth/lib/session';
+import { openReauthPrompt } from 'expo-app/features/auth/lib/session';
 import { sessionExpired } from 'expo-app/features/auth/store';
 import { CachedImage } from 'expo-app/features/packs/components/CachedImage';
 import { useImagePicker } from 'expo-app/features/packs/hooks/useImagePicker';
@@ -127,7 +127,7 @@ function Profile() {
             subTitle: t('profile.signInToSyncHint'),
             testID: testIds.reauth.profileRow,
             leftView: <SignInToSyncIcon />,
-            onPress: requestReauthPrompt,
+            onPress: openReauthPrompt,
           },
         ]
       : []),

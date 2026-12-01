@@ -1,6 +1,6 @@
 import { observable } from '@legendapp/state';
 import * as Sentry from '@sentry/react-native';
-import { sessionExpired, userStore } from 'expo-app/features/auth/store';
+import { accountSwitchPending, sessionExpired, userStore } from 'expo-app/features/auth/store';
 import {
   type AuthMethod,
   classifySessionCheck,
@@ -68,6 +68,17 @@ export function requestReauthPrompt(): boolean {
   return shouldOpen;
 }
 
+/** Opens the sheet from an explicit tap, which the automatic-prompt cooldown must not swallow. */
+export function openReauthPrompt(): void {
+  if (!sessionExpired.peek() || reauthPrompt.open.peek()) return;
+  Sentry.addBreadcrumb({
+    category: 'auth',
+    message: 'Re-auth prompt opened by tap',
+    level: 'info',
+  });
+  reauthPrompt.open.set(true);
+}
+
 export function closeReauthPrompt(): void {
   reauthPrompt.set({ open: false, lastClosedAt: Date.now() });
 }
@@ -83,7 +94,11 @@ export function ensureSessionForAction(): boolean {
 }
 
 /** Marks the sign-in good again: sync resumes and pending local changes upload. */
+/** Advances on every sign-in or restore, so a session check started before it cannot undo it. */
+let sessionGeneration = 0;
+
 export function markSessionRestored(): void {
+  sessionGeneration += 1;
   sessionExpired.set(false);
   if (reauthPrompt.open.peek()) closeReauthPrompt();
 }
@@ -126,6 +141,30 @@ async function trySilentGoogleSignIn(): Promise<boolean> {
   }
 }
 
+/**
+ * At launch, the stored session belongs to another account than the data on this device: a switch
+ * was never settled (the app stopped while the user was deciding, or the switch failed). That
+ * account's session is ended so nothing of this account's syncs under it; this account's own sign-in
+ * is gone, so it stays expired until the user signs back in.
+ */
+export async function endUnsettledSession(): Promise<void> {
+  accountSwitchPending.set(true);
+  Sentry.addBreadcrumb({
+    category: 'auth',
+    message: 'Ending an unsettled account switch',
+    level: 'warning',
+  });
+  try {
+    const { error } = await authClient.signOut();
+    if (error) throw error;
+    sessionExpired.set(true);
+    accountSwitchPending.set(false);
+  } catch (error) {
+    // Sync stays paused; the next launch tries again.
+    Sentry.captureException(error, { tags: { feature: 'auth', action: 'endUnsettledSession' } });
+  }
+}
+
 let pendingVerification: Promise<SessionCheckOutcome> | null = null;
 
 /**
@@ -136,12 +175,18 @@ let pendingVerification: Promise<SessionCheckOutcome> | null = null;
 export function verifySession(): Promise<SessionCheckOutcome> {
   pendingVerification ??= (async () => {
     if (!userStore.peek()) return 'unknown' as const;
+    const generation = sessionGeneration;
     const outcome = await checkSession();
     if (outcome === 'valid') {
       markSessionRestored();
       return outcome;
     }
     if (outcome === 'unknown') return outcome;
+    if (generation !== sessionGeneration) {
+      // A sign-in finished while this check was in flight; its answer is stale, and a silent
+      // sign-in now could overwrite or clear the newer session.
+      return 'valid' as const;
+    }
 
     Sentry.addBreadcrumb({
       category: 'auth',

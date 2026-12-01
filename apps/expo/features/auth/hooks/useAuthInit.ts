@@ -3,8 +3,12 @@ import { WEIGHT_UNITS } from '@packrat/constants';
 import { clientEnvs } from '@packrat/env/expo-client';
 import { asBoolean, asString } from '@packrat/guards';
 import * as Sentry from '@sentry/react-native';
-import { markSessionRestored, verifySession } from 'expo-app/features/auth/lib/session';
-import { userStore, userSyncState } from 'expo-app/features/auth/store';
+import {
+  endUnsettledSession,
+  markSessionRestored,
+  verifySession,
+} from 'expo-app/features/auth/lib/session';
+import { accountSwitchPending, userStore, userSyncState } from 'expo-app/features/auth/store';
 import AsyncStorage from 'expo-app/lib/asyncStorage';
 import { authClient } from 'expo-app/lib/auth-client';
 import Storage from 'expo-app/lib/expoSqliteKvStore';
@@ -125,9 +129,19 @@ export function useAuthInit() {
           .getSession()
           .then(({ data: session, error }) => {
             if (error) {
-              if (isDefinitiveAuthFailure(error)) void verifySession();
+              if (isDefinitiveAuthFailure(error)) {
+                // No session is stored, so no other account's session can be either.
+                accountSwitchPending.set(false);
+                void verifySession();
+              }
               return;
             }
+            if (session?.user && session.user.id !== cachedUser.id) {
+              // Another account's session with this account's data: an unsettled switch.
+              void endUnsettledSession();
+              return;
+            }
+            accountSwitchPending.set(false);
             if (session?.user) {
               // safe-cast: widening Better Auth User to Record<string, unknown> for runtime additional-field access
               applySessionUser(session.user as Record<string, unknown>);

@@ -53,7 +53,8 @@ export default function AppLayout() {
   useTripReminderSync({ isAuthed: isAuthedValue });
   useSafetyCheckInSync({ isAuthed: canSyncValue });
   useReportOutboxSync({ isAuthed: canSyncValue });
-  useTrackRecorderSync({ isAuthed: canSyncValue });
+  // Recording and guidance run on the device, so a lapsed sign-in must not stop them.
+  useTrackRecorderSync({ isAuthed: isAuthedValue });
   useSafetyAnnouncerSync({ isAuthed: canSyncValue });
   useAssistantCommandsSync({ isAuthed: canSyncValue });
   useOfflineMapsSync();
