@@ -9,6 +9,7 @@ import {
   type LanguageModel,
   streamText,
   type ToolSet,
+  toUIMessageStream,
   type UIMessageChunk,
 } from 'ai';
 
@@ -54,7 +55,8 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       ...(this.tools ? { tools: this.tools, toolChoice: 'auto' } : {}),
     });
 
-    return result.toUIMessageStream({
+    return toUIMessageStream({
+      stream: result.stream,
       onError: (error) => {
         if (error == null) {
           return 'Unknown error';

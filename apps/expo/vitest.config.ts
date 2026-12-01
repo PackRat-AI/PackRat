@@ -22,7 +22,9 @@ export default defineConfig({
     name: 'expo-unit',
     environment: 'node',
     globals: true,
-    include: [resolve(__dirname, '{utils,lib/utils,features/**/utils}/**/*.test.ts')],
+    include: [
+      resolve(__dirname, '{utils,lib/utils,features/**/utils,features/ai/lib}/**/*.test.ts'),
+    ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary', 'json', 'lcov', 'html'],

@@ -25,7 +25,7 @@ import {
 } from '../atoms/aiModeAtoms';
 import { AppleModelWrapper } from './appleModelWrapper';
 import { LLAMA_MODEL_ID, LLAMA_MODEL_SIZE_BYTES } from './constants';
-import { LlamaToolsWrapper } from './llamaToolsWrapper';
+import { asLanguageModel, LlamaToolsWrapper } from './llamaToolsWrapper';
 import { createLocalTools } from './tools';
 
 const LLAMA_MODEL_FILENAME = LLAMA_MODEL_ID.split('/').at(-1) ?? 'model.gguf';
@@ -120,8 +120,7 @@ export function isSlowInferenceDevice(): boolean {
 /** Returns the ready model instance, or null if not prepared yet. */
 export function getLocalModel(): LanguageModel | null {
   if (isAppleIntelligenceAvailable()) return appleModel;
-  // safe-cast: LlamaToolsWrapper is structurally a LanguageModel; double-cast through unknown is required because two incompatible @ai-sdk/provider versions are installed
-  return llamaModelWrapper as unknown as LanguageModel;
+  return llamaModelWrapper ? asLanguageModel(llamaModelWrapper) : null;
 }
 
 /** Check if the local model file is fully present on disk (existence + size). */
