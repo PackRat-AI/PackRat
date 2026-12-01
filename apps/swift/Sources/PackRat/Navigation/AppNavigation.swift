@@ -109,14 +109,31 @@ private enum PhoneTab: Hashable {
 /// models started their launch fetches. On the Mac that flooded the API with
 /// forecast requests and starved everything else (#3013). Creating it once,
 /// on first appearance, keeps construction to one per window.
+///
+/// The `AppState` also belongs to one account. Signing in as someone else from
+/// the re-auth sheet swaps the account without leaving this view, so its view
+/// models would keep showing the previous account's packs and trips until each
+/// screen reloaded. A new account gets a fresh `AppState`; renewing the same
+/// account's sign-in keeps the current one.
 struct AppNavigation: View {
+    @Environment(AuthManager.self) private var authManager
     @State private var appState: AppState?
+    @State private var appStateOwner: String?
 
     var body: some View {
         if let appState {
             AppNavigationContent(appState: appState)
+                .id(ObjectIdentifier(appState))
+                .onChange(of: authManager.currentUser?.id) { _, newOwner in
+                    guard let newOwner, newOwner != appStateOwner else { return }
+                    appStateOwner = newOwner
+                    self.appState = AppState()
+                }
         } else {
-            Color.clear.onAppear { appState = AppState() }
+            Color.clear.onAppear {
+                appStateOwner = authManager.currentUser?.id
+                appState = AppState()
+            }
         }
     }
 }
@@ -377,7 +394,9 @@ private struct AppNavigationContent: View {
         .accessibilityIdentifier("app_sidebar")
         .navigationTitle("PackRat")
         #if os(macOS)
-        .navigationSplitViewColumnWidth(min: 160, ideal: 190)
+        // Wide enough that the account footer shows the name, the email and the
+        // "Sign in to sync" warning in full.
+        .navigationSplitViewColumnWidth(min: 230, ideal: 250)
         #endif
         .safeAreaInset(edge: .bottom) {
             userFooter
