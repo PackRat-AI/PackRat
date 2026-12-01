@@ -96,7 +96,7 @@ struct PackTemplateItemFormView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isSaving ? "Saving…" : "Save") {
-                        Task { await save() }
+                        UserAction.start { await save() }
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || isSaving)
                 }

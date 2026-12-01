@@ -86,7 +86,7 @@ struct EmergencyContactsView: View {
             Text(errorMessage ?? "")
         }
         .task { await store.loadContacts() }
-        .refreshable { await store.loadContacts() }
+        .userRefreshable { await store.loadContacts() }
     }
 
     private func row(_ contact: EmergencyContact) -> some View {
@@ -120,7 +120,7 @@ struct EmergencyContactsView: View {
     }
 
     private func delete(_ contact: EmergencyContact) {
-        Task {
+        UserAction.start {
             do {
                 try await store.deleteContact(contact.id)
             } catch {
@@ -261,7 +261,7 @@ struct EmergencyContactForm: View {
         // Phone isn't edited here; an existing number is kept as is.
         let phone = draft.phone.isEmpty ? nil : draft.phone
         let email = trimmedEmail.isEmpty ? nil : trimmedEmail
-        Task {
+        UserAction.start {
             defer { isSaving = false }
             do {
                 if let id = draft.existingId {

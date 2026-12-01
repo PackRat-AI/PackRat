@@ -133,7 +133,7 @@ struct WildlifeView: View {
         }
         .onChange(of: photoItem) { _, item in
             guard authManager.isAuthenticated, let item else { return }
-            Task {
+            UserAction.start {
                 guard let data = try? await item.loadTransferable(type: Data.self) else { return }
                 await viewModel.identify(imageData: data)
                 photoItem = nil

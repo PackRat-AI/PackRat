@@ -60,7 +60,7 @@ struct CatalogView: View {
         }
         .onSubmit(of: .search) {
             if authManager.isAuthenticated {
-                Task { await vm.search(reset: true) }
+                UserAction.start { await vm.search(reset: true) }
             }
         }
         .toolbar {

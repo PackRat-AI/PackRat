@@ -12,8 +12,13 @@ final class CachedTrip {
     var packId: String?
     var jsonData: Data?
     var cachedAt: Date
+    /// The account this row belongs to; `nil` for guest data. Optional so
+    /// stores written by earlier builds migrate without a mapping model.
+    /// See `AccountScope`.
+    var ownerUserId: String?
 
-    init(from trip: Trip) {
+    init(from trip: Trip, ownerUserId: String? = AccountScope.currentOwnerId) {
+        self.ownerUserId = ownerUserId
         self.id = trip.id
         self.name = trip.name
         self.tripDescription = trip.description

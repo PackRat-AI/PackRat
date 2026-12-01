@@ -31,7 +31,7 @@ struct TripLogSection: View {
             Toggle(isOn: Binding(
                 get: { !trip.isExcludedFromStats },
                 set: { counts in
-                    Task { await viewModel.setExcludedFromStats(!counts, for: trip.id, context: modelContext) }
+                    UserAction.start { await viewModel.setExcludedFromStats(!counts, for: trip.id, context: modelContext) }
                 }
             )) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -352,7 +352,7 @@ struct TripLogEditor: View {
             }
             .confirmationDialog("Clear this trip's log?", isPresented: $confirmingClear, titleVisibility: .visible) {
                 Button("Clear Trip Log", role: .destructive) {
-                    Task {
+                    UserAction.start {
                         // Places marked on the trip aren't stats, so they stay.
                         await viewModel.saveLog(TripLog(waypoints: trip.log?.waypoints ?? []), for: trip.id, context: modelContext)
                         dismiss()
@@ -378,7 +378,7 @@ struct TripLogEditor: View {
                 ) { picked in
                     guard !trails.contains(where: { $0.id == picked.id }) else { return }
                     trails.append(picked)
-                    Task { await fillFromTrail(picked) }
+                    UserAction.start { await fillFromTrail(picked) }
                 }
             }
             .sheet(isPresented: $showingDrawing) {
@@ -552,7 +552,7 @@ struct TripLogEditor: View {
             landscape: landscape,
             waypoints: trip.log?.waypoints ?? []
         )
-        Task {
+        UserAction.start {
             await viewModel.saveLog(log, for: trip.id, context: modelContext)
             isSaving = false
             dismiss()

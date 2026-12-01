@@ -268,7 +268,7 @@ struct PreferencesView: View {
             } else {
                 Toggle("Push Notifications", isOn: $notificationsEnabled)
                     .onChange(of: notificationsEnabled) { _, enabled in
-                        Task { await toggleNotifications(enabled) }
+                        UserAction.start { await toggleNotifications(enabled) }
                     }
             }
             if FeatureFlagStore.shared.isEnabled(TripReminderPlanner.flagKey) {
@@ -278,14 +278,14 @@ struct PreferencesView: View {
             if showsTrailReportToggle, let enabled = trailReportNotifications {
                 Toggle("Trail Reports", isOn: Binding(
                     get: { enabled },
-                    set: { new in Task { await setTrailReportNotifications(new) } }
+                    set: { new in UserAction.start { await setTrailReportNotifications(new) } }
                 ))
                 .accessibilityIdentifier("settings_trail_report_notifications_toggle")
             }
             if showsTripWeatherToggle, let enabled = tripWeatherAlerts {
                 Toggle("Trip Weather Alerts", isOn: Binding(
                     get: { enabled },
-                    set: { new in Task { await setTripWeatherAlerts(new) } }
+                    set: { new in UserAction.start { await setTripWeatherAlerts(new) } }
                 ))
                 .accessibilityIdentifier("settings_trip_weather_alerts_toggle")
             }

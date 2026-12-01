@@ -62,11 +62,12 @@ enum TripConditionsBackgroundRefresh {
     @MainActor
     private static func refreshFromCache() async {
         let context = PersistenceController.shared.container.mainContext
-        let trips = ((try? context.fetch(FetchDescriptor<CachedTrip>())) ?? [])
+        let owner = AccountScope.currentOwnerId
+        let trips = AccountData.rows(CachedTrip.self, owner: owner, in: context)
             .compactMap { $0.toTrip() }
             .activeTrips
         guard trips.contains(where: { TripConditionsStore.needsForecast($0, now: Date()) }) else { return }
-        let packs = ((try? context.fetch(FetchDescriptor<CachedPack>())) ?? []).compactMap { $0.toPack() }
+        let packs = AccountData.rows(CachedPack.self, owner: owner, in: context).compactMap { $0.toPack() }
         await TripConditionsStore.shared.refresh(trips: trips, force: true)
         await TripReminderScheduler.sync(trips: trips, packs: packs)
     }

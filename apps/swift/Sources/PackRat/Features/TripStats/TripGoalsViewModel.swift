@@ -39,10 +39,11 @@ final class TripGoalsViewModel {
 
     func load(context: ModelContext?) async {
         if let context, !isCacheLoaded {
-            let cached = (try? context.fetch(FetchDescriptor<CachedTripGoal>())) ?? []
+            let owner = AccountScope.currentOwnerId
+            let cached = AccountData.rows(CachedTripGoal.self, owner: owner, in: context)
             let local = cached.compactMap { $0.toGoal() }.activeGoals
             if !local.isEmpty || goals.isEmpty { goals = local.sorted(by: Self.order) }
-            let cachedEntries = (try? context.fetch(FetchDescriptor<CachedTripStatsEntry>())) ?? []
+            let cachedEntries = AccountData.rows(CachedTripStatsEntry.self, owner: owner, in: context)
             let localEntries = cachedEntries.compactMap { $0.toEntry() }.activeEntries
             if !localEntries.isEmpty || entries.isEmpty { entries = localEntries }
             isCacheLoaded = true
@@ -251,14 +252,18 @@ final class TripGoalsViewModel {
 
     private func writeCache(context: ModelContext?) {
         guard let context, !VisualSampleData.isEnabled else { return }
-        try? context.delete(model: CachedTripGoal.self)
+        for row in AccountData.rows(CachedTripGoal.self, owner: AccountScope.currentOwnerId, in: context) {
+            context.delete(row)
+        }
         for goal in goals { context.insert(CachedTripGoal(from: goal)) }
         try? context.save()
     }
 
     private func writeEntriesCache(context: ModelContext?) {
         guard let context, !VisualSampleData.isEnabled else { return }
-        try? context.delete(model: CachedTripStatsEntry.self)
+        for row in AccountData.rows(CachedTripStatsEntry.self, owner: AccountScope.currentOwnerId, in: context) {
+            context.delete(row)
+        }
         for entry in entries { context.insert(CachedTripStatsEntry(from: entry)) }
         try? context.save()
     }

@@ -43,7 +43,7 @@ struct PackTemplatesListView: View {
         .navigationTitle("Pack Templates")
         .packTemplateSearchable(text: $viewModel.searchText)
         .task { if authManager.isAuthenticated && viewModel.templates.isEmpty { await viewModel.load() } }
-        .refreshable { if authManager.isAuthenticated { await viewModel.load() } }
+        .userRefreshable { if authManager.isAuthenticated { await viewModel.load() } }
         .toolbar {
             if authManager.isAuthenticated {
                 ToolbarItem(placement: .primaryAction) {
@@ -185,7 +185,7 @@ struct PackTemplatesListView: View {
         templateRow(template)
             .contextMenu {
                 Button("Delete", systemImage: "trash", role: .destructive) {
-                    Task { try? await viewModel.deleteTemplate(template.id) }
+                    UserAction.start { try? await viewModel.deleteTemplate(template.id) }
                 }
             }
     }
@@ -615,7 +615,7 @@ struct PackTemplateDetailView: View {
                         editingItem = item
                     }
                     Button("Delete", systemImage: "trash", role: .destructive) {
-                        Task { try? await viewModel.deleteItem(inTemplate: currentTemplate.id, itemId: item.id) }
+                        UserAction.start { try? await viewModel.deleteItem(inTemplate: currentTemplate.id, itemId: item.id) }
                     }
                 }
             }
@@ -721,7 +721,7 @@ private struct ApplyTemplateSheet: View {
 
     private func existingPackRow(_ pack: Pack) -> some View {
         Button {
-            Task { await apply(to: pack) }
+            UserAction.start { await apply(to: pack) }
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -804,7 +804,7 @@ private struct NewPackFromTemplateForm: View {
                 TextField("Pack Name", text: $name)
                     .focused($nameFocused)
                     .submitLabel(.done)
-                    .onSubmit { Task { await create() } }
+                    .onSubmit { UserAction.start { await create() } }
                     .disabled(isCreating)
                     .accessibilityIdentifier("apply_template_new_pack_name")
             } footer: {
@@ -822,7 +822,7 @@ private struct NewPackFromTemplateForm: View {
                 if isCreating {
                     ProgressView().toolbarSpinnerSize()
                 } else {
-                    Button("Create") { Task { await create() } }
+                    Button("Create") { UserAction.start { await create() } }
                         .disabled(trimmed.isEmpty)
                         .accessibilityIdentifier("apply_template_create_button")
                 }

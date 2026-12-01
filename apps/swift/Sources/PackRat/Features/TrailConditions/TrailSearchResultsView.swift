@@ -31,7 +31,7 @@ struct TrailSearchResultsView: View {
                         Text("Couldn't search trails.")
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Button("Try Again") { Task { await search() } }
+                        Button("Try Again") { UserAction.start { await search() } }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
                     }
@@ -195,7 +195,7 @@ struct TrailsNearPlaceView: View {
                 HStack {
                     Text("Couldn't load trails.").foregroundStyle(.secondary)
                     Spacer()
-                    Button("Try Again") { Task { await load() } }
+                    Button("Try Again") { UserAction.start { await load() } }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                 }

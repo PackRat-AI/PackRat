@@ -75,7 +75,7 @@ struct TrailConditionsListView: View {
             guard new < old, !viewModel.pendingIds.isEmpty, authManager.isAuthenticated else { return }
             Task { await viewModel.load() }
         }
-        .refreshable { if authManager.isAuthenticated { await viewModel.load() } }
+        .userRefreshable { if authManager.isAuthenticated { await viewModel.load() } }
         .sheet(isPresented: $showingSubmitSheet) {
             SubmitTrailConditionView(viewModel: viewModel)
         }
@@ -758,7 +758,7 @@ struct SubmitTrailConditionView: View {
         guard let place, !isSubmitting else { return }
         isSubmitting = true
         error = nil
-        Task {
+        UserAction.start {
             defer {
                 isSubmitting = false
                 uploadProgress = nil

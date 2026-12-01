@@ -227,7 +227,7 @@ struct PackCatalogBrowserSheet: View {
 
     private var addButton: some View {
         Button {
-            Task { await addSelected() }
+            UserAction.start { await addSelected() }
         } label: {
             if viewModel.isAdding {
                 ProgressView().controlSize(.small)
@@ -368,7 +368,7 @@ struct PackCatalogBrowserSheet: View {
                 .font(.callout)
                 .accessibilityIdentifier("pack_catalog_clear")
             Button {
-                Task { await addSelected() }
+                UserAction.start { await addSelected() }
             } label: {
                 if viewModel.isAdding {
                     ProgressView().controlSize(.small)

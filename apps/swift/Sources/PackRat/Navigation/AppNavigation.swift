@@ -109,14 +109,31 @@ private enum PhoneTab: Hashable {
 /// models started their launch fetches. On the Mac that flooded the API with
 /// forecast requests and starved everything else (#3013). Creating it once,
 /// on first appearance, keeps construction to one per window.
+///
+/// The `AppState` also belongs to one account. Signing in as someone else from
+/// the re-auth sheet swaps the account without leaving this view, so its view
+/// models would keep showing the previous account's packs and trips until each
+/// screen reloaded. A new account gets a fresh `AppState`; renewing the same
+/// account's sign-in keeps the current one.
 struct AppNavigation: View {
+    @Environment(AuthManager.self) private var authManager
     @State private var appState: AppState?
+    @State private var appStateOwner: String?
 
     var body: some View {
         if let appState {
             AppNavigationContent(appState: appState)
+                .id(ObjectIdentifier(appState))
+                .onChange(of: authManager.currentUser?.id) { _, newOwner in
+                    guard let newOwner, newOwner != appStateOwner else { return }
+                    appStateOwner = newOwner
+                    self.appState = AppState()
+                }
         } else {
-            Color.clear.onAppear { appState = AppState() }
+            Color.clear.onAppear {
+                appStateOwner = authManager.currentUser?.id
+                appState = AppState()
+            }
         }
     }
 }
@@ -192,6 +209,16 @@ private struct AppNavigationContent: View {
         navigationBody
             .onOpenURL { url in
                 appState.apply(DeepLink.parse(url))
+            }
+            // A guest's packs and trips just joined this account; show them
+            // from the cache now rather than after the upload round-trips.
+            .onReceive(NotificationCenter.default.publisher(for: .accountDataChanged)) { _ in
+                Task {
+                    appState.packsVM.isCacheLoaded = false
+                    appState.tripsVM.isCacheLoaded = false
+                    await appState.packsVM.load(context: modelContext)
+                    await appState.tripsVM.load(context: modelContext)
+                }
             }
             .modifier(PostLinkPresenter(appState: appState))
             #if os(iOS) || os(macOS)
@@ -367,7 +394,9 @@ private struct AppNavigationContent: View {
         .accessibilityIdentifier("app_sidebar")
         .navigationTitle("PackRat")
         #if os(macOS)
-        .navigationSplitViewColumnWidth(min: 160, ideal: 190)
+        // Wide enough that the account footer shows the name, the email and the
+        // "Sign in to sync" warning in full.
+        .navigationSplitViewColumnWidth(min: 230, ideal: 250)
         #endif
         .safeAreaInset(edge: .bottom) {
             userFooter
@@ -665,6 +694,19 @@ private struct AppNavigationContent: View {
                         .font(.caption.bold())
                         .lineLimit(1)
                 }
+                if authManager.isSignInExpired {
+                    Button {
+                        ReauthCoordinator.shared.present()
+                    } label: {
+                        Label("Sign in to sync", systemImage: "exclamationmark.circle.fill")
+                            .labelStyle(.titleAndIcon)
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("sidebar_sign_in_to_sync")
+                }
             }
             .help(email)
             Spacer()
@@ -695,6 +737,13 @@ private struct AppNavigationContent: View {
                 // offering to undo something that never happened. Mirror the
                 // affordance ProfileView's guest branch already uses, and
                 // which the menu-bar command already guards on.
+                if authManager.isSignInExpired {
+                    Button {
+                        ReauthCoordinator.shared.present()
+                    } label: {
+                        Label("Sign In to Sync", systemImage: "person.crop.circle.badge.checkmark")
+                    }
+                }
                 if authManager.isAuthenticated {
                     Button("Sign Out", role: .destructive) {
                         Task { try? await authManager.logout() }

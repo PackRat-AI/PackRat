@@ -114,7 +114,7 @@ struct FeedSettingsView: View {
                 let previous = updated
                 updated[keyPath: keyPath] = newValue
                 settings = updated
-                Task { await save(keyPath, newValue, revertTo: previous) }
+                UserAction.start { await save(keyPath, newValue, revertTo: previous) }
             }
         )
     }
@@ -199,7 +199,7 @@ struct BlockedPeopleView: View {
             titleVisibility: .visible,
             presenting: pendingUnblock
         ) { person in
-            Button("Unblock") { Task { await unblock(person) } }
+            Button("Unblock") { UserAction.start { await unblock(person) } }
                 .accessibilityIdentifier("feed_confirm_unblock")
         } message: { _ in
             Text("You'll see each other's trail reports, posts and comments again.")

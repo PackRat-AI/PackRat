@@ -16,8 +16,13 @@ final class CachedPack {
     // Full model serialized for offline detail access
     var jsonData: Data?
     var cachedAt: Date
+    /// The account this row belongs to; `nil` for guest data. Optional so
+    /// stores written by earlier builds migrate without a mapping model.
+    /// See `AccountScope`.
+    var ownerUserId: String?
 
-    init(from pack: Pack) {
+    init(from pack: Pack, ownerUserId: String? = AccountScope.currentOwnerId) {
+        self.ownerUserId = ownerUserId
         self.id = pack.id
         self.name = pack.name
         self.packDescription = pack.description

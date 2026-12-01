@@ -10,7 +10,12 @@
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import { expo } from '@better-auth/expo';
 import { oauthProvider } from '@better-auth/oauth-provider';
-import { generateAppleClientSecret, verifyPasswordCompat } from '@packrat/api/auth/auth.helpers';
+import {
+  generateAppleClientSecret,
+  SESSION_EXPIRES_IN_SECONDS,
+  SESSION_UPDATE_AGE_SECONDS,
+  verifyPasswordCompat,
+} from '@packrat/api/auth/auth.helpers';
 import { createConnection } from '@packrat/api/db';
 import type { ValidatedEnv } from '@packrat/api/utils/env-validation';
 import * as schema from '@packrat/db/schema';
@@ -125,6 +130,10 @@ async function buildAuth(env: ValidatedEnv): Promise<any> {
 
     session: {
       storeSessionInDatabase: true,
+      // 60-day sliding window: any authenticated request more than a day after
+      // the last extension pushes expiry out another 60 days.
+      expiresIn: SESSION_EXPIRES_IN_SECONDS,
+      updateAge: SESSION_UPDATE_AGE_SECONDS,
     },
 
     // Use KV as a fast secondary store for session lookups.

@@ -110,7 +110,7 @@ struct EarlyAccessGate<Gated: View>: View {
             }
 
             Button {
-                Task { await retry() }
+                UserAction.start { await retry() }
             } label: {
                 Text("Try again")
                     .font(.headline)

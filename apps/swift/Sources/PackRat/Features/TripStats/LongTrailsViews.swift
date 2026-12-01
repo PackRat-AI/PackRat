@@ -232,7 +232,7 @@ struct LongTrailDetailView: View {
         .confirmationDialog("Stop following this trail?", isPresented: $confirmingUnfollow, titleVisibility: .visible) {
             Button("Stop Following", role: .destructive) {
                 guard let goal else { return }
-                Task { await appState.tripGoalsVM.delete(goal, context: modelContext) }
+                UserAction.start { await appState.tripGoalsVM.delete(goal, context: modelContext) }
             }
         } message: {
             Text("Your trips still count. Follow it again any time.")

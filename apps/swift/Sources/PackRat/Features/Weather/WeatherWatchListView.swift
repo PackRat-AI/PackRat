@@ -66,7 +66,7 @@ struct WeatherWatchListView: View {
                                 .swipeActions(edge: .trailing) {
                                     let isOn = trip.sendsWeatherAlerts
                                     Button {
-                                        Task {
+                                        UserAction.start {
                                             await appState.tripsVM.setWeatherAlerts(
                                                 !isOn, for: trip.id, context: modelContext
                                             )
@@ -87,7 +87,7 @@ struct WeatherWatchListView: View {
                                 WatchedLocationRow(location: location)
                                     .swipeActions(edge: .trailing) {
                                         Button(role: .destructive) {
-                                            Task { await viewModel.unwatchLocation(location) }
+                                            UserAction.start { await viewModel.unwatchLocation(location) }
                                         } label: {
                                             Label("Remove", systemImage: "trash")
                                         }
@@ -138,7 +138,7 @@ struct WeatherWatchListView: View {
                 accessibilityIdentifier: "weather_watch_list_trip_alerts_off"
             ) {
                 Button("Turn On Alerts") {
-                    Task { await turnOnTripAlerts() }
+                    UserAction.start { await turnOnTripAlerts() }
                 }
                 .buttonStyle(.borderedProminent)
             }
@@ -234,7 +234,7 @@ private struct WatchListAddLocationView: View {
             List {
                 ForEach(viewModel.searchResults) { (result: WeatherLocation) in
                     Button {
-                        Task {
+                        UserAction.start {
                             await viewModel.watchLocation(result)
                             dismiss()
                         }

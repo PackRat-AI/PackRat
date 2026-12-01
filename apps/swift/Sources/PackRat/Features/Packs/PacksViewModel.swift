@@ -102,7 +102,11 @@ final class PacksViewModel {
             // writes that never synced — before the cache read, so they show up on this
             // first launch rather than after a restart.
             ExpoLocalDataMigration.runIfNeeded(context: context, outbox: outbox)
+            // Only the current account's (or the guest's) rows: another
+            // account's packs stay on the device but out of sight.
+            let owner = AccountScope.currentOwnerId
             let cached = (try? context.fetch(FetchDescriptor<CachedPack>(
+                predicate: #Predicate { $0.ownerUserId == owner },
                 sortBy: [SortDescriptor(\.cachedAt, order: .reverse)]
             ))) ?? []
             let cachedPacks = cached.compactMap { $0.toPack() }.activePacks
@@ -179,13 +183,16 @@ final class PacksViewModel {
         hasMore = true
 
         if let context {
-            try? context.delete(model: CachedPack.self)
+            // Only this account's rows; another account's stay dormant.
+            for row in AccountData.rows(CachedPack.self, owner: AccountScope.currentOwnerId, in: context) {
+                context.delete(row)
+            }
             try? context.save()
         }
     }
 
     private func writeCachePacks(_ freshPacks: [Pack], context: ModelContext) {
-        let existing = (try? context.fetch(FetchDescriptor<CachedPack>())) ?? []
+        let existing = AccountData.rows(CachedPack.self, owner: AccountScope.currentOwnerId, in: context)
         let existingMap = Dictionary(uniqueKeysWithValues: existing.map { ($0.id, $0) })
         for pack in freshPacks {
             if let cached = existingMap[pack.id] {
@@ -387,8 +394,11 @@ final class PacksViewModel {
             quantity: quantity, category: category, consumable: consumable, worn: worn, notes: notes,
             catalogItemId: catalogItemId, image: image
         )
+        // A create carries the complete record: the API requires a weight, so a
+        // name-only item queues as weighing nothing rather than leaving it out.
         let payload = PackItemMutationPayload(
-            name: name, weight: weight, weightUnit: weightUnit, quantity: quantity,
+            name: name, weight: weight ?? 0, weightUnit: weightUnit ?? WeightUnit.g.rawValue,
+            quantity: quantity ?? 1,
             category: category, consumable: consumable, worn: worn, notes: notes,
             catalogItemId: catalogItemId, image: image
         )
