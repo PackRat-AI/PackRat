@@ -48,14 +48,21 @@ final class UploadService: Sendable {
     }
 
     #if os(macOS)
+    /// Uploads an image the user picked in Finder. Any format ImageIO reads
+    /// (HEIC, PNG, TIFF…) is downsampled and re-encoded as JPEG with its
+    /// metadata stripped, the same as a photo picked on iPhone, so the stored
+    /// object always matches its `image/jpeg` label and large originals fit.
     func uploadImage(at url: URL, userId: String) async throws -> String {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let data = try Data(contentsOf: url)
-        let ext = url.pathExtension.lowercased()
-        let mimeType = ext == "png" ? "image/png" : "image/jpeg"
+        guard let prepared = FeedPhotoProcessing.prepare(data) else {
+            throw PackRatError.httpError(statusCode: 415, message: "That file isn't a photo PackRat can open.")
+        }
         // The presign route requires the object key to start with `{userId}-`
         // (packages/api/src/routes/upload.ts) — matches Expo's remoteFileName convention.
-        let fileName = "\(userId)-\(UUID().uuidString).\(ext)"
-        return try await upload(data: data, fileName: fileName, mimeType: mimeType)
+        let fileName = "\(userId)-\(UUID().uuidString).jpg"
+        return try await upload(data: prepared.jpeg, fileName: fileName, mimeType: "image/jpeg")
     }
     #endif
 

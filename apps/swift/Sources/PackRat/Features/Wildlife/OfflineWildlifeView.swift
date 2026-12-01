@@ -14,6 +14,7 @@ struct OfflineWildlifeView: View {
     @State private var viewModel = OfflineWildlifeViewModel()
     @State private var photoItem: PhotosPickerItem?
     @State private var isShowingCamera = false
+    @State private var showingFileImporter = false
     @State private var isShowingHistory = false
 
     var body: some View {
@@ -41,6 +42,12 @@ struct OfflineWildlifeView: View {
                     photoItem = nil
                 }
             }
+            #if os(macOS)
+            .finderPhotoImport(isPresented: $showingFileImporter) { datas in
+                guard let data = datas.first else { return }
+                Task { await viewModel.identify(imageData: data) }
+            }
+            #endif
             #if os(iOS)
             .fullScreenCover(isPresented: $isShowingCamera) {
                 WildlifeCameraView(
@@ -126,6 +133,9 @@ struct OfflineWildlifeView: View {
             PhotosPicker(selection: $photoItem, matching: .images) {
                 Label("Choose Photo", systemImage: "photo.on.rectangle")
             }
+            #if os(macOS)
+            ChooseFileButton(isPresented: $showingFileImporter)
+            #endif
         }
     }
 

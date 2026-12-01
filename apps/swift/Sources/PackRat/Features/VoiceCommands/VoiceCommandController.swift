@@ -28,6 +28,9 @@ final class VoiceCommandController {
     private(set) var heard = ""
     private(set) var status = ""
     private(set) var answer = ""
+    /// True once an answer has been read aloud on this launch, so the trip
+    /// page can suggest a more natural voice after the user has heard one.
+    private(set) var hasSpokenAnswer = false
 
     private let listener = VoiceListener()
     private let speaker = VoiceSpeaker.shared
@@ -452,7 +455,10 @@ final class VoiceCommandController {
         status = ""
         answer = text
         await settleProgressLine()
-        if speaksAnswers { await speaker.say(text) }
+        if speaksAnswers {
+            await speaker.say(text)
+            hasSpokenAnswer = true
+        }
         VoiceAudioSession.deactivate()
     }
 

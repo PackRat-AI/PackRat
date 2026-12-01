@@ -104,7 +104,7 @@ struct ReportTrailPickerView: View {
                     )
                 } else {
                     HStack(spacing: 10) {
-                        ProgressView()
+                        ProgressView().inlineSpinnerSize()
                         Text("Finding trails near you…").foregroundStyle(.secondary)
                     }
                 }

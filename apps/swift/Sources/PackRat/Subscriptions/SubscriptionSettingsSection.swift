@@ -49,7 +49,7 @@ struct SubscriptionSettingsSection: View {
                             .foregroundStyle(.secondary)
                         if isRestoring {
                             Spacer()
-                            ProgressView()
+                            ProgressView().inlineSpinnerSize()
                         }
                     }
                 }

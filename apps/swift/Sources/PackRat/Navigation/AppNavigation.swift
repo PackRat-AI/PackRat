@@ -407,6 +407,11 @@ private struct AppNavigationContent: View {
     private var listColumn: some View {
         // Its own stack so the list's links (Recent, Official templates) can push.
         NavigationStack { listColumnContent }
+            #if os(macOS)
+            // The default leaves the middle column too narrow for template
+            // names and the Official shelf; give it room for a readable row.
+            .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 480)
+            #endif
     }
 
     @ViewBuilder
@@ -481,7 +486,7 @@ private struct AppNavigationContent: View {
         switch appState.navItem {
         case .packs:
             if let id = appState.selectedPackId,
-               let pack = appState.packsVM.packs.first(where: { $0.id == id }) {
+               let pack = appState.packsVM.pack(withId: id) {
                 // Its own stack so Weight Analysis and other pack links can push.
                 NavigationStack {
                     PackDetailView(pack: pack, viewModel: appState.packsVM)

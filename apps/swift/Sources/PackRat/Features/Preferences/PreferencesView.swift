@@ -45,6 +45,8 @@ final class AppPreferences: ObservableObject {
 ///    entirely from production builds.
 struct PreferencesView: View {
     @Environment(AuthManager.self) private var authManager
+    /// Re-reads the speaking voice when the user comes back from downloading one.
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("defaultAppWeightUnit") private var defaultAppWeightUnit: AppWeightUnit = .grams
     @AppStorage("preferMetric") private var preferMetric: Bool = true
     @AppStorage("temperatureUnit") private var temperatureUnit: AppPreferences.TemperatureUnit = .fahrenheit
@@ -425,11 +427,18 @@ struct PreferencesView: View {
             .onPermissionChange { voiceDenied = VoiceListener.isDenied }
             if voiceCommandsEnabled, voiceSpokenAnswers || safetyAlertsSpoken {
                 Section {
+                    let _ = scenePhase
                     LabeledContent("Speaking Voice", value: VoiceSpeaker.preferredVoice?.name ?? "Default")
                         .accessibilityIdentifier("settings_voice_speaking_voice")
+                    if !VoiceSpeaker.hasNaturalVoice {
+                        Button("Get a More Natural Voice") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                        }
+                        .accessibilityIdentifier("settings_voice_better_voice")
+                    }
                 } footer: {
                     if !VoiceSpeaker.hasNaturalVoice {
-                        Text("For a more natural voice, download an Enhanced or Premium voice in your iPhone's Settings, under Accessibility, then Spoken Content, then Voices.")
+                        Text("In the Settings app, go to Accessibility, then Spoken Content, then Voices, and download an Enhanced or Premium voice.")
                     }
                 }
             }

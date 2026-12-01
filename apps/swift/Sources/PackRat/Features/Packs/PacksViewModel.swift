@@ -6,6 +6,12 @@ import SwiftData
 @MainActor
 final class PacksViewModel {
     var packs: [Pack] = []
+    /// Other people's packs shown in Explore. Held here rather than in the list
+    /// so the Mac and iPad detail pane and pack windows can resolve them too.
+    var publicPacks: [Pack] = []
+    /// The last Explore list any window fetched, so a pack window opened from
+    /// Explore can show its pack at once instead of fetching it again.
+    private static var lastPublicPacks: [Pack] = []
     var isLoading = false
     var isCacheLoaded = false
     var error: String?
@@ -22,6 +28,7 @@ final class PacksViewModel {
     init(service: PackService = .shared, outbox: OutboxService? = nil) {
         self.service = service
         self.outbox = outbox ?? .shared
+        self.publicPacks = Self.lastPublicPacks
     }
 
     var currentPage = 1
@@ -45,6 +52,20 @@ final class PacksViewModel {
     /// a window that is merely displaying a pack does not issue a network call
     /// every time a different window edits it. Only packs this view model
     /// already holds are updated — see `PackRevisionStore.reconcile`.
+    /// The user's own pack with this id, or an Explore pack if it isn't theirs.
+    func pack(withId id: String) -> Pack? {
+        packs.first { $0.id == id } ?? publicPacks.first { $0.id == id }
+    }
+
+    /// Loads Explore's public packs. Keeps the last good list when offline.
+    func loadPublicPacks() async {
+        do {
+            publicPacks = try await service.listPacks(page: 1, limit: 30, includePublic: true)
+                .activePacks
+            Self.lastPublicPacks = publicPacks
+        } catch {}
+    }
+
     func adoptExternalRevisions() {
         let reconciled = PackRevisionStore.shared.reconcile(packs)
         // Assigning unconditionally would invalidate every observing view on
@@ -152,6 +173,8 @@ final class PacksViewModel {
     /// kept stale pagination state.
     func reset(context: ModelContext? = nil) {
         packs = []
+        publicPacks = []
+        Self.lastPublicPacks = []
         isLoading = false
         isCacheLoaded = false
         error = nil

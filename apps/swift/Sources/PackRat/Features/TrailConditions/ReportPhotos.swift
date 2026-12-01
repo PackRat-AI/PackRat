@@ -93,6 +93,7 @@ struct ReportPhotoPickerSection: View {
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var isImporting = false
     @State private var showingCamera = false
+    @State private var showingFileImporter = false
     @State private var error: String?
 
     private var remainingSlots: Int { ReportPhotoLimit.max - photos.count }
@@ -105,7 +106,7 @@ struct ReportPhotoPickerSection: View {
                         thumbnail(photo)
                     }
                     if isImporting {
-                        ProgressView()
+                        ProgressView().inlineSpinnerSize()
                             .frame(width: 88, height: 88)
                             .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
@@ -144,6 +145,12 @@ struct ReportPhotoPickerSection: View {
                 onCancel: { showingCamera = false }
             )
             .ignoresSafeArea()
+        }
+        #endif
+        #if os(macOS)
+        .finderPhotoImport(isPresented: $showingFileImporter, allowsMultipleSelection: true) { datas in
+            guard remainingSlots > 0, !isImporting else { return }
+            Task { await add(datas) }
         }
         #endif
     }
@@ -208,6 +215,15 @@ struct ReportPhotoPickerSection: View {
             .disabled(isImporting)
             .accessibilityIdentifier("trail_report_camera")
         }
+        #elseif os(macOS)
+        Button {
+            showingFileImporter = true
+        } label: {
+            AddPhotoTile(title: "Files", systemImage: "folder")
+        }
+        .buttonStyle(.plain)
+        .disabled(isImporting)
+        .accessibilityIdentifier("trail_report_add_files")
         #endif
     }
 

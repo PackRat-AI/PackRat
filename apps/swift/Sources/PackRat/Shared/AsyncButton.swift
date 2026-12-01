@@ -33,7 +33,7 @@ struct AsyncButton<Label: View>: View {
             }
         } label: {
             if isLoading {
-                ProgressView().controlSize(.small)
+                ProgressView().toolbarSpinnerSize()
             } else {
                 label()
             }

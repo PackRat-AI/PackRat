@@ -145,6 +145,7 @@ struct PackItemsScanSheet: View {
 
     @State private var viewModel = PackItemsScanViewModel()
     @State private var photoItem: PhotosPickerItem?
+    @State private var showingFileImporter = false
 
     var body: some View {
         NavigationStack {
@@ -168,21 +169,15 @@ struct PackItemsScanSheet: View {
                     guard let item else { return }
                     UserAction.start {
                         defer { photoItem = nil }
-                        guard let data = try? await item.loadTransferable(type: Data.self),
-                              !data.isEmpty else {
-                            // Common on the simulator, where a library photo's
-                            // backing file may not exist, and for iCloud photos
-                            // that are not downloaded yet.
-                            viewModel.phase = .unreadablePhoto
-                            return
-                        }
-                        guard let userId = authManager.currentUser?.id else {
-                            viewModel.phase = .failed("You need to be signed in to scan gear.")
-                            return
-                        }
-                        await viewModel.analyze(imageData: data, userId: userId)
+                        await analyze(try? await item.loadTransferable(type: Data.self))
                     }
                 }
+                #if os(macOS)
+                .finderPhotoImport(isPresented: $showingFileImporter) { datas in
+                    guard canPickPhoto else { return }
+                    Task { await analyze(datas.first) }
+                }
+                #endif
         }
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 600)
@@ -237,6 +232,9 @@ struct PackItemsScanSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("pack_scan_choose_another_photo")
+                #if os(macOS)
+                ChooseFileButton(isPresented: $showingFileImporter)
+                #endif
             }
         case .failed(let message):
             ErrorView(message, retry: { viewModel.reset() })
@@ -306,6 +304,30 @@ struct PackItemsScanSheet: View {
         .accessibilityHidden(true)
     }
 
+    /// Photos can be picked only before a scan starts or after one ends, so a
+    /// file dropped mid-scan doesn't replace the photo being analysed.
+    private var canPickPhoto: Bool {
+        switch viewModel.phase {
+        case .picking, .unreadablePhoto: return true
+        case .reviewing: return viewModel.detections.isEmpty
+        default: return false
+        }
+    }
+
+    private func analyze(_ data: Data?) async {
+        guard let data, !data.isEmpty else {
+            // Common on the simulator, where a library photo's backing file may
+            // not exist, and for iCloud photos that are not downloaded yet.
+            viewModel.phase = .unreadablePhoto
+            return
+        }
+        guard let userId = authManager.currentUser?.id else {
+            viewModel.phase = .failed("You need to be signed in to scan gear.")
+            return
+        }
+        await viewModel.analyze(imageData: data, userId: userId)
+    }
+
     private var pickerState: some View {
         UnavailableStateView(
             title: "Scan Gear from a Photo",
@@ -318,6 +340,10 @@ struct PackItemsScanSheet: View {
             }
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier("pack_scan_choose_photo")
+            #if os(macOS)
+            ChooseFileButton(isPresented: $showingFileImporter)
+                .accessibilityIdentifier("pack_scan_choose_file")
+            #endif
         }
     }
 
@@ -332,6 +358,9 @@ struct PackItemsScanSheet: View {
                 Label("Try Another Photo", systemImage: "photo.on.rectangle")
             }
             .buttonStyle(.borderedProminent)
+            #if os(macOS)
+            ChooseFileButton(isPresented: $showingFileImporter)
+            #endif
         }
     }
 

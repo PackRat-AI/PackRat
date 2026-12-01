@@ -155,7 +155,7 @@ struct TripTrackingSection: View {
                 } label: {
                     Group {
                         if isMarking {
-                            ProgressView()
+                            ProgressView().inlineSpinnerSize()
                         } else {
                             Label("Mark Waypoint", systemImage: "mappin.and.ellipse").lineLimit(1)
                         }

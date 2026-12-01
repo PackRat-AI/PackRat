@@ -78,7 +78,7 @@ struct WeatherLocationCard: View {
                         // A card whose conditions haven't arrived yet shows
                         // progress rather than an em dash, which reads as
                         // "no data" instead of "not yet".
-                        ProgressView()
+                        ProgressView().inlineSpinnerSize()
                             .tint(.white)
                             .frame(height: 48)
                     }

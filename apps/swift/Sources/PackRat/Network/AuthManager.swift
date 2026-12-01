@@ -3,9 +3,11 @@ import Foundation
 import Observation
 import Sentry
 import SwiftData
-#if os(iOS)
 import GoogleSignIn
+#if os(iOS)
 import UIKit
+#elseif os(macOS)
+import AppKit
 #endif
 
 /// How an account signed in on this device, so re-authentication can offer the
@@ -240,7 +242,7 @@ final class AuthManager {
               let token = String(data: data, encoding: .utf8),
               !token.isEmpty
         else {
-            throw PackRatError.httpError(statusCode: 400, message: "Apple did not return an identity token.")
+            throw PackRatError.httpError(statusCode: 400, message: "Apple didn't finish signing you in. Try again.")
         }
 
         try await loginWithSocialIDToken(
@@ -254,19 +256,30 @@ final class AuthManager {
         )
     }
 
-    #if os(iOS)
     @MainActor
     func loginWithGoogle(expecting expectedUserId: String? = nil) async throws {
         try configureGoogle()
+        #if os(iOS)
         // Presented from the topmost controller so it also works over the
         // re-authentication sheet.
         guard let presenting = UIApplication.shared.firstKeyWindow?.rootViewController?.topmostPresented else {
-            throw PackRatError.httpError(statusCode: 500, message: "Unable to present Google sign-in.")
+            throw PackRatError.httpError(statusCode: 500, message: "Google sign-in couldn't open. Try again.")
         }
+        #elseif os(macOS)
+        guard let presenting = NSApplication.shared.keyWindow ?? NSApplication.shared.mainWindow else {
+            throw PackRatError.httpError(statusCode: 500, message: "Google sign-in couldn't open. Try again.")
+        }
+        #endif
 
-        let result = try await GIDSignIn.sharedInstance.signIn(withPresenting: presenting)
+        let result: GIDSignInResult
+        do {
+            result = try await GIDSignIn.sharedInstance.signIn(withPresenting: presenting)
+        } catch let error as NSError where error.domain == kGIDSignInErrorDomain
+            && error.code == GIDSignInError.canceled.rawValue {
+            throw CancellationError()
+        }
         guard let token = result.user.idToken?.tokenString, !token.isEmpty else {
-            throw PackRatError.httpError(statusCode: 400, message: "Google did not return an identity token.")
+            throw PackRatError.httpError(statusCode: 400, message: "Google didn't finish signing you in. Try again.")
         }
         try await loginWithSocialIDToken(provider: .google, token: token, expecting: expectedUserId)
     }
@@ -276,7 +289,7 @@ final class AuthManager {
         guard let clientID = Bundle.main.object(forInfoDictionaryKey: "GOOGLE_IOS_CLIENT_ID") as? String,
               !clientID.isEmpty
         else {
-            throw PackRatError.httpError(statusCode: 500, message: "Missing Google iOS client ID.")
+            throw PackRatError.httpError(statusCode: 500, message: "Google sign-in isn't available right now.")
         }
         GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
     }
@@ -316,7 +329,6 @@ final class AuthManager {
             return false
         }
     }
-    #endif
 
     /// Creates a new account via Better Auth's email/password sign-up.
     /// Better Auth requires a `name` field; we synthesize it from

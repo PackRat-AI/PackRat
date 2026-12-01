@@ -232,7 +232,7 @@ struct EmergencyContactForm: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if isSaving {
-                        ProgressView()
+                        ProgressView().toolbarSpinnerSize()
                     } else {
                         Button("Save", action: save)
                             .disabled(!canSave)

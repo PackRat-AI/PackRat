@@ -86,7 +86,7 @@ struct TripWeatherSection: View {
                 if loadFailed {
                     failedCard
                 } else {
-                    ProgressView()
+                    ProgressView().inlineSpinnerSize()
                         .frame(maxWidth: .infinity, minHeight: 80)
                         .background(.background.secondary, in: card)
                 }

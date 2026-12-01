@@ -1,6 +1,6 @@
 {
   "name": "@packrat/api",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -70,7 +70,7 @@
     "@packrat/types": "workspace:*",
     "@packrat/units": "workspace:*",
     "@packrat/utils": "workspace:*",
-    "@sentry/cloudflare": "^10.37.0",
+    "@sentry/cloudflare": "^11.20.0",
     "@sinclair/typebox": "^0.34.15",
     "ai": "catalog:",
     "bcryptjs": "^3.0.2",

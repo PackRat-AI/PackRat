@@ -219,7 +219,7 @@ struct ProfileView: View {
             }
 
             if isUploadingAvatar {
-                ProgressView()
+                ProgressView().inlineSpinnerSize()
                     .controlSize(.small)
                     .padding(6)
                     .background(.regularMaterial, in: Circle())
