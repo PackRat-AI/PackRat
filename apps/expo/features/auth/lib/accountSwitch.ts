@@ -21,17 +21,25 @@ import { DevSettings } from 'react-native';
 /** React Query's persisted cache holds per-account answers (feature access); it never crosses. */
 const QUERY_CACHE_KEY = 'packrat.reactQueryCache.v1';
 
-let justSignedUp = false;
+/** Normalized email of the account created by a sign-up in this run, if any. */
+let justSignedUpEmail: string | null = null;
 
-/** A sign-up in this run makes the next sign-in a brand-new account, whatever its timestamps say. */
-export function markJustSignedUp(): void {
-  justSignedUp = true;
+const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
+/** A sign-up in this run makes that account's first sign-in a brand-new account, whatever its timestamps say. */
+export function markJustSignedUp(email: string): void {
+  justSignedUpEmail = normalizeEmail(email);
 }
 
-export function consumeJustSignedUp(): boolean {
-  const value = justSignedUp;
-  justSignedUp = false;
-  return value;
+/**
+ * Whether `email` is the account just signed up. Clears the marker on a match only, so a
+ * sign-in to some other account never inherits the new-account treatment.
+ */
+export function consumeJustSignedUp(email: string | undefined): boolean {
+  if (!email || justSignedUpEmail === null || normalizeEmail(email) !== justSignedUpEmail)
+    return false;
+  justSignedUpEmail = null;
+  return true;
 }
 
 export function currentLocalOwner(): LocalOwner {

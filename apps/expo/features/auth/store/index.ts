@@ -33,6 +33,12 @@ observe(() => {
   }
 });
 
+/**
+ * Another account has signed in and the user is still deciding whether to switch to it. The stored
+ * session already belongs to that account, so this account's queued writes must not go out on it.
+ */
+export const accountSwitchPending = observable(false);
+
 /** Sync may talk to the server: an account is here and its sign-in is good. Stores wait on this. */
 export const canSync = observable(false);
 
@@ -41,5 +47,5 @@ observe(() => {
 });
 
 observe(() => {
-  canSync.set(isAuthed.get() && !sessionExpired.get());
+  canSync.set(isAuthed.get() && !sessionExpired.get() && !accountSwitchPending.get());
 });
