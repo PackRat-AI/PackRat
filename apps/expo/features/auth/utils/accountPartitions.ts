@@ -114,7 +114,11 @@ export function mergeStoredValue({
   return JSON.stringify({ ...incomingRecord, ...baseRecord });
 }
 
-/** Moves every active key into `owner`'s vault, replacing anything already dormant there. */
+/**
+ * Moves every active key into `owner`'s vault. Anything already dormant for that owner is merged
+ * with, never replaced: a replace is how one account's queued changes get silently dropped.
+ * Re-running after an interruption finishes the move without losing what already moved.
+ */
 export function stashActivePartition({
   store,
   owner,
@@ -122,37 +126,40 @@ export function stashActivePartition({
   store: SyncKeyValueStore;
   owner: string;
 }): number {
-  for (const key of ownerVaultKeys({ store, owner })) store.removeItemSync(key);
   const keys = activeKeys(store);
   for (const key of keys) {
-    const value = store.getItemSync(key);
-    if (value !== null) store.setItemSync(vaultKey({ owner, key }), value);
+    const target = vaultKey({ owner, key });
+    const value = mergeStoredValue({
+      key,
+      base: store.getItemSync(key),
+      incoming: store.getItemSync(target),
+    });
+    if (value !== null) store.setItemSync(target, value);
     store.removeItemSync(key);
   }
   return keys.length;
 }
 
 /**
- * Moves `owner`'s vault back into place. With `merge`, keys already active are folded into the
- * restored ones (guest data joining an account); without it the active partition must be empty.
+ * Moves `owner`'s vault back into place. Keys already active are folded in rather than overwritten
+ * (guest data joining an account, or a partial earlier restore), so nothing queued is lost.
  */
 export function restoreVault({
   store,
   owner,
-  merge = false,
 }: {
   store: SyncKeyValueStore;
   owner: string;
-  merge?: boolean;
 }): number {
   const prefix = vaultPrefix(owner);
   const keys = ownerVaultKeys({ store, owner });
   for (const stashedKey of keys) {
     const key = stashedKey.slice(prefix.length);
-    const stashed = store.getItemSync(stashedKey);
-    const value = merge
-      ? mergeStoredValue({ key, base: stashed, incoming: store.getItemSync(key) })
-      : stashed;
+    const value = mergeStoredValue({
+      key,
+      base: store.getItemSync(stashedKey),
+      incoming: store.getItemSync(key),
+    });
     if (value !== null) store.setItemSync(key, value);
     store.removeItemSync(stashedKey);
   }
@@ -202,12 +209,14 @@ export function isNewAccount({
 /**
  * What a successful sign-in does with the data already on the device.
  * - `continue`: same account, or nothing local — apply the sign-in, pending changes sync.
+ * - `restoreDormant`: nothing local, and this account left data aside here — bring it back.
  * - `adoptGuestData`: guest data into a brand-new account — it uploads.
  * - `confirmSwitch`: another account's data is here — warn, then put it aside.
  * - `askAboutGuestData`: guest data and an existing account — add it, or keep it separate.
  */
 export type SignInPlan =
   | { action: 'continue' }
+  | { action: 'restoreDormant' }
   | { action: 'adoptGuestData' }
   | { action: 'confirmSwitch'; previousUserId: string }
   | { action: 'askAboutGuestData' };
@@ -216,10 +225,13 @@ export function planSignIn({
   owner,
   userId,
   isNew,
+  hasDormantData,
 }: {
   owner: LocalOwner;
   userId: string;
   isNew: boolean;
+  /** This account has data put aside on the device. */
+  hasDormantData: boolean;
 }): SignInPlan {
   if (owner.kind === 'account') {
     return owner.userId === userId
@@ -227,7 +239,115 @@ export function planSignIn({
       : { action: 'confirmSwitch', previousUserId: owner.userId };
   }
   if (owner.kind === 'guest') {
-    return isNew ? { action: 'adoptGuestData' } : { action: 'askAboutGuestData' };
+    return isNew && !hasDormantData
+      ? { action: 'adoptGuestData' }
+      : { action: 'askAboutGuestData' };
   }
-  return { action: 'continue' };
+  return hasDormantData ? { action: 'restoreDormant' } : { action: 'continue' };
+}
+
+/**
+ * A partition change is never made by the running app. Legend State keeps every table it has read
+ * in memory and writes the whole table back on the next change, so keys moved under a live app
+ * reappear — the previous owner's rows mixed into the new partition, or their queued changes
+ * uploaded into the wrong account. Instead the app records the change here and reloads; the next
+ * launch applies it before any store loads, when nothing in memory can write back.
+ *
+ * Kept under the vault prefix so it is never mistaken for, moved with, or cleared with active data.
+ */
+export const PARTITION_JOURNAL_KEY = 'vault:__journal';
+
+/** Keys that describe the active account's sign-in rather than its data. */
+const AUTH_METHOD_KEY = 'authMethod';
+const SESSION_EXPIRED_KEY = 'authSessionExpired';
+const USER_KEY = 'user';
+
+export type PartitionOperation =
+  | {
+      kind: 'switch';
+      /** Owner of the data on the device now, put aside first. Null folds it into the target. */
+      fromOwner: string | null;
+      /** The account signing in: its id and the JSON Legend State persists under `user`. */
+      toUserId: string;
+      toUserJson: string;
+      method: string;
+      /** Progress, so a launch interrupted mid-switch never stashes the restored data. */
+      stage?: 'stash' | 'restore';
+    }
+  /** Sign-out or account deletion: drop the active partition, bring kept guest data back. */
+  | { kind: 'clear' };
+
+export function writePartitionJournal({
+  store,
+  operation,
+}: {
+  store: SyncKeyValueStore;
+  operation: PartitionOperation;
+}): void {
+  store.setItemSync(PARTITION_JOURNAL_KEY, JSON.stringify(operation));
+}
+
+function readPartitionJournal(store: SyncKeyValueStore): PartitionOperation | null {
+  const record = parseRecord(store.getItemSync(PARTITION_JOURNAL_KEY));
+  if (record?.kind === 'clear') return { kind: 'clear' };
+  if (
+    record?.kind === 'switch' &&
+    typeof record.toUserId === 'string' &&
+    typeof record.toUserJson === 'string' &&
+    typeof record.method === 'string' &&
+    (record.fromOwner === null || typeof record.fromOwner === 'string')
+  ) {
+    return {
+      kind: 'switch',
+      fromOwner: record.fromOwner,
+      toUserId: record.toUserId,
+      toUserJson: record.toUserJson,
+      method: record.method,
+      stage: record.stage === 'restore' ? 'restore' : 'stash',
+    };
+  }
+  return null;
+}
+
+function applySwitch({
+  store,
+  operation,
+}: {
+  store: SyncKeyValueStore;
+  operation: Extract<PartitionOperation, { kind: 'switch' }>;
+}): void {
+  if (operation.stage !== 'restore' && operation.fromOwner !== null) {
+    stashActivePartition({ store, owner: operation.fromOwner });
+  }
+  writePartitionJournal({ store, operation: { ...operation, stage: 'restore' } });
+  restoreVault({ store, owner: operation.toUserId });
+  store.setItemSync(USER_KEY, operation.toUserJson);
+  store.setItemSync(AUTH_METHOD_KEY, operation.method);
+  // The account just signed in; a lapse recorded with its dormant data no longer holds.
+  store.removeItemSync(SESSION_EXPIRED_KEY);
+}
+
+function activeUserId(store: SyncKeyValueStore): string | null {
+  const id = parseRecord(store.getItemSync(USER_KEY))?.id;
+  return typeof id === 'string' && id ? id : null;
+}
+
+/**
+ * Runs at launch, before any store loads: applies a recorded partition change, then makes sure the
+ * signed-in account has no dormant copy of its own data left aside. Returns what it applied.
+ */
+export function runPendingPartitionOperation(
+  store: SyncKeyValueStore,
+): PartitionOperation['kind'] | null {
+  const operation = readPartitionJournal(store);
+  if (operation?.kind === 'switch') applySwitch({ store, operation });
+  if (operation?.kind === 'clear') {
+    clearActivePartition(store);
+    restoreVault({ store, owner: GUEST_OWNER });
+  }
+  store.removeItemSync(PARTITION_JOURNAL_KEY);
+
+  const userId = activeUserId(store);
+  if (userId && hasVault({ store, owner: userId })) restoreVault({ store, owner: userId });
+  return operation?.kind ?? null;
 }

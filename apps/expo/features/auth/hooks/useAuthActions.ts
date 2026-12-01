@@ -9,6 +9,8 @@ import {
   consumeJustSignedUp,
   currentLocalOwner,
   markJustSignedUp,
+  reloadApp,
+  scheduleLocalDataClear,
   switchAccount,
 } from 'expo-app/features/auth/lib/accountSwitch';
 import { AuthClientError, toAuthError } from 'expo-app/features/auth/lib/authErrors';
@@ -29,7 +31,6 @@ import { authClient } from 'expo-app/lib/auth-client';
 import Storage from 'expo-app/lib/expoSqliteKvStore';
 import { GoogleSignin, isErrorWithCode, statusCodes } from 'expo-app/lib/googleSignin';
 import { t } from 'expo-app/lib/i18n';
-import * as Updates from 'expo-app/lib/updates';
 import ImageCacheManager from 'expo-app/lib/utils/ImageCacheManager';
 import { queryClient } from 'expo-app/providers/TanstackProvider';
 import { type Href, router } from 'expo-router';
@@ -90,6 +91,9 @@ export function useAuthActions() {
   const clearLocalData = async () => {
     queryClient.clear();
     // Only this account's data; other accounts' dormant data and kept-separate guest data stay.
+    // Stores still hold the account's rows in memory and would write them back, so the clear is
+    // also recorded and re-applied on the relaunch that follows, before any store loads.
+    scheduleLocalDataClear();
     clearActivePartition(Storage);
     await AsyncStorage.clear();
     await ImageCacheManager.clearCache();
@@ -154,6 +158,7 @@ export function useAuthActions() {
         now: Date.now(),
         justSignedUp: consumeJustSignedUp(),
       }),
+      hasDormantData: accountHasDormantData(user.id),
     });
     Sentry.addBreadcrumb({
       category: 'auth',
@@ -166,6 +171,10 @@ export function useAuthActions() {
       case 'continue':
       case 'adoptGuestData':
         applySession({ user, method, redirectAfter });
+        return true;
+      case 'restoreDormant':
+        // Nothing here now, and this account's own data is waiting aside: bring it back.
+        await switchAccount({ fromOwner: null, user, method });
         return true;
       case 'confirmSwitch': {
         const confirmed = await confirmAccountSwitch(userStore.peek()?.email ?? '');
@@ -181,7 +190,7 @@ export function useAuthActions() {
         if (choice === 'separate') {
           await switchAccount({ fromOwner: GUEST_OWNER, user, method });
         } else if (accountHasDormantData(user.id)) {
-          await switchAccount({ fromOwner: GUEST_OWNER, user, method, mergeIntoTarget: true });
+          await switchAccount({ fromOwner: null, user, method });
         } else {
           applySession({ user, method, redirectAfter });
         }
@@ -550,7 +559,7 @@ export function useAuthActions() {
       userStore.set(null);
       await resetSafetyCheckIn();
       await clearLocalData();
-      await Updates.reloadAsync();
+      await reloadApp();
     } catch (error) {
       Sentry.captureException(error, {
         tags: { auth_action: 'delete_account' },

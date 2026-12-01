@@ -62,13 +62,26 @@ describe('stashActivePartition / restoreVault', () => {
     expect(hasVault({ store, owner: 'u1' })).toBe(true);
   });
 
-  it('replaces an older vault for the same owner', () => {
+  it('merges into an existing vault instead of replacing it, keeping its queued changes', () => {
     const { store, snapshot } = memoryStore({
-      trips: json({ t1: {} }),
-      'vault:u1:stale': 'x',
+      packItems: json({ i2: { id: 'i2' } }),
+      packItems__m: json({ lastSync: 9, pending: {} }),
+      'vault:u1:packItems': json({ i1: { id: 'i1' } }),
+      'vault:u1:packItems__m': json({ lastSync: 3, pending: { i1: { t: 1 } } }),
+      'vault:u1:other': 'kept',
     });
     stashActivePartition({ store, owner: 'u1' });
-    expect(snapshot()).toEqual({ 'vault:u1:trips': json({ t1: {} }) });
+    const state = snapshot();
+    expect(JSON.parse(state['vault:u1:packItems'] ?? '')).toEqual({
+      i1: { id: 'i1' },
+      i2: { id: 'i2' },
+    });
+    expect(JSON.parse(state['vault:u1:packItems__m'] ?? '')).toEqual({
+      lastSync: 9,
+      pending: { i1: { t: 1 } },
+    });
+    expect(state['vault:u1:other']).toBe('kept');
+    expect(state.packItems).toBeUndefined();
   });
 
   it('restores nothing when the owner has no vault', () => {
@@ -77,7 +90,7 @@ describe('stashActivePartition / restoreVault', () => {
     expect(snapshot()).toEqual({ packs: json({}) });
   });
 
-  it('folds the active partition into the restored one when merging', () => {
+  it('folds the active partition into the restored one', () => {
     const { store, snapshot } = memoryStore({
       packs: json({ guestPack: { id: 'guestPack' } }),
       packs__m: json({ pending: { guestPack: { t: 1 } } }),
@@ -85,7 +98,7 @@ describe('stashActivePartition / restoreVault', () => {
       'vault:u1:packs__m': json({ lastSync: 5, pending: { ownPack: { t: 2 } } }),
       'vault:u1:user': json({ id: 'u1' }),
     });
-    expect(restoreVault({ store, owner: 'u1', merge: true })).toBe(3);
+    expect(restoreVault({ store, owner: 'u1' })).toBe(3);
     const state = snapshot();
     expect(JSON.parse(state.packs ?? '')).toEqual({
       guestPack: { id: 'guestPack' },
@@ -202,31 +215,65 @@ describe('isNewAccount', () => {
 describe('planSignIn', () => {
   it('continues for the same account', () => {
     expect(
-      planSignIn({ owner: { kind: 'account', userId: 'u1' }, userId: 'u1', isNew: false }),
+      planSignIn({
+        owner: { kind: 'account', userId: 'u1' },
+        userId: 'u1',
+        isNew: false,
+        hasDormantData: false,
+      }),
     ).toEqual({ action: 'continue' });
   });
 
   it('asks before replacing another account', () => {
     expect(
-      planSignIn({ owner: { kind: 'account', userId: 'u1' }, userId: 'u2', isNew: true }),
+      planSignIn({
+        owner: { kind: 'account', userId: 'u1' },
+        userId: 'u2',
+        isNew: true,
+        hasDormantData: true,
+      }),
     ).toEqual({ action: 'confirmSwitch', previousUserId: 'u1' });
   });
 
   it('moves guest data into a brand-new account', () => {
     expect(
-      planSignIn({ owner: { kind: 'guest', hasContent: true }, userId: 'u1', isNew: true }),
+      planSignIn({
+        owner: { kind: 'guest', hasContent: true },
+        userId: 'u1',
+        isNew: true,
+        hasDormantData: false,
+      }),
     ).toEqual({ action: 'adoptGuestData' });
   });
 
   it('asks about guest data for an existing account', () => {
     expect(
-      planSignIn({ owner: { kind: 'guest', hasContent: true }, userId: 'u1', isNew: false }),
+      planSignIn({
+        owner: { kind: 'guest', hasContent: true },
+        userId: 'u1',
+        isNew: false,
+        hasDormantData: false,
+      }),
+    ).toEqual({ action: 'askAboutGuestData' });
+    expect(
+      planSignIn({
+        owner: { kind: 'guest', hasContent: true },
+        userId: 'u1',
+        isNew: true,
+        hasDormantData: true,
+      }),
     ).toEqual({ action: 'askAboutGuestData' });
   });
 
   it('continues on an empty device', () => {
-    expect(planSignIn({ owner: { kind: 'empty' }, userId: 'u1', isNew: false })).toEqual({
-      action: 'continue',
-    });
+    expect(
+      planSignIn({ owner: { kind: 'empty' }, userId: 'u1', isNew: false, hasDormantData: false }),
+    ).toEqual({ action: 'continue' });
+  });
+
+  it('brings back data this account left aside when the device is empty', () => {
+    expect(
+      planSignIn({ owner: { kind: 'empty' }, userId: 'u1', isNew: false, hasDormantData: true }),
+    ).toEqual({ action: 'restoreDormant' });
   });
 });

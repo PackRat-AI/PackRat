@@ -1,15 +1,13 @@
 import { showAlert } from '@packrat/ui/src/alert-host';
 import * as Sentry from '@sentry/react-native';
-import { setAuthMethod } from 'expo-app/features/auth/lib/session';
-import { canSync, userStore } from 'expo-app/features/auth/store';
+import { userStore } from 'expo-app/features/auth/store';
 import {
   GUEST_OWNER,
   hasLocalContent,
   hasVault,
   type LocalOwner,
   resolveLocalOwner,
-  restoreVault,
-  stashActivePartition,
+  writePartitionJournal,
 } from 'expo-app/features/auth/utils/accountPartitions';
 import type { AuthMethod } from 'expo-app/features/auth/utils/sessionHealth';
 import type { User } from 'expo-app/features/profile/types';
@@ -67,53 +65,58 @@ export async function reloadApp(): Promise<void> {
 }
 
 /**
- * Puts the data now on the device aside for `fromOwner` (or, with `mergeIntoTarget`, folds it into
- * the target's restored data), brings back whatever `user` left here before, records the new
- * owner, and reloads. Sync is already paused for the outgoing data: either it belongs to a guest
- * or to an account whose sign-in lapsed.
+ * Hands the device's data to `user`: what is here now is put aside for `fromOwner` (or, with
+ * `fromOwner: null`, folded into the account's own data), and whatever `user` left here before
+ * comes back. The move is recorded and applied on relaunch before any store loads, so nothing
+ * held in memory can write the outgoing owner's rows or queued changes into the new partition.
  */
 export async function switchAccount({
   fromOwner,
   user,
   method,
-  mergeIntoTarget = false,
 }: {
-  fromOwner: string;
+  fromOwner: string | null;
   user: User;
   method: AuthMethod;
-  mergeIntoTarget?: boolean;
 }): Promise<void> {
   Sentry.addBreadcrumb({
     category: 'auth',
-    message: 'Switching local data partition',
+    message: 'Scheduling local data partition switch',
     level: 'info',
-    data: { fromGuest: fromOwner === GUEST_OWNER, mergeIntoTarget, canSync: canSync.peek() },
+    data: { fromGuest: fromOwner === GUEST_OWNER, merge: fromOwner === null },
   });
   try {
-    if (!mergeIntoTarget) stashActivePartition({ store: Storage, owner: fromOwner });
-    restoreVault({ store: Storage, owner: user.id, merge: mergeIntoTarget });
-    // Legend State persists the account record as plain JSON under `user`; seeding it means the
-    // relaunch opens signed in, offline or not, instead of waiting on the network.
-    if (Storage.getItemSync('user') === null) Storage.setItemSync('user', JSON.stringify(user));
-    setAuthMethod(method);
+    writePartitionJournal({
+      store: Storage,
+      operation: {
+        kind: 'switch',
+        fromOwner,
+        toUserId: user.id,
+        toUserJson: JSON.stringify(user),
+        method,
+      },
+    });
     await AsyncStorage.removeItem(QUERY_CACHE_KEY);
   } catch (error) {
     Sentry.captureException(error, {
       tags: { feature: 'auth', action: 'switchAccount' },
-      extra: { fromGuest: fromOwner === GUEST_OWNER, mergeIntoTarget },
+      extra: { fromGuest: fromOwner === GUEST_OWNER, merge: fromOwner === null },
     });
     throw error;
   }
   await reloadApp();
 }
 
-/** After sign-out, brings back guest data that was kept separate. Returns whether any came back. */
-export function restoreGuestData(): boolean {
+/**
+ * Sign-out and account deletion: the active partition is dropped on the next launch, before any
+ * store loads, and guest data kept separate earlier comes back. The caller reloads.
+ */
+export function scheduleLocalDataClear(): void {
   try {
-    return restoreVault({ store: Storage, owner: GUEST_OWNER }) > 0;
+    writePartitionJournal({ store: Storage, operation: { kind: 'clear' } });
   } catch (error) {
-    Sentry.captureException(error, { tags: { feature: 'auth', action: 'restoreGuestData' } });
-    return false;
+    Sentry.captureException(error, { tags: { feature: 'auth', action: 'scheduleLocalDataClear' } });
+    throw error;
   }
 }
 
