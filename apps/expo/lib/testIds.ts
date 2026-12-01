@@ -20,6 +20,18 @@
  *   page.getByTestId(testIds.packs.nameInput)
  */
 export const testIds = Object.freeze({
+  // ── Re-auth (sign in to sync) ─────────────────────────────────────────────
+  reauth: Object.freeze({
+    sheet: 'reauth:sheet',
+    googleBtn: 'reauth:google',
+    appleBtn: 'reauth:apple',
+    passwordInput: 'reauth:password-input',
+    signInBtn: 'reauth:sign-in',
+    forgotPasswordBtn: 'reauth:forgot-password',
+    differentAccountBtn: 'reauth:different-account',
+    notNowBtn: 'reauth:not-now',
+    profileRow: 'reauth:profile-row',
+  }),
   // ── Auth ──────────────────────────────────────────────────────────────────
   auth: Object.freeze({
     signInEmailBtn: 'sign-in-email-button', // keep Maestro value

@@ -65,7 +65,6 @@
   },
   "auth": {
     "signIn": "Sign In",
-    "signInWithEmail": "Sign in with email",
     "signInRequired": "Sign in to use cloud mode",
     "signUp": "Sign Up",
     "signOut": "Sign Out",
@@ -162,8 +161,20 @@
     "failedToSendCode": "Failed to send verification code",
     "loginFailed": "Login Failed",
     "invalidEmailOrPassword": "Invalid email or password",
-    "resumeSync": "Resume Sync",
-    "syncPaused": "Sync paused — please sign in again."
+    "syncSignInTitle": "Sign in to sync",
+    "syncSignInMessage": "Your changes are saved on this device. Sign in to sync them to your account.",
+    "signInToSyncAction": "Sign in",
+    "useDifferentAccount": "Use a different account",
+    "notNow": "Not now",
+    "wrongAccountTitle": "That's a different account",
+    "wrongAccountMessage": "Choose {{email}} to keep syncing the data on this device.",
+    "switchAccountTitle": "Switch accounts?",
+    "switchAccountMessage": "Data from {{email}} stays on this device and comes back when you sign in to that account again. It won't sync to the new account.",
+    "switchAccount": "Switch account",
+    "guestDataTitle": "Add your data to this account?",
+    "guestDataMessage": "You have packs and trips saved on this device. Add them to this account, or keep them separate for later.",
+    "keepSeparate": "Keep separate",
+    "addToAccount": "Add to account"
   },
   "profile": {
     "profile": "Profile",
@@ -204,7 +215,9 @@
     "weatherAlerts": "Weather Alerts",
     "weatherAlertsNotif": "Receive push notifications for severe weather",
     "configureAlertTypes": "Configure Alert Types",
-    "imageTooLarge": "Image must be smaller than 5 MB"
+    "imageTooLarge": "Image must be smaller than 5 MB",
+    "signInToSync": "Sign in to sync",
+    "signInToSyncHint": "Your changes are saved on this device and will sync after you sign in."
   },
   "navigation": {
     "dashboard": "Dashboard",

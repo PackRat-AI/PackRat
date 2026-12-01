@@ -3,6 +3,7 @@ import { WEIGHT_UNITS } from '@packrat/constants';
 import { clientEnvs } from '@packrat/env/expo-client';
 import { asBoolean, asString } from '@packrat/guards';
 import * as Sentry from '@sentry/react-native';
+import { markSessionRestored, verifySession } from 'expo-app/features/auth/lib/session';
 import { userStore, userSyncState } from 'expo-app/features/auth/store';
 import AsyncStorage from 'expo-app/lib/asyncStorage';
 import { authClient } from 'expo-app/lib/auth-client';
@@ -117,46 +118,26 @@ export function useAuthInit() {
         // Guests have no session to refresh; skip the check entirely
         if (!cachedUser) return;
 
-        // Refresh session in the background; only sign out on a definitive auth
-        // rejection (401/403), never on network failures (user may be offline)
+        // Refresh the session in the background. The app never signs anyone out from here: a
+        // definitive rejection hands over to verifySession, which tries a silent sign-in and
+        // otherwise pauses sync while the app keeps working. Network errors change nothing.
         authClient
           .getSession()
           .then(({ data: session, error }) => {
             if (error) {
-              if (isDefinitiveAuthFailure(error)) {
-                Sentry.addBreadcrumb({
-                  category: 'auth',
-                  message: 'Background session refresh: definitive auth failure',
-                  level: 'warning',
-                  data: { status: (error as { status?: number })?.status },
-                });
-                Sentry.setUser(null);
-                userStore.set(null);
-                router.replace('/auth');
-              }
+              if (isDefinitiveAuthFailure(error)) void verifySession();
               return;
             }
             if (session?.user) {
               // safe-cast: widening Better Auth User to Record<string, unknown> for runtime additional-field access
               applySessionUser(session.user as Record<string, unknown>);
+              markSessionRestored();
             } else {
-              // Server confirmed the session is gone
-              Sentry.addBreadcrumb({
-                category: 'auth',
-                message: 'Background session refresh: session expired',
-                level: 'info',
-              });
-              Sentry.setUser(null);
-              userStore.set(null);
-              router.replace('/auth');
+              void verifySession();
             }
           })
           .catch((error) => {
-            if (isDefinitiveAuthFailure(error)) {
-              Sentry.setUser(null);
-              userStore.set(null);
-              router.replace('/auth');
-            }
+            if (isDefinitiveAuthFailure(error)) void verifySession();
             // Network/transient error — keep cached user silently
           });
         return;

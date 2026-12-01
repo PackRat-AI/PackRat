@@ -63,6 +63,8 @@ export const getCatalogItems = async ({
 export function useCatalogItemsInfinite({ query, category, limit, sort }: GetCatalogItemsParams) {
   return useInfiniteQuery({
     queryKey: ['catalogItems', query, category, limit, sort],
+    // A search is a user action; while the sign-in has lapsed it raises the sign-in sheet.
+    meta: { requiresSession: !!query },
     queryFn: ({ pageParam }) => getCatalogItems({ pageParam, query, category, limit, sort }),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => {

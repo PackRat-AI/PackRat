@@ -1,3 +1,4 @@
+import { use$ } from '@legendapp/state/react';
 import { clientEnvs } from '@packrat/env/expo-client';
 import { isRemoteUrl, isString } from '@packrat/guards';
 import { showAlert } from '@packrat/ui/src/alert-host';
@@ -14,6 +15,8 @@ import { showSignOutPromptAtom } from 'expo-app/features/auth/atoms/authAtoms';
 import { withAuthWall } from 'expo-app/features/auth/hocs';
 import { useAuth } from 'expo-app/features/auth/hooks/useAuth';
 import { useUser } from 'expo-app/features/auth/hooks/useUser';
+import { requestReauthPrompt } from 'expo-app/features/auth/lib/session';
+import { sessionExpired } from 'expo-app/features/auth/store';
 import { CachedImage } from 'expo-app/features/packs/components/CachedImage';
 import { useImagePicker } from 'expo-app/features/packs/hooks/useImagePicker';
 import { uploadImage } from 'expo-app/features/packs/utils/uploadImage';
@@ -32,7 +35,7 @@ import { getRemoteImageCacheKey } from 'expo-app/lib/utils/getRemoteImageCacheKe
 import * as FileSystem from 'expo-file-system/legacy';
 import { Link, router, Stack } from 'expo-router';
 import { useSetAtom } from 'jotai';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Platform, Pressable, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -50,6 +53,20 @@ function SettingsIcon() {
         )}
       </Pressable>
     </Link>
+  );
+}
+
+function SignInToSyncIcon() {
+  const { colors } = useColorScheme();
+  return (
+    <View className="pl-4 pr-1">
+      <Icon
+        name="cloud-sync-outline"
+        materialIcon={{ type: 'MaterialCommunityIcons', name: 'cloud-sync-outline' }}
+        size={24}
+        color={colors.primary}
+      />
+    </View>
   );
 }
 
@@ -87,6 +104,7 @@ function Profile() {
     ),
   } as const;
 
+  const needsSignIn = use$(sessionExpired);
   const enableTripStats = useFeatureFlag('enableTripStats');
   const tripStats = useTripStatsRecord();
 
@@ -101,6 +119,18 @@ function Profile() {
   // Create data array with user information
   const DATA: DataItem[] = [
     ...(Platform.OS !== 'ios' ? [t('profile.accountInformation')] : []),
+    ...(needsSignIn
+      ? [
+          {
+            id: 'sign-in-to-sync',
+            title: t('profile.signInToSync'),
+            subTitle: t('profile.signInToSyncHint'),
+            testID: testIds.reauth.profileRow,
+            leftView: <SignInToSyncIcon />,
+            onPress: requestReauthPrompt,
+          },
+        ]
+      : []),
     {
       id: 'name',
       title: t('common.name'),
@@ -156,6 +186,7 @@ function Item({ info }: { info: ListRenderItemInfo<DataItem> }) {
       titleClassName="text-lg"
       testID={info.item.testID}
       onPress={info.item.onPress}
+      leftView={info.item.leftView}
       rightView={
         <View className="flex-1 flex-row items-center gap-0.5 px-2">
           {!!info.item.value && <Text className="text-muted-foreground">{info.item.value}</Text>}
@@ -343,6 +374,7 @@ type DataItem =
       title: string;
       value?: string;
       subTitle?: string;
+      leftView?: ReactNode;
       onPress?: () => void;
       testID?: string;
     };
