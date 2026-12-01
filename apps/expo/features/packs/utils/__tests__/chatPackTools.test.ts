@@ -5,6 +5,7 @@ import {
   describeAddedItem,
   listUserPacksFromStore,
   prepareAddItemToPack,
+  resolvePackRef,
 } from '../chatPackTools';
 
 function storePack(overrides: { id: string; name: string; deleted?: boolean }): PackInStore {
@@ -50,6 +51,38 @@ describe('listUserPacksFromStore', () => {
     const result = listUserPacksFromStore({ packs, nameQuery: 'Patagonia' });
 
     expect(result).toEqual({ success: true, data: [] });
+  });
+});
+
+describe('resolvePackRef', () => {
+  const trail = storePack({ id: 'p4', name: 'Enchantments Overnighter' });
+  const withTrail = { ...packs, p4: trail };
+
+  it('returns the pack when the ref is its id', () => {
+    expect(resolvePackRef({ packs: withTrail, ref: 'p4' })).toBe(trail);
+  });
+
+  it('falls back to a slug of the pack name when the model invents an id', () => {
+    expect(resolvePackRef({ packs: withTrail, ref: 'enchantments-overnighter' })).toBe(trail);
+  });
+
+  it('matches the pack name case-insensitively', () => {
+    expect(resolvePackRef({ packs: withTrail, ref: 'ENCHANTMENTS overnighter' })).toBe(trail);
+  });
+
+  it('refuses to pick when more than one live pack shares the name', () => {
+    const dupes = { ...withTrail, p5: storePack({ id: 'p5', name: 'Enchantments  Overnighter' }) };
+    expect(resolvePackRef({ packs: dupes, ref: 'enchantments-overnighter' })).toBeUndefined();
+  });
+
+  it('ignores soft-deleted packs by id and by name', () => {
+    expect(resolvePackRef({ packs, ref: 'p3' })).toBeUndefined();
+    expect(resolvePackRef({ packs, ref: 'archived-trip' })).toBeUndefined();
+  });
+
+  it('returns undefined when nothing matches', () => {
+    expect(resolvePackRef({ packs, ref: 'patagonia' })).toBeUndefined();
+    expect(resolvePackRef({ packs, ref: '---' })).toBeUndefined();
   });
 });
 
@@ -118,6 +151,17 @@ describe('buildPackItemInput', () => {
 });
 
 describe('prepareAddItemToPack', () => {
+  it('resolves a pack passed by name instead of id', () => {
+    const result = prepareAddItemToPack({
+      packs,
+      input: { packId: 'japan-trip', name: 'T-shirt' },
+    });
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.pack.id).toBe('p1');
+  });
+
   it('resolves the pack and builds the item payload', () => {
     const result = prepareAddItemToPack({
       packs,
