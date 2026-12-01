@@ -420,14 +420,18 @@ final class AuthManager {
         let endpoint = Endpoint(.get, "/api/user/profile")
 
         // Profile endpoint may return user directly or wrapped
+        let fetched: User
         if let wrapped = try? await apiClient.send(endpoint, as: ProfileResponse.self), let user = wrapped.user {
-            await MainActor.run { setUser(user) }
-            persistUser(user)
+            fetched = user
         } else {
-            let user: User = try await apiClient.send(endpoint)
-            await MainActor.run { setUser(user) }
-            persistUser(user)
+            fetched = try await apiClient.send(endpoint)
         }
+        let user = await MainActor.run { () -> User in
+            let user = fetched.keepingName(from: currentUser)
+            setUser(user)
+            return user
+        }
+        persistUser(user)
     }
 
     /// Leaves guest mode straight into the sign-in screen.
