@@ -96,6 +96,35 @@ export function resolvePackRef({
   return matches.length === 1 ? matches[0] : undefined;
 }
 
+export type PackNotFound = {
+  success: false;
+  error: string;
+  availablePacks: { id: string; name: string }[];
+};
+
+/**
+ * Failure result for a pack ref that resolves to nothing.
+ *
+ * Carries the user's live packs so the model can retry with a real id in the
+ * same turn instead of asking the user to repeat a name they already typed.
+ */
+export function packNotFound({
+  packs,
+  ref,
+}: {
+  packs: Record<string, PackInStore>;
+  ref: string;
+}): PackNotFound {
+  return {
+    success: false,
+    error: `No pack matches "${ref}". Retry with the id of the matching pack from availablePacks.`,
+    availablePacks: matchPacksByName({ packs: Object.values(packs) }).map(({ id, name }) => ({
+      id,
+      name,
+    })),
+  };
+}
+
 /** Catalog ids in the API are numeric; a non-numeric value from the model means
  *  "not a catalog item" rather than an error. */
 function parseCatalogItemId(value: string | undefined): number | undefined {
@@ -139,14 +168,9 @@ export function prepareAddItemToPack({
 }: {
   packs: Record<string, PackInStore>;
   input: AddItemToPackInput;
-}): ToolResult<{ pack: PackInStore; itemData: PackItemInput }> {
+}): ToolResult<{ pack: PackInStore; itemData: PackItemInput }> | PackNotFound {
   const pack = resolvePackRef({ packs, ref: input.packId });
-  if (!pack) {
-    return {
-      success: false,
-      error: `No pack with id ${input.packId} exists on this device. Call listUserPacks to resolve the pack by name first.`,
-    };
-  }
+  if (!pack) return packNotFound({ packs, ref: input.packId });
 
   if (!input.name.trim()) {
     return { success: false, error: 'An item name is required.' };

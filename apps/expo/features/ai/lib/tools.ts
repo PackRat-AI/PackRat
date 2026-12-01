@@ -19,6 +19,7 @@ import { packsStore } from 'expo-app/features/packs/store/packs';
 import {
   describeAddedItem,
   listUserPacksFromStore,
+  packNotFound,
   prepareAddItemToPack,
   resolvePackRef,
 } from 'expo-app/features/packs/utils/chatPackTools';
@@ -101,12 +102,7 @@ export function createLocalTools(isAuthenticated = false) {
 
           if (packId) {
             const pack = resolvePackRef({ packs: allPacks, ref: packId });
-            if (!pack) {
-              return {
-                success: false,
-                error: `No pack matches "${packId}". Call listUserPacks to find the pack id.`,
-              };
-            }
+            if (!pack) return packNotFound({ packs: allPacks, ref: packId });
             const items = getPackItems(pack.id);
             const categories = Array.from(
               new Set(items.map((item) => item.category || 'Uncategorized')),

@@ -4,6 +4,7 @@ import {
   buildPackItemInput,
   describeAddedItem,
   listUserPacksFromStore,
+  packNotFound,
   prepareAddItemToPack,
   resolvePackRef,
 } from '../chatPackTools';
@@ -86,6 +87,20 @@ describe('resolvePackRef', () => {
   });
 });
 
+describe('packNotFound', () => {
+  it('hands the model every live pack id and name so it can retry', () => {
+    expect(packNotFound({ packs, ref: 'patagonia' })).toEqual({
+      success: false,
+      error:
+        'No pack matches "patagonia". Retry with the id of the matching pack from availablePacks.',
+      availablePacks: [
+        { id: 'p1', name: 'Japan Trip' },
+        { id: 'p2', name: 'Ski Weekend' },
+      ],
+    });
+  });
+});
+
 describe('buildPackItemInput', () => {
   it('defaults weight, unit, quantity and category when the model omits them', () => {
     expect(buildPackItemInput({ packId: 'p1', name: 'T-shirt' })).toEqual({
@@ -151,6 +166,15 @@ describe('buildPackItemInput', () => {
 });
 
 describe('prepareAddItemToPack', () => {
+  it('returns the live pack list when the pack cannot be resolved', () => {
+    const result = prepareAddItemToPack({
+      packs,
+      input: { packId: 'enchantments', name: 'T-shirt' },
+    });
+
+    expect(result).toEqual(packNotFound({ packs, ref: 'enchantments' }));
+  });
+
   it('resolves a pack passed by name instead of id', () => {
     const result = prepareAddItemToPack({
       packs,
@@ -172,14 +196,6 @@ describe('prepareAddItemToPack', () => {
     if (!result.success) return;
     expect(result.data.pack.name).toBe('Japan Trip');
     expect(result.data.itemData).toMatchObject({ name: 'T-shirt', weight: 150, quantity: 1 });
-  });
-
-  it('refuses an unknown pack id and tells the model how to recover', () => {
-    const result = prepareAddItemToPack({ packs, input: { packId: 'nope', name: 'T-shirt' } });
-
-    expect(result.success).toBe(false);
-    if (result.success) return;
-    expect(result.error).toContain('listUserPacks');
   });
 
   it('refuses a soft-deleted pack', () => {
