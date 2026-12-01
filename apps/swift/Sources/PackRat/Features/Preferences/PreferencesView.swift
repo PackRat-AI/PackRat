@@ -45,6 +45,8 @@ final class AppPreferences: ObservableObject {
 ///    entirely from production builds.
 struct PreferencesView: View {
     @Environment(AuthManager.self) private var authManager
+    /// Re-reads the speaking voice when the user comes back from downloading one.
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("defaultAppWeightUnit") private var defaultAppWeightUnit: AppWeightUnit = .grams
     @AppStorage("preferMetric") private var preferMetric: Bool = true
     @AppStorage("temperatureUnit") private var temperatureUnit: AppPreferences.TemperatureUnit = .fahrenheit
@@ -96,6 +98,14 @@ struct PreferencesView: View {
                 .frame(width: 500, height: 420)
                 .tabItem { Label("Notifications", systemImage: "bell.badge") }
                 .tag(SettingsTab.notifications)
+            if SafetyCheckInStore.isEnabled {
+                // Shown in place, not behind a link: a navigation stack in a
+                // Settings tab puts its back button in the tab bar.
+                EmergencyContactsView()
+                    .frame(width: 500, height: 420)
+                    .tabItem { Label("Emergency Contacts", systemImage: "shield.lefthalf.filled") }
+                    .tag(SettingsTab.emergencyContacts)
+            }
             if showsCommunity {
                 communityTab
                     .frame(width: 500, height: 480)
@@ -258,7 +268,7 @@ struct PreferencesView: View {
             } else {
                 Toggle("Push Notifications", isOn: $notificationsEnabled)
                     .onChange(of: notificationsEnabled) { _, enabled in
-                        Task { await toggleNotifications(enabled) }
+                        UserAction.start { await toggleNotifications(enabled) }
                     }
             }
             if FeatureFlagStore.shared.isEnabled(TripReminderPlanner.flagKey) {
@@ -268,14 +278,14 @@ struct PreferencesView: View {
             if showsTrailReportToggle, let enabled = trailReportNotifications {
                 Toggle("Trail Reports", isOn: Binding(
                     get: { enabled },
-                    set: { new in Task { await setTrailReportNotifications(new) } }
+                    set: { new in UserAction.start { await setTrailReportNotifications(new) } }
                 ))
                 .accessibilityIdentifier("settings_trail_report_notifications_toggle")
             }
             if showsTripWeatherToggle, let enabled = tripWeatherAlerts {
                 Toggle("Trip Weather Alerts", isOn: Binding(
                     get: { enabled },
-                    set: { new in Task { await setTripWeatherAlerts(new) } }
+                    set: { new in UserAction.start { await setTripWeatherAlerts(new) } }
                 ))
                 .accessibilityIdentifier("settings_trip_weather_alerts_toggle")
             }
@@ -417,11 +427,18 @@ struct PreferencesView: View {
             .onPermissionChange { voiceDenied = VoiceListener.isDenied }
             if voiceCommandsEnabled, voiceSpokenAnswers || safetyAlertsSpoken {
                 Section {
+                    let _ = scenePhase
                     LabeledContent("Speaking Voice", value: VoiceSpeaker.preferredVoice?.name ?? "Default")
                         .accessibilityIdentifier("settings_voice_speaking_voice")
+                    if !VoiceSpeaker.hasNaturalVoice {
+                        Button("Get a More Natural Voice") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                        }
+                        .accessibilityIdentifier("settings_voice_better_voice")
+                    }
                 } footer: {
                     if !VoiceSpeaker.hasNaturalVoice {
-                        Text("For a more natural voice, download an Enhanced or Premium voice in your iPhone's Settings, under Accessibility, then Spoken Content, then Voices.")
+                        Text("In the Settings app, go to Accessibility, then Spoken Content, then Voices, and download an Enhanced or Premium voice.")
                     }
                 }
             }
@@ -634,7 +651,7 @@ struct PreferencesView: View {
 
 #if os(macOS)
 private enum SettingsTab: Hashable {
-    case sync, units, notifications, community, advanced, onDeviceAI
+    case sync, units, notifications, emergencyContacts, community, advanced, onDeviceAI
 }
 #endif
 

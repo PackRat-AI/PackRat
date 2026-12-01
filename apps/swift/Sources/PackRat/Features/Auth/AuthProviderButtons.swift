@@ -35,10 +35,6 @@ struct AuthProviderButtons: View {
                     Divider()
                 }
 
-                // Google's SDK needs UIKit, so macOS gets a button that
-                // explains where to sign in with Google rather than one that
-                // silently cannot work.
-                #if os(iOS)
                 Button {
                     signInWithGoogle()
                 } label: {
@@ -49,21 +45,10 @@ struct AuthProviderButtons: View {
                 .controlSize(.large)
                 .disabled(isLoading)
                 .accessibilityIdentifier("\(identifierPrefix)_google")
-                #else
-                Button {
-                    error = "Google sign-in is available in the iOS app. Use email sign-in on macOS for now."
-                } label: {
-                    Label("Continue with Google", systemImage: "g.circle")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .accessibilityIdentifier("\(identifierPrefix)_google")
-                #endif
 
                 // Deliberately on both platforms. App Store guideline 4.8
                 // requires Sign in with Apple wherever a third-party login is
-                // offered, and macOS offers Google above. `SignInWithAppleButton`
+                // offered, and both platforms offer Google above. `SignInWithAppleButton`
                 // and `loginWithApple` are both cross-platform, so nothing here
                 // needs gating — this button shipped on macOS until it was moved
                 // inside the iOS branch while extracting this view (#2749),
@@ -83,7 +68,6 @@ struct AuthProviderButtons: View {
         }
     }
 
-    #if os(iOS)
     private func signInWithGoogle() {
         guard !isLoading else { return }
         isLoading = true
@@ -92,19 +76,20 @@ struct AuthProviderButtons: View {
             defer { isLoading = false }
             do {
                 try await authManager.loginWithGoogle()
+            } catch is CancellationError {
+                // Closing Google's window is a choice, not a failure.
             } catch {
                 self.error = error.localizedDescription
             }
         }
     }
-    #endif
 
     private func signInWithApple(_ result: Result<ASAuthorization, Error>) {
         error = nil
         switch result {
         case .success(let authorization):
             guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential else {
-                error = "Apple did not return a usable credential."
+                error = "Apple didn't finish signing you in. Try again."
                 return
             }
             isLoading = true

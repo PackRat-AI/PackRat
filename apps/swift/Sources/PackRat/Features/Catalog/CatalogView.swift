@@ -60,7 +60,7 @@ struct CatalogView: View {
         }
         .onSubmit(of: .search) {
             if authManager.isAuthenticated {
-                Task { await vm.search(reset: true) }
+                UserAction.start { await vm.search(reset: true) }
             }
         }
         .toolbar {
@@ -73,11 +73,29 @@ struct CatalogView: View {
             // A re-search over an already-populated list: the footer belongs to
             // paging, so this reports the refresh instead.
             if vm.isLoading && !vm.items.isEmpty {
-                ToolbarItem(placement: .secondaryAction) {
-                    ProgressView().controlSize(.small)
+                if #available(iOS 26, macOS 26, *) {
+                    // A status indicator, not a control: without this it sits in a
+                    // button-sized glass pill of its own and reads as oversized.
+                    ToolbarItem(placement: Self.refreshSpinnerPlacement) {
+                        ProgressView().toolbarSpinnerSize()
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: Self.refreshSpinnerPlacement) {
+                        ProgressView().toolbarSpinnerSize()
+                    }
                 }
             }
         }
+    }
+
+    // Mac centres secondary items in the toolbar; status reads best beside the search field.
+    private static var refreshSpinnerPlacement: ToolbarItemPlacement {
+        #if os(macOS)
+        .primaryAction
+        #else
+        .secondaryAction
+        #endif
     }
 
     private func categoryMenu(vm: CatalogViewModel) -> some View {
@@ -124,7 +142,7 @@ struct CatalogView: View {
             // bottom of the list they just scrolled to. Reserving the height
             // when idle also stops the list jumping as each page arrives.
             if vm.isLoadingMore {
-                ProgressView()
+                ProgressView().inlineSpinnerSize()
                     .controlSize(.small)
                     .padding(.vertical, 16)
                     .frame(maxWidth: .infinity)

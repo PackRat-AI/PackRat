@@ -22,6 +22,7 @@ import { hasVoicePermission, requestVoicePermission, warmUpVoice } from '../lib/
 import { followTrip, isWakeWordAvailable, leaveTrip } from '../lib/wakeWord';
 import { voiceSettingsStore } from '../store/voiceSettings';
 import { voiceStore } from '../store/voiceStore';
+import { BetterVoiceOffer } from './BetterVoiceOffer';
 
 /** Shown while the trip is underway, and from its start day so "start my trip" works too. */
 export function useShowsVoiceBar(trip: Trip | undefined): boolean {
@@ -62,6 +63,7 @@ export function TripVoiceBar({ trip }: { trip: Trip }) {
   return (
     <View className="gap-2.5 px-4 pb-2 pt-2" testID={testIds.voiceCommands.bar}>
       <WakeWordHost trip={trip} />
+      <BetterVoiceOffer trip={trip} />
       {phase !== 'idle' && (
         <Animated.View
           entering={FadeInDown.duration(200)}

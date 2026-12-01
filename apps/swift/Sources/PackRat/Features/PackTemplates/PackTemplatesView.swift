@@ -43,7 +43,7 @@ struct PackTemplatesListView: View {
         .navigationTitle("Pack Templates")
         .packTemplateSearchable(text: $viewModel.searchText)
         .task { if authManager.isAuthenticated && viewModel.templates.isEmpty { await viewModel.load() } }
-        .refreshable { if authManager.isAuthenticated { await viewModel.load() } }
+        .userRefreshable { if authManager.isAuthenticated { await viewModel.load() } }
         .toolbar {
             if authManager.isAuthenticated {
                 ToolbarItem(placement: .primaryAction) {
@@ -68,7 +68,16 @@ struct PackTemplatesListView: View {
     private var templateList: some View {
         List(selection: $selectedId) {
             if viewModel.searchText.isEmpty {
-                if !viewModel.officialTemplates.isEmpty {
+                // The split layouts list every official template in this
+                // column. The shelf's "see all" page would push into the
+                // detail column and cover whatever template is selected next.
+                if !isCompact && !viewModel.officialTemplates.isEmpty {
+                    Section {
+                        ForEach(viewModel.officialTemplates) { t in templateRow(t) }
+                    } header: {
+                        sectionHeader("Official")
+                    }
+                } else if !viewModel.officialTemplates.isEmpty {
                     Section {
                         FeaturedTemplatesShelf(
                             templates: viewModel.officialTemplates,
@@ -176,7 +185,7 @@ struct PackTemplatesListView: View {
         templateRow(template)
             .contextMenu {
                 Button("Delete", systemImage: "trash", role: .destructive) {
-                    Task { try? await viewModel.deleteTemplate(template.id) }
+                    UserAction.start { try? await viewModel.deleteTemplate(template.id) }
                 }
             }
     }
@@ -444,23 +453,14 @@ struct PackTemplateDetailView: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.weightUnit) private var weightUnit
-    @Environment(AppState.self) private var appState
     @State private var showingApplySheet = false
     @State private var showingEditTemplate = false
     @State private var showingAddItem = false
     @State private var editingItem: PackTemplateItem?
-    /// The pack a template was just applied to, pushed onto this stack on
-    /// iPhone so the result is the confirmation (no toast).
+    /// The pack a template was just applied to, pushed onto this stack so
+    /// the result is the confirmation (no toast).
     @State private var appliedPackId: String?
     @State private var applyCount = 0
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    private var isCompact: Bool {
-        horizontalSizeClass == .compact && UIDevice.current.userInterfaceIdiom == .phone
-    }
-    #else
-    private var isCompact: Bool { false }
-    #endif
 
     // Reactive: reads from viewModel so updates propagate live
     private var currentTemplate: PackTemplate {
@@ -518,6 +518,7 @@ struct PackTemplateDetailView: View {
                 }
             }
             .padding(.bottom)
+            .readableWidth()
         }
         .navigationTitle(currentTemplate.name)
         .toolbar { toolbarContent }
@@ -546,16 +547,11 @@ struct PackTemplateDetailView: View {
         .task { if packsVM.packs.isEmpty { await packsVM.load(context: modelContext) } }
     }
 
-    /// Lands the user in the pack they just filled. iPhone pushes it onto the
-    /// templates stack (Back returns here); the split layouts select it in the
-    /// Packs column, the same way choosing it from the sidebar would.
+    /// Lands the user in the pack they just filled by pushing it onto this
+    /// template's stack, so Back returns to the template and the Templates
+    /// list keeps its place (switching to the Packs section lost it).
     private func openPack(_ pack: Pack) {
-        if isCompact {
-            appliedPackId = pack.id
-        } else {
-            appState.selectedPackId = pack.id
-            appState.navItem = .packs
-        }
+        appliedPackId = pack.id
     }
 
     @ToolbarContentBuilder
@@ -619,7 +615,7 @@ struct PackTemplateDetailView: View {
                         editingItem = item
                     }
                     Button("Delete", systemImage: "trash", role: .destructive) {
-                        Task { try? await viewModel.deleteItem(inTemplate: currentTemplate.id, itemId: item.id) }
+                        UserAction.start { try? await viewModel.deleteItem(inTemplate: currentTemplate.id, itemId: item.id) }
                     }
                 }
             }
@@ -725,7 +721,7 @@ private struct ApplyTemplateSheet: View {
 
     private func existingPackRow(_ pack: Pack) -> some View {
         Button {
-            Task { await apply(to: pack) }
+            UserAction.start { await apply(to: pack) }
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -739,7 +735,7 @@ private struct ApplyTemplateSheet: View {
                 }
                 Spacer()
                 if applyingPackId == pack.id {
-                    ProgressView()
+                    ProgressView().inlineSpinnerSize()
                 }
             }
             .contentShape(Rectangle())
@@ -808,13 +804,14 @@ private struct NewPackFromTemplateForm: View {
                 TextField("Pack Name", text: $name)
                     .focused($nameFocused)
                     .submitLabel(.done)
-                    .onSubmit { Task { await create() } }
+                    .onSubmit { UserAction.start { await create() } }
                     .disabled(isCreating)
                     .accessibilityIdentifier("apply_template_new_pack_name")
             } footer: {
                 Text("Starts with the \(template.itemCount) items from \u{201C}\(template.name)\u{201D}. You can change them anytime.")
             }
         }
+        .packRatFormStyle()
         .navigationTitle("New Pack")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -823,9 +820,9 @@ private struct NewPackFromTemplateForm: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 if isCreating {
-                    ProgressView()
+                    ProgressView().toolbarSpinnerSize()
                 } else {
-                    Button("Create") { Task { await create() } }
+                    Button("Create") { UserAction.start { await create() } }
                         .disabled(trimmed.isEmpty)
                         .accessibilityIdentifier("apply_template_create_button")
                 }

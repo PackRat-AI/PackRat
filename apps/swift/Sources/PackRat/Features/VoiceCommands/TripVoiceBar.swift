@@ -15,6 +15,8 @@ struct TripVoiceBar: View {
     @AppStorage(VoiceCommandSettings.wakeWordOfferedKey) private var wakeWordOffered = false
     @State private var showingCommands = false
     @State private var offeringWakeWord = false
+    @AppStorage(VoiceCommandSettings.betterVoiceOfferedKey) private var betterVoiceOffered = false
+    @State private var offeringBetterVoice = false
     /// Resets on its own when the touch is cancelled, such as by a permission
     /// alert, so the button never sticks in the listening state.
     @GestureState private var pressing = false
@@ -68,6 +70,18 @@ struct TripVoiceBar: View {
         } message: {
             Text("Say “Hey PackRat” and a command while your trip is underway, even with your phone locked. You can turn this off in Settings.")
         }
+        // Suggested once, after PackRat has read an answer aloud with only the
+        // phone's basic voice, and never on top of the hands-free offer.
+        .task(id: "\(controller.hasSpokenAnswer)-\(controller.phase)-\(offeringWakeWord)") { offerBetterVoiceIfNeeded() }
+        .alert("Get a More Natural Voice", isPresented: $offeringBetterVoice) {
+            Button("Open Settings") {
+                betterVoiceOffered = true
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+            Button("Not Now", role: .cancel) { betterVoiceOffered = true }
+        } message: {
+            Text("PackRat reads answers in your iPhone's voice. For a more natural one, go to Accessibility, then Spoken Content, then Voices in the Settings app, and download an Enhanced or Premium voice.")
+        }
         // Hands-free listening follows the trip: on while it's underway and
         // the user has turned it on, off once it ends.
         .task(id: "\(trip.id)-\(trip.lifecycle)-\(wakeWordOn)") {
@@ -82,6 +96,18 @@ struct TripVoiceBar: View {
     private func offerWakeWordIfNeeded() {
         guard trip.lifecycle == .inProgress, !wakeWordOn, !wakeWordOffered, controller.phase == .idle else { return }
         offeringWakeWord = true
+    }
+
+    private func offerBetterVoiceIfNeeded() {
+        guard controller.hasSpokenAnswer, !betterVoiceOffered, !offeringWakeWord else { return }
+        guard controller.phase == .idle || controller.phase == .answering else { return }
+        // The hands-free offer goes first when it's still due.
+        guard trip.lifecycle != .inProgress || wakeWordOn || wakeWordOffered else { return }
+        guard !VoiceSpeaker.hasNaturalVoice else {
+            betterVoiceOffered = true
+            return
+        }
+        offeringBetterVoice = true
     }
 
     /// A command worth trying now, changing every few seconds; a tap opens
@@ -126,7 +152,7 @@ struct TripVoiceBar: View {
         HStack(alignment: .top, spacing: 12) {
             Group {
                 if controller.phase == .working {
-                    ProgressView()
+                    ProgressView().inlineSpinnerSize()
                 } else {
                     Image(systemName: bannerSymbol)
                         .font(.title3)

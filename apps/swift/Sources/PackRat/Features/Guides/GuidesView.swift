@@ -356,7 +356,7 @@ struct GuidesView: View {
             }
         }
         .listStyle(.plain)
-        .refreshable { await viewModel.loadLibrary(refreshing: true) }
+        .userRefreshable { await viewModel.loadLibrary(refreshing: true) }
         .accessibilityIdentifier("guides_list")
         .overlay {
             if pager.phase == .failed {
@@ -459,7 +459,7 @@ private struct GuideRows: View {
         }
 
         if pager.isLoadingMore {
-            ProgressView()
+            ProgressView().inlineSpinnerSize()
                 .frame(maxWidth: .infinity)
                 .listRowSeparator(.hidden)
         } else if pager.loadMoreFailed {
@@ -467,7 +467,7 @@ private struct GuideRows: View {
                 Text("Couldn’t load more guides.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                Button("Try Again") { Task { await pager.loadMore() } }
+                Button("Try Again") { UserAction.start { await pager.loadMore() } }
                     .font(.footnote.weight(.semibold))
             }
             .frame(maxWidth: .infinity)
@@ -500,7 +500,7 @@ struct GuidesLoadFailedView: View {
         } description: {
             Text("Check your connection and try again.")
         } actions: {
-            Button("Try Again") { Task { await retry() } }
+            Button("Try Again") { UserAction.start { await retry() } }
                 .buttonStyle(.bordered)
         }
     }

@@ -5,10 +5,11 @@ import {
   type ChatRequestOptions,
   type ChatTransport,
   convertToModelMessages,
+  isStepCount,
   type LanguageModel,
-  stepCountIs,
   streamText,
   type ToolSet,
+  toUIMessageStream,
   type UIMessageChunk,
 } from 'ai';
 
@@ -49,12 +50,13 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       model: this.model,
       messages: await convertToModelMessages(options.messages),
       abortSignal: options.abortSignal,
-      stopWhen: stepCountIs(5),
-      ...(this.systemPrompt ? { system: this.systemPrompt } : {}),
+      stopWhen: isStepCount(5),
+      ...(this.systemPrompt ? { instructions: this.systemPrompt } : {}),
       ...(this.tools ? { tools: this.tools, toolChoice: 'auto' } : {}),
     });
 
-    return result.toUIMessageStream({
+    return toUIMessageStream({
+      stream: result.stream,
       onError: (error) => {
         if (error == null) {
           return 'Unknown error';

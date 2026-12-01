@@ -6,6 +6,12 @@ import SwiftData
 @MainActor
 final class PacksViewModel {
     var packs: [Pack] = []
+    /// Other people's packs shown in Explore. Held here rather than in the list
+    /// so the Mac and iPad detail pane and pack windows can resolve them too.
+    var publicPacks: [Pack] = []
+    /// The last Explore list any window fetched, so a pack window opened from
+    /// Explore can show its pack at once instead of fetching it again.
+    private static var lastPublicPacks: [Pack] = []
     var isLoading = false
     var isCacheLoaded = false
     var error: String?
@@ -22,6 +28,7 @@ final class PacksViewModel {
     init(service: PackService = .shared, outbox: OutboxService? = nil) {
         self.service = service
         self.outbox = outbox ?? .shared
+        self.publicPacks = Self.lastPublicPacks
     }
 
     var currentPage = 1
@@ -45,6 +52,20 @@ final class PacksViewModel {
     /// a window that is merely displaying a pack does not issue a network call
     /// every time a different window edits it. Only packs this view model
     /// already holds are updated — see `PackRevisionStore.reconcile`.
+    /// The user's own pack with this id, or an Explore pack if it isn't theirs.
+    func pack(withId id: String) -> Pack? {
+        packs.first { $0.id == id } ?? publicPacks.first { $0.id == id }
+    }
+
+    /// Loads Explore's public packs. Keeps the last good list when offline.
+    func loadPublicPacks() async {
+        do {
+            publicPacks = try await service.listPacks(page: 1, limit: 30, includePublic: true)
+                .activePacks
+            Self.lastPublicPacks = publicPacks
+        } catch {}
+    }
+
     func adoptExternalRevisions() {
         let reconciled = PackRevisionStore.shared.reconcile(packs)
         // Assigning unconditionally would invalidate every observing view on
@@ -81,7 +102,11 @@ final class PacksViewModel {
             // writes that never synced — before the cache read, so they show up on this
             // first launch rather than after a restart.
             ExpoLocalDataMigration.runIfNeeded(context: context, outbox: outbox)
+            // Only the current account's (or the guest's) rows: another
+            // account's packs stay on the device but out of sight.
+            let owner = AccountScope.currentOwnerId
             let cached = (try? context.fetch(FetchDescriptor<CachedPack>(
+                predicate: #Predicate { $0.ownerUserId == owner },
                 sortBy: [SortDescriptor(\.cachedAt, order: .reverse)]
             ))) ?? []
             let cachedPacks = cached.compactMap { $0.toPack() }.activePacks
@@ -148,6 +173,8 @@ final class PacksViewModel {
     /// kept stale pagination state.
     func reset(context: ModelContext? = nil) {
         packs = []
+        publicPacks = []
+        Self.lastPublicPacks = []
         isLoading = false
         isCacheLoaded = false
         error = nil
@@ -156,13 +183,16 @@ final class PacksViewModel {
         hasMore = true
 
         if let context {
-            try? context.delete(model: CachedPack.self)
+            // Only this account's rows; another account's stay dormant.
+            for row in AccountData.rows(CachedPack.self, owner: AccountScope.currentOwnerId, in: context) {
+                context.delete(row)
+            }
             try? context.save()
         }
     }
 
     private func writeCachePacks(_ freshPacks: [Pack], context: ModelContext) {
-        let existing = (try? context.fetch(FetchDescriptor<CachedPack>())) ?? []
+        let existing = AccountData.rows(CachedPack.self, owner: AccountScope.currentOwnerId, in: context)
         let existingMap = Dictionary(uniqueKeysWithValues: existing.map { ($0.id, $0) })
         for pack in freshPacks {
             if let cached = existingMap[pack.id] {
@@ -364,8 +394,11 @@ final class PacksViewModel {
             quantity: quantity, category: category, consumable: consumable, worn: worn, notes: notes,
             catalogItemId: catalogItemId, image: image
         )
+        // A create carries the complete record: the API requires a weight, so a
+        // name-only item queues as weighing nothing rather than leaving it out.
         let payload = PackItemMutationPayload(
-            name: name, weight: weight, weightUnit: weightUnit, quantity: quantity,
+            name: name, weight: weight ?? 0, weightUnit: weightUnit ?? WeightUnit.g.rawValue,
+            quantity: quantity ?? 1,
             category: category, consumable: consumable, worn: worn, notes: notes,
             catalogItemId: catalogItemId, image: image
         )

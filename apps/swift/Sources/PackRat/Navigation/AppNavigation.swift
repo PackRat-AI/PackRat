@@ -103,9 +103,48 @@ private enum PhoneTab: Hashable {
 }
 #endif
 
+/// Owns one `AppState` per window. A `@State` default value is evaluated every
+/// time SwiftUI re-creates the view struct, so `@State var appState = AppState()`
+/// built a throwaway `AppState` on every parent update, and each one's view
+/// models started their launch fetches. On the Mac that flooded the API with
+/// forecast requests and starved everything else (#3013). Creating it once,
+/// on first appearance, keeps construction to one per window.
+///
+/// The `AppState` also belongs to one account. Signing in as someone else from
+/// the re-auth sheet swaps the account without leaving this view, so its view
+/// models would keep showing the previous account's packs and trips until each
+/// screen reloaded. A new account gets a fresh `AppState`; renewing the same
+/// account's sign-in keeps the current one.
 struct AppNavigation: View {
     @Environment(AuthManager.self) private var authManager
-    @State private var appState = AppState()
+    @State private var appState: AppState?
+    @State private var appStateOwner: String?
+
+    var body: some View {
+        if let appState {
+            AppNavigationContent(appState: appState)
+                .id(ObjectIdentifier(appState))
+                .onChange(of: authManager.currentUser?.id) { _, newOwner in
+                    guard let newOwner, newOwner != appStateOwner else { return }
+                    appStateOwner = newOwner
+                    self.appState = AppState()
+                }
+        } else {
+            Color.clear.onAppear {
+                appStateOwner = authManager.currentUser?.id
+                appState = AppState()
+            }
+        }
+    }
+}
+
+private struct AppNavigationContent: View {
+    @Environment(AuthManager.self) private var authManager
+    let appState: AppState
+
+    init(appState: AppState) {
+        self.appState = appState
+    }
     @State private var isProfilePresented = false
 
     #if os(iOS)
@@ -171,6 +210,16 @@ struct AppNavigation: View {
             .onOpenURL { url in
                 appState.apply(DeepLink.parse(url))
             }
+            // A guest's packs and trips just joined this account; show them
+            // from the cache now rather than after the upload round-trips.
+            .onReceive(NotificationCenter.default.publisher(for: .accountDataChanged)) { _ in
+                Task {
+                    appState.packsVM.isCacheLoaded = false
+                    appState.tripsVM.isCacheLoaded = false
+                    await appState.packsVM.load(context: modelContext)
+                    await appState.tripsVM.load(context: modelContext)
+                }
+            }
             .modifier(PostLinkPresenter(appState: appState))
             #if os(iOS) || os(macOS)
             // The alert badge has to be right before the user has been
@@ -190,6 +239,17 @@ struct AppNavigation: View {
             }
             .task { syncTripReminders() }
             .onChange(of: tripReminderSignature) { _, _ in syncTripReminders() }
+            #endif
+            #if os(macOS)
+            // A Mac window keeps scenePhase active while another app is in
+            // front, so the hooks above never see the user come back. Coming
+            // back to the app is the Mac's foreground; a long-open app gets
+            // its forecasts from the repeating background refresh.
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                syncTripReminders()
+                Task { await appState.weatherVM.refreshAlertBadgeState() }
+            }
+            .task { TripConditionsBackgroundRefresh.startMacSchedule() }
             #endif
             #if os(iOS)
             // Map downloads cut off when the app was closed pick up where
@@ -334,7 +394,9 @@ struct AppNavigation: View {
         .accessibilityIdentifier("app_sidebar")
         .navigationTitle("PackRat")
         #if os(macOS)
-        .navigationSplitViewColumnWidth(min: 160, ideal: 190)
+        // Wide enough that the account footer shows the name, the email and the
+        // "Sign in to sync" warning in full.
+        .navigationSplitViewColumnWidth(min: 230, ideal: 250)
         #endif
         .safeAreaInset(edge: .bottom) {
             userFooter
@@ -345,6 +407,11 @@ struct AppNavigation: View {
     private var listColumn: some View {
         // Its own stack so the list's links (Recent, Official templates) can push.
         NavigationStack { listColumnContent }
+            #if os(macOS)
+            // The default leaves the middle column too narrow for template
+            // names and the Official shelf; give it room for a readable row.
+            .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 480)
+            #endif
     }
 
     @ViewBuilder
@@ -419,7 +486,7 @@ struct AppNavigation: View {
         switch appState.navItem {
         case .packs:
             if let id = appState.selectedPackId,
-               let pack = appState.packsVM.packs.first(where: { $0.id == id }) {
+               let pack = appState.packsVM.pack(withId: id) {
                 // Its own stack so Weight Analysis and other pack links can push.
                 NavigationStack {
                     PackDetailView(pack: pack, viewModel: appState.packsVM)
@@ -627,20 +694,56 @@ struct AppNavigation: View {
                         .font(.caption.bold())
                         .lineLimit(1)
                 }
+                if authManager.isSignInExpired {
+                    Button {
+                        ReauthCoordinator.shared.present()
+                    } label: {
+                        Label("Sign in to sync", systemImage: "exclamationmark.circle.fill")
+                            .labelStyle(.titleAndIcon)
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("sidebar_sign_in_to_sync")
+                }
             }
             .help(email)
             Spacer()
+            #if os(macOS)
+            // An in-app way into Settings, beside the account it configures;
+            // ⌘, and the app menu alone were too hidden.
+            SettingsLink {
+                Image(systemName: "gearshape").foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Settings")
+            .accessibilityLabel("Settings")
+            .accessibilityIdentifier("sidebar_settings_button")
+            #endif
             Menu {
                 Button {
                     isProfilePresented = true
                 } label: {
                     Label("Profile", systemImage: "person.circle")
                 }
+                #if os(macOS)
+                SettingsLink {
+                    Label("Settings…", systemImage: "gearshape")
+                }
+                #endif
                 Divider()
                 // A guest has no session to end, so "Sign Out" was a no-op
                 // offering to undo something that never happened. Mirror the
                 // affordance ProfileView's guest branch already uses, and
                 // which the menu-bar command already guards on.
+                if authManager.isSignInExpired {
+                    Button {
+                        ReauthCoordinator.shared.present()
+                    } label: {
+                        Label("Sign In to Sync", systemImage: "person.crop.circle.badge.checkmark")
+                    }
+                }
                 if authManager.isAuthenticated {
                     Button("Sign Out", role: .destructive) {
                         Task { try? await authManager.logout() }

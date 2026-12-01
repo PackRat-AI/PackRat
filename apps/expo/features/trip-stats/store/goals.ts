@@ -2,7 +2,7 @@ import { observable, syncState } from '@legendapp/state';
 import { syncObservable } from '@legendapp/state/sync';
 import { syncedCrud } from '@legendapp/state/sync-plugins/crud';
 import { type TripGoal, TripGoalSchema } from '@packrat/schemas/tripStats';
-import { isAuthed } from 'expo-app/features/auth/store';
+import { canSync } from 'expo-app/features/auth/store';
 import { apiClient } from 'expo-app/lib/api/packrat';
 import { persistPlugin } from 'expo-app/lib/persist-plugin';
 
@@ -73,8 +73,8 @@ syncObservable(
     // device reaches this one. Pending local changes are kept on top of it.
     mode: 'set',
     persist: { plugin: persistPlugin, retrySync: true, name: 'tripGoals' },
-    waitFor: isAuthed,
-    waitForSet: isAuthed,
+    waitFor: canSync,
+    waitForSet: canSync,
     retry: { infinite: true, backoff: 'exponential', maxDelay: 30000 },
     list: listGoals,
     create: createGoal,

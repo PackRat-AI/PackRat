@@ -32,7 +32,7 @@ struct PackItemDetailView: View {
     /// so only a real error keeps the user on the screen.
     private func deleteItem() {
         let itemId = item.id
-        Task {
+        UserAction.start {
             do {
                 try await viewModel.deleteItem(itemId, from: packId, context: modelContext)
                 dismiss()
@@ -63,6 +63,7 @@ struct PackItemDetailView: View {
                     similarSection
                 }
                 .padding(.bottom, 24)
+                .readableWidth()
             }
             .navigationTitle(item.name)
             #if os(iOS)
@@ -352,7 +353,7 @@ struct PackItemDetailView: View {
                 .padding(.horizontal)
 
             if isLoadingSimilar {
-                ProgressView()
+                ProgressView().inlineSpinnerSize()
                     .frame(maxWidth: .infinity)
                     .padding()
             } else if similarItems.isEmpty {

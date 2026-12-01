@@ -20,14 +20,20 @@ struct AsyncButton<Label: View>: View {
             Task {
                 defer { isLoading = false }
                 do {
-                    try await action()
+                    // A tap is a user action: if the server turns the sign-in
+                    // down during it, the sign-in sheet opens once for it.
+                    try await UserAction.run { try await action() }
                 } catch {
+                    // The sign-in sheet already explains a rejected sign-in.
+                    if SignInExpiry.classify(error) == .rejected, ReauthCoordinator.shared.isPresenting {
+                        return
+                    }
                     self.error = error.localizedDescription
                 }
             }
         } label: {
             if isLoading {
-                ProgressView().controlSize(.small)
+                ProgressView().toolbarSpinnerSize()
             } else {
                 label()
             }

@@ -20,6 +20,18 @@
  *   page.getByTestId(testIds.packs.nameInput)
  */
 export const testIds = Object.freeze({
+  // ── Re-auth (sign in to sync) ─────────────────────────────────────────────
+  reauth: Object.freeze({
+    sheet: 'reauth:sheet',
+    googleBtn: 'reauth:google',
+    appleBtn: 'reauth:apple',
+    passwordInput: 'reauth:password-input',
+    signInBtn: 'reauth:sign-in',
+    forgotPasswordBtn: 'reauth:forgot-password',
+    differentAccountBtn: 'reauth:different-account',
+    notNowBtn: 'reauth:not-now',
+    profileRow: 'reauth:profile-row',
+  }),
   // ── Auth ──────────────────────────────────────────────────────────────────
   auth: Object.freeze({
     signInEmailBtn: 'sign-in-email-button', // keep Maestro value
@@ -30,6 +42,25 @@ export const testIds = Object.freeze({
     continueBtn: 'continue-button',
     signOutBtn: 'sign-out-button', // keep Maestro value
     showPasswordCheckbox: 'auth:show-password-checkbox',
+  }),
+
+  // ── Intro ─────────────────────────────────────────────────────────────────
+  intro: Object.freeze({
+    screen: 'intro:screen',
+    skip: 'intro:skip',
+    next: 'intro:next',
+    getStarted: 'intro:get-started',
+    indicator: 'intro:page-indicator',
+    page: (index: number) => `intro:page-${index}`,
+  }),
+
+  // ── Developer tools ───────────────────────────────────────────────────────
+  devTools: Object.freeze({
+    sheet: 'dev-tools:sheet',
+    showIntro: 'dev-tools:show-intro',
+    resetIntro: 'dev-tools:reset-intro',
+    refreshFlags: 'dev-tools:refresh-flags',
+    moreSettings: 'dev-tools:more-settings',
   }),
 
   // ── Messages ──────────────────────────────────────────────────────────────
@@ -337,6 +368,7 @@ export const testIds = Object.freeze({
     safetyAlertsToggle: 'voice:settings-safety-alerts',
     wakeWordToggle: 'voice:settings-wake-word',
     headsetToggle: 'voice:settings-headset',
+    betterVoiceRow: 'voice:settings-better-voice',
     trackingSection: 'voice:tracking',
     trackTotals: 'voice:track-totals',
     trackStart: 'voice:track-start',

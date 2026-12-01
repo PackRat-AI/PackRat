@@ -36,7 +36,9 @@ struct SyncStatusSection: View {
         let failed = outbox.failedCount
         let isFlushing = outbox.isFlushing
 
-        if authManager.isAuthenticated {
+        if authManager.isSignInExpired {
+            expiredSection(pending: pending, failed: failed)
+        } else if authManager.isAuthenticated {
             accountSection(
                 isConnected: isConnected, pending: pending, failed: failed, isFlushing: isFlushing
             )
@@ -115,6 +117,71 @@ struct SyncStatusSection: View {
         """
     }
 
+    // MARK: - Expired
+
+    /// The account is still signed in on this device, but the server turned its
+    /// sign-in down, so sync is paused. Quiet rather than alarming: nothing is
+    /// lost, and the one action that resumes sync sits right here.
+    @ViewBuilder
+    private func expiredSection(pending: Int, failed: Int) -> some View {
+        Section {
+            if failed > 0 {
+                statusLabel(
+                    changeCount(failed, singular: "change couldn't be synced", plural: "changes couldn't be synced"),
+                    symbol: "exclamationmark.triangle.fill",
+                    tint: .red
+                )
+            }
+            statusLabel(
+                "Sign in to sync your changes.",
+                symbol: "person.crop.circle.badge.exclamationmark",
+                tint: .orange
+            )
+
+            if pending > 0 {
+                LabeledContent("Waiting to Sync") {
+                    Text(pending == 1 ? "1 change" : "\(pending) changes")
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityIdentifier("sync_expired_pending")
+            }
+
+            if let lastSyncedAt = outbox.lastSyncedAt {
+                LabeledContent("Last Synced") {
+                    Text(lastSyncedAt, format: .relative(presentation: .named))
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityIdentifier("sync_last_synced")
+            }
+
+            SignInToSyncButton()
+
+            if failed > 0 {
+                Button("Discard Unsynced Changes", role: .destructive) {
+                    showingDiscardConfirmation = true
+                }
+                .accessibilityIdentifier("sync_discard_button")
+            }
+        } header: {
+            Text("Sync")
+        } footer: {
+            Text(
+                pending > 0
+                    ? "Your changes are saved on this device. They sync as soon as you sign in."
+                    : "Everything you do is saved on this device and syncs as soon as you sign in."
+            )
+        }
+        .alert("Discard unsynced changes?", isPresented: $showingDiscardConfirmation) {
+            Button("Discard", role: .destructive) {
+                outbox.discardFailed(context: modelContext)
+            }
+            Button("Keep", role: .cancel) {}
+        } message: {
+            Text(discardWarning(failed: outbox.failedCount))
+        }
+        .task { outbox.refreshCounts(modelContext) }
+    }
+
     // MARK: - Signed in
 
     @ViewBuilder
@@ -140,7 +207,7 @@ struct SyncStatusSection: View {
             }
 
             Button {
-                Task { await outbox.flush(context: modelContext) }
+                UserAction.start { await outbox.flush(context: modelContext) }
             } label: {
                 // Apple: a manual refresh must supplement automatic sync, never
                 // replace it. The outbox already flushes on launch, on reconnect,

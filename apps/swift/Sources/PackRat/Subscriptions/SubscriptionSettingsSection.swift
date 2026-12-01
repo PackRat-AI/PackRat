@@ -42,14 +42,14 @@ struct SubscriptionSettingsSection: View {
             // that is an anonymous id they may never return to.
             if authManager.isAuthenticated {
                 Button {
-                    Task { await restore() }
+                    UserAction.start { await restore() }
                 } label: {
                     HStack {
                         Text(isRestoring ? "Restoring…" : "Restore Purchases")
                             .foregroundStyle(.secondary)
                         if isRestoring {
                             Spacer()
-                            ProgressView()
+                            ProgressView().inlineSpinnerSize()
                         }
                     }
                 }

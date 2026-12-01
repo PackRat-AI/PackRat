@@ -101,7 +101,7 @@ struct GearInventoryView: View {
             }
         }
         .task { await appState.packsVM.load(context: modelContext) }
-        .refreshable { await appState.packsVM.load(context: modelContext) }
+        .userRefreshable { await appState.packsVM.load(context: modelContext) }
     }
 
     private var inventoryList: some View {

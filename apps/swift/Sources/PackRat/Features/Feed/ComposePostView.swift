@@ -30,6 +30,7 @@ struct ComposePostView: View {
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var isImporting = false
     @State private var showingCamera = false
+    @State private var showingFileImporter = false
     @State private var mentions = MentionSuggester()
     @State private var phase: Phase = .editing
     @State private var error: String?
@@ -86,12 +87,12 @@ struct ComposePostView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
-                        Task { await post() }
+                        UserAction.start { await post() }
                     } label: {
                         if phase == .editing {
                             Text("Post").fontWeight(.semibold)
                         } else {
-                            ProgressView().controlSize(.small)
+                            ProgressView().toolbarSpinnerSize()
                         }
                     }
                     .accessibilityLabel("Post")
@@ -124,6 +125,12 @@ struct ComposePostView: View {
                 .ignoresSafeArea()
             }
             #endif
+            #if os(macOS)
+            .finderPhotoImport(isPresented: $showingFileImporter, allowsMultipleSelection: true) { datas in
+                guard remainingSlots > 0, !isImporting else { return }
+                Task { await addPhotos(datas) }
+            }
+            #endif
         }
         .interactiveDismissDisabled(hasContent || phase != .editing)
         .formSheetSize(minWidth: 520, minHeight: 560)
@@ -152,8 +159,15 @@ struct ComposePostView: View {
                         Text("Say something about the trip. Type @ to tag who was there.")
                             .foregroundStyle(.tertiary)
                             .allowsHitTesting(false)
+                            // Lines up with the editor's first line: UIKit's
+                            // text view insets its text 8pt down, AppKit's
+                            // starts at the top with a 5pt line padding.
+                            #if os(macOS)
+                            .padding(.leading, 5)
+                            #else
                             .padding(.top, 8)
                             .padding(.leading, 4)
+                            #endif
                     }
                 }
             }
@@ -204,7 +218,7 @@ struct ComposePostView: View {
                         }
                     }
                     if isImporting {
-                        ProgressView()
+                        ProgressView().inlineSpinnerSize()
                             .frame(width: 88, height: 88)
                             .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
@@ -255,6 +269,15 @@ struct ComposePostView: View {
             .disabled(isImporting)
             .accessibilityIdentifier("feed_compose_camera")
         }
+        #elseif os(macOS)
+        Button {
+            showingFileImporter = true
+        } label: {
+            AddPhotoTile(title: "Files", systemImage: "folder")
+        }
+        .buttonStyle(.plain)
+        .disabled(isImporting)
+        .accessibilityIdentifier("feed_compose_add_files")
         #endif
     }
 
@@ -366,7 +389,7 @@ struct ComposePostView: View {
                         .listRowInsets(EdgeInsets())
                     if hasContent {
                         Button {
-                            Task { await post() }
+                            UserAction.start { await post() }
                         } label: {
                             Label("Try Again", systemImage: "arrow.clockwise")
                         }

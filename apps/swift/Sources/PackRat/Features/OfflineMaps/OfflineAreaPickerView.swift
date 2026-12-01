@@ -37,6 +37,8 @@ struct OfflineAreaPickerView: View {
     /// The region is too large, so the user is framing part of it instead.
     @State private var framingPart = false
     @State private var confirmingCellular = false
+    /// The place the frame shows, offered as the name until the user types their own.
+    @State private var placeName: String?
 
     init(
         initialCenter: CLLocationCoordinate2D? = nil,
@@ -82,8 +84,19 @@ struct OfflineAreaPickerView: View {
 
     private var canSave: Bool {
         bounds != nil && estimate != nil && packFit?.fits == true
-            && !name.trimmingCharacters(in: .whitespaces).isEmpty
     }
+
+    private static let fallbackName = String(localized: "Map Area")
+
+    /// The name saved: what the user typed, else the place in the frame.
+    private var resolvedName: String {
+        let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !typed.isEmpty { return typed }
+        return placeName ?? Self.fallbackName
+    }
+
+    /// A trip, trail or region arrives named; a freely framed area names itself.
+    private var namesItself: Bool { region == nil && suggestedName.isEmpty }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -141,7 +154,7 @@ struct OfflineAreaPickerView: View {
                 }
 
                 Section {
-                    TextField("Name", text: $name)
+                    TextField("Name", text: $name, prompt: Text(placeName ?? Self.fallbackName))
                         .accessibilityIdentifier("offline_area_name")
                     LabeledContent("Size") { sizeLabel }
                 } footer: {
@@ -185,6 +198,9 @@ struct OfflineAreaPickerView: View {
         .task(id: EstimateKey(bounds: bounds, detail: detail, framingPart: framingPart)) {
             await refreshEstimate()
         }
+        .task(id: bounds) {
+            await refreshPlaceName()
+        }
         .confirmationDialog(
             "Download over cellular?",
             isPresented: $confirmingCellular,
@@ -216,7 +232,7 @@ struct OfflineAreaPickerView: View {
         } else if estimateFailed {
             Text("Unavailable").foregroundStyle(.secondary)
         } else {
-            ProgressView()
+            ProgressView().inlineSpinnerSize()
         }
     }
 
@@ -244,6 +260,28 @@ struct OfflineAreaPickerView: View {
         }
     }
 
+    private func refreshPlaceName() async {
+        guard namesItself, let bounds else { return }
+        // Let the camera settle, as the estimate does.
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+        let location = CLLocation(
+            latitude: (bounds.south + bounds.north) / 2,
+            longitude: (bounds.west + bounds.east) / 2
+        )
+        let placemark = try? await CLGeocoder().reverseGeocodeLocation(location).first
+        guard !Task.isCancelled else { return }
+        let found = placemark.flatMap {
+            $0.areasOfInterest?.first ?? $0.locality
+                ?? $0.subAdministrativeArea ?? $0.administrativeArea
+        }
+        // Follow the frame until the user names it themselves. A frame with no
+        // place, or a failed lookup, clears the old place rather than keeping it.
+        let followsFrame = name.isEmpty || name == placeName
+        placeName = found
+        if followsFrame { name = found ?? "" }
+    }
+
     private func attemptSave() {
         guard estimate != nil else { return }
         let onCellular = NetworkMonitor.shared.connectionType == .cellular
@@ -257,7 +295,7 @@ struct OfflineAreaPickerView: View {
     private func startSave(allowCellular: Bool) {
         guard let bounds else { return }
         store.save(
-            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+            name: resolvedName,
             bounds: bounds,
             detail: detail,
             tripId: tripId,

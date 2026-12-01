@@ -78,7 +78,7 @@ export class WildlifeIdentificationService {
       const { object } = await generateObject({
         model: aiProvider(DEFAULT_MODELS.OPENAI_CHAT),
         schema: identificationResponseSchema,
-        system: SPECIES_IDENTIFICATION_SYSTEM_PROMPT,
+        instructions: SPECIES_IDENTIFICATION_SYSTEM_PROMPT,
         messages: [
           {
             role: 'user',
@@ -88,8 +88,9 @@ export class WildlifeIdentificationService {
                 text: 'Please identify all the plant and animal species visible in this image.',
               },
               {
-                type: 'image',
-                image: new URL(imageUrl),
+                type: 'file',
+                data: new URL(imageUrl),
+                mediaType: 'image',
               },
             ],
           },

@@ -204,7 +204,7 @@ struct PostCommentsView: View {
             titleVisibility: .visible,
             presenting: pendingDelete
         ) { comment in
-            Button("Delete Comment", role: .destructive) { Task { await delete(comment) } }
+            Button("Delete Comment", role: .destructive) { UserAction.start { await delete(comment) } }
                 .accessibilityIdentifier("feed_confirm_delete_comment")
         } message: { _ in
             Text("This can't be undone.")
@@ -215,7 +215,7 @@ struct PostCommentsView: View {
             titleVisibility: .visible,
             presenting: pendingBlock
         ) { person in
-            Button("Block", role: .destructive) { Task { await block(person) } }
+            Button("Block", role: .destructive) { UserAction.start { await block(person) } }
                 .accessibilityIdentifier("feed_confirm_block_commenter")
         } message: { _ in
             Text("You won't see each other's posts or comments, and neither of you can tag the other.")
@@ -254,7 +254,7 @@ struct PostCommentsView: View {
                     }
                     .padding()
                 }
-                .refreshable { await comments.load() }
+                .userRefreshable { await comments.load() }
                 .onChange(of: comments.comments.last?.id) { _, id in
                     guard let id else { return }
                     withAnimation { proxy.scrollTo(id, anchor: .bottom) }
@@ -272,10 +272,10 @@ struct PostCommentsView: View {
             isMine: comment.userId == myId,
             canDelete: comment.userId == myId || post.userId == myId,
             onReply: { startReply(to: comment) },
-            onLike: { Task { await like(comment) } },
+            onLike: { UserAction.start { await like(comment) } },
             onEdit: { startEdit(comment) },
             onDelete: { pendingDelete = comment },
-            onReport: { reason in Task { await report(comment, reason: reason) } },
+            onReport: { reason in UserAction.start { await report(comment, reason: reason) } },
             onBlock: { if let author = comment.author { pendingBlock = author } }
         )
         .id(comment.id)
@@ -321,7 +321,7 @@ struct PostCommentsView: View {
                     .accessibilityIdentifier("feed_comment_field")
 
                 Button {
-                    Task { await submit() }
+                    UserAction.start { await submit() }
                 } label: {
                     if isSending {
                         ProgressView().controlSize(.small).frame(width: 30, height: 30)

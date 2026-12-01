@@ -317,7 +317,7 @@ struct PackRatPaywallView: View {
         VStack(spacing: 11) {
             Button {
                 if authManager.isAuthenticated {
-                    Task { await purchase() }
+                    UserAction.start { await purchase() }
                 } else {
                     // Value first, account at the point of intent. Goes
                     // straight to sign-in rather than the welcome screen —
@@ -327,7 +327,7 @@ struct PackRatPaywallView: View {
             } label: {
                 ZStack {
                     if phase == .purchasing {
-                        ProgressView().tint(.black)
+                        ProgressView().inlineSpinnerSize().tint(.black)
                     } else {
                         Text(ctaTitle).font(.headline)
                     }
@@ -345,7 +345,7 @@ struct PackRatPaywallView: View {
 
             if authManager.isAuthenticated {
                 Button {
-                    Task { await restore() }
+                    UserAction.start { await restore() }
                 } label: {
                     restoreLabel
                 }

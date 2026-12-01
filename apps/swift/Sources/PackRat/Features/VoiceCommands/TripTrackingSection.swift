@@ -155,7 +155,7 @@ struct TripTrackingSection: View {
                 } label: {
                     Group {
                         if isMarking {
-                            ProgressView()
+                            ProgressView().inlineSpinnerSize()
                         } else {
                             Label("Mark Waypoint", systemImage: "mappin.and.ellipse").lineLimit(1)
                         }
@@ -210,7 +210,7 @@ struct TripTrackingSection: View {
                     WaypointRow(waypoint: waypoint, unit: unit)
                         .contextMenu {
                             Button("Delete Waypoint", systemImage: "trash", role: .destructive) {
-                                Task { await viewModel.removeWaypoint(waypoint.id, from: trip.id, context: modelContext) }
+                                UserAction.start { await viewModel.removeWaypoint(waypoint.id, from: trip.id, context: modelContext) }
                             }
                         }
                     if waypoint.id != waypoints.first?.id { Divider().padding(.leading, 44) }

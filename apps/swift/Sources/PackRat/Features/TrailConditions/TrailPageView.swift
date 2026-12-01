@@ -48,6 +48,7 @@ struct TrailPageView: View {
                 content
             }
             .padding()
+            .readableWidth()
         }
         .navigationTitle("Trail")
         #if os(iOS)
@@ -55,12 +56,12 @@ struct TrailPageView: View {
         #endif
         .trailReportActionDialogs(reportActions)
         .task(id: trail.id) { await load() }
-        .refreshable { await load() }
+        .userRefreshable { await load() }
         .sheet(isPresented: $showingSubmit) {
             SubmitTrailConditionView(
                 viewModel: appState.trailConditionsVM,
                 trail: bestSummary,
-                onSubmitted: { Task { await load() } }
+                onSubmitted: { UserAction.start { await load() } }
             )
         }
         .sheet(isPresented: $showingNewTrip) {
@@ -164,7 +165,7 @@ struct TrailPageView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Try Again") { Task { await load() } }
+                Button("Try Again") { UserAction.start { await load() } }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
             }
@@ -172,7 +173,7 @@ struct TrailPageView: View {
             .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         } else {
             HStack(spacing: 10) {
-                ProgressView()
+                ProgressView().inlineSpinnerSize()
                 Text("Loading reports…").font(.callout).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

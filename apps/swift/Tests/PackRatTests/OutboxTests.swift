@@ -450,12 +450,9 @@ struct LegacyLocalIDMigrationTests {
 
 // MARK: - Sign-out and the outbox
 
-/// The outbox has no user column, so what survives a sign-out is decided entirely
-/// by the caller. Before this, `purgeCachedUserContent` dropped only the cached
-/// packs and trips: a signed-in user's unsent writes stayed queued and
-/// `OutboxService.flush` replayed them against whichever account signed in next.
-/// Guest writes have the opposite requirement — they are queued precisely so
-/// signing in can upload them — so the two cases are pinned separately here.
+/// Local data is owned per account, so a sign-out only ever removes the signed-out
+/// account's own rows — and only when leaving was that person's choice. Before
+/// ownership, a kept outbox replayed into whichever account signed in next.
 /// Shared by the iOS and macOS targets, which compile the same `AuthManager`.
 @Suite("AuthManager.purgeCachedUserContent")
 @MainActor
@@ -468,67 +465,139 @@ struct SignOutOutboxTests {
         return ModelContext(container)
     }
 
-    private func queueWrite(_ context: ModelContext, entityId: String = "pack-1") {
+    private func queueWrite(_ context: ModelContext, entityId: String = "pack-1", owner: String?) {
         context.insert(PendingMutation(
             entityType: .pack,
             entityId: entityId,
             operation: .create,
             payload: OutboxService.encode(PackMutationPayload(
                 name: "Sierra Overnight", description: nil, category: nil, isPublic: false
-            ))
+            )),
+            ownerUserId: owner
         ))
     }
 
-    private func pendingCount(_ context: ModelContext) -> Int {
-        ((try? context.fetch(FetchDescriptor<PendingMutation>())) ?? []).count
+    private func pending(_ context: ModelContext) -> [PendingMutation] {
+        (try? context.fetch(FetchDescriptor<PendingMutation>())) ?? []
     }
 
-    private func makePack(id: String) -> Pack {
-        Pack(
-            id: id, userId: nil, name: "Pack", description: nil, category: nil,
-            isPublic: false, image: nil, tags: nil, templateId: nil,
-            deleted: false, isAIGenerated: false, items: [],
-            totalWeight: 0, baseWeight: 0, wornWeight: 0, consumableWeight: 0,
-            createdAt: Date.iso8601Now(), updatedAt: Date.iso8601Now()
+    @Test("a deliberate sign-out discards only that account's writes and cache")
+    func deliberateSignOutClearsOwnRows() throws {
+        let context = try makeContext()
+        queueWrite(context, entityId: "mine", owner: "user-a")
+        queueWrite(context, entityId: "theirs", owner: "user-b")
+        queueWrite(context, entityId: "guest", owner: nil)
+        context.insert(CachedPack(from: makeOwnershipPack(id: "pack-a"), ownerUserId: "user-a"))
+        context.insert(CachedPack(from: makeOwnershipPack(id: "pack-b"), ownerUserId: "user-b"))
+        try context.save()
+
+        try AuthManager.purgeCachedUserContent(owner: "user-a", discardsOwnerData: true, in: context)
+
+        #expect(Set(pending(context).map(\.entityId)) == ["theirs", "guest"])
+        let packs = (try? context.fetch(FetchDescriptor<CachedPack>())) ?? []
+        #expect(packs.map(\.id) == ["pack-b"])
+    }
+
+    @Test("a sign-out the person did not choose keeps everything")
+    func undeliberateSignOutKeepsRows() throws {
+        let context = try makeContext()
+        queueWrite(context, owner: "user-a")
+        context.insert(CachedPack(from: makeOwnershipPack(id: "pack-a"), ownerUserId: "user-a"))
+        try context.save()
+
+        // Switching away from an expired account, or a guest leaving guest mode.
+        try AuthManager.purgeCachedUserContent(owner: "user-a", discardsOwnerData: false, in: context)
+
+        #expect(pending(context).count == 1)
+        #expect(((try? context.fetch(FetchDescriptor<CachedPack>())) ?? []).count == 1)
+    }
+}
+
+func makeOwnershipPack(id: String) -> Pack {
+    Pack(
+        id: id, userId: nil, name: "Pack", description: nil, category: nil,
+        isPublic: false, image: nil, tags: nil, templateId: nil,
+        deleted: false, isAIGenerated: false, items: [],
+        totalWeight: 0, baseWeight: 0, wornWeight: 0, consumableWeight: 0,
+        createdAt: Date.iso8601Now(), updatedAt: Date.iso8601Now()
+    )
+}
+
+// MARK: - Item creates missing a weight
+
+/// A name-only item queued without a weight drew a 400 from the add-item route
+/// and sat failed for good. Replay now sends a default weight, and rows already
+/// stranded that way are made eligible again.
+@Suite("Stranded item creates")
+@MainActor
+struct StrandedItemCreateTests {
+    private func makeContext() throws -> ModelContext {
+        let container = try ModelContainer(
+            for: PendingMutation.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
+        return ModelContext(container)
     }
 
-    @Test("a deliberate sign-out discards the account's unsent writes")
-    func deliberateSignOutClearsOutbox() throws {
+    private func failedRow(_ context: ModelContext, payload: PackItemMutationPayload, owner: String?) -> PendingMutation {
+        let row = PendingMutation(
+            entityType: .packItem, entityId: "item-1", operation: .create,
+            parentId: "seed-pack", payload: OutboxService.encode(payload), ownerUserId: owner
+        )
+        row.failed = true
+        row.attemptCount = 1
+        row.lastError = "Validation failed"
+        context.insert(row)
+        return row
+    }
+
+    @Test("a failed name-only create is completed and retried")
+    func repairsMissingWeight() throws {
         let context = try makeContext()
-        queueWrite(context)
+        let row = failedRow(
+            context,
+            payload: PackItemMutationPayload(name: "Bear Canister", quantity: 1, consumable: false, worn: false),
+            owner: "user-a"
+        )
         try context.save()
 
-        try AuthManager.purgeCachedUserContent(in: context, discardsPendingWrites: true)
+        #expect(OutboxService.repairStrandedItemCreates(owner: "user-a", in: context) == 1)
 
-        // Otherwise the next account to sign in on this device uploads them.
-        #expect(pendingCount(context) == 0)
+        #expect(!row.failed)
+        #expect(row.attemptCount == 0)
+        let payload = try JSONDecoder().decode(PackItemMutationPayload.self, from: try #require(row.payload))
+        #expect(payload.weight == 0)
+        #expect(payload.weightUnit == "g")
+        #expect(OutboxService.replayable(owner: "user-a", now: Date(), in: context).map(\.entityId) == ["item-1"])
     }
 
-    @Test("keeping pending writes leaves the queue intact")
-    func preservedSignOutKeepsOutbox() throws {
+    @Test("a failure with a complete payload stays failed")
+    func leavesRealFailuresAlone() throws {
         let context = try makeContext()
-        queueWrite(context)
+        let row = failedRow(
+            context,
+            payload: PackItemMutationPayload(
+                name: "Tent", weight: 1200, weightUnit: "g", quantity: 1, consumable: false, worn: false
+            ),
+            owner: "user-a"
+        )
         try context.save()
 
-        try AuthManager.purgeCachedUserContent(in: context, discardsPendingWrites: false)
-
-        // The guest-to-sign-in path and an expired session both land here: the
-        // writes still belong to someone who never chose to discard them.
-        #expect(pendingCount(context) == 1)
+        #expect(OutboxService.repairStrandedItemCreates(owner: "user-a", in: context) == 0)
+        #expect(row.failed)
     }
 
-    @Test("cached packs and trips are dropped either way")
-    func cachedContentAlwaysPurged() throws {
-        for discards in [true, false] {
-            let context = try makeContext()
-            context.insert(CachedPack(from: makePack(id: "pack-1")))
-            try context.save()
+    @Test("another account's stranded rows are left for that account")
+    func repairIsScopedToOwner() throws {
+        let context = try makeContext()
+        let row = failedRow(
+            context,
+            payload: PackItemMutationPayload(name: "Bear Canister", consumable: false, worn: false),
+            owner: "user-b"
+        )
+        try context.save()
 
-            try AuthManager.purgeCachedUserContent(in: context, discardsPendingWrites: discards)
-
-            let cached = (try? context.fetch(FetchDescriptor<CachedPack>())) ?? []
-            #expect(cached.isEmpty, "cached packs must not outlive a sign-out (discards: \(discards))")
-        }
+        #expect(OutboxService.repairStrandedItemCreates(owner: "user-a", in: context) == 0)
+        #expect(row.failed)
     }
 }

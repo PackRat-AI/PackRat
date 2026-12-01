@@ -31,7 +31,7 @@ struct TrailSearchResultsView: View {
                         Text("Couldn't search trails.")
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Button("Try Again") { Task { await search() } }
+                        Button("Try Again") { UserAction.start { await search() } }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
                     }
@@ -71,7 +71,7 @@ struct TrailSearchResultsView: View {
             if trails.isEmpty && places.isEmpty && !trailsFailed {
                 if isLoading {
                     HStack(spacing: 10) {
-                        ProgressView()
+                        ProgressView().inlineSpinnerSize()
                         Text("Searching…").foregroundStyle(.secondary)
                     }
                 } else {
@@ -195,13 +195,13 @@ struct TrailsNearPlaceView: View {
                 HStack {
                     Text("Couldn't load trails.").foregroundStyle(.secondary)
                     Spacer()
-                    Button("Try Again") { Task { await load() } }
+                    Button("Try Again") { UserAction.start { await load() } }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                 }
             } else {
                 HStack(spacing: 10) {
-                    ProgressView()
+                    ProgressView().inlineSpinnerSize()
                     Text("Finding trails…").foregroundStyle(.secondary)
                 }
             }

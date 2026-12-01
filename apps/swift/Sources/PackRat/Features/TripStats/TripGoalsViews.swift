@@ -288,6 +288,7 @@ struct GoalEditorView: View {
                     }
                 }
             }
+            .packRatFormStyle()
             .navigationTitle(goal == nil ? "New Goal" : "Edit Goal")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -309,7 +310,7 @@ struct GoalEditorView: View {
             .confirmationDialog("Delete this goal?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Delete Goal", role: .destructive) {
                     guard let goal else { return }
-                    Task {
+                    UserAction.start {
                         await appState.tripGoalsVM.delete(goal, context: modelContext)
                         dismiss()
                     }
@@ -350,19 +351,20 @@ struct GoalEditorView: View {
                 }
             }
             .accessibilityIdentifier("goal_editor_metric")
-            HStack {
-                Text("Target")
-                Spacer()
-                TextField("0", text: $targetText)
-                    .multilineTextAlignment(.trailing)
-                    .monospacedDigit()
-                    .focused($targetFocused)
-                    #if os(iOS)
-                    .keyboardType(metric.isMeasured ? .decimalPad : .numberPad)
-                    #endif
-                    .frame(maxWidth: 120)
-                    .accessibilityIdentifier("goal_editor_target")
-                Text(targetSymbol).foregroundStyle(.secondary)
+            LabeledContent("Target") {
+                HStack {
+                    TextField("Target", text: $targetText, prompt: Text("0"))
+                        .labelsHidden()
+                        .multilineTextAlignment(.trailing)
+                        .monospacedDigit()
+                        .focused($targetFocused)
+                        #if os(iOS)
+                        .keyboardType(metric.isMeasured ? .decimalPad : .numberPad)
+                        #endif
+                        .frame(maxWidth: 120)
+                        .accessibilityIdentifier("goal_editor_target")
+                    Text(targetSymbol).foregroundStyle(.secondary)
+                }
             }
         } footer: {
             if let hint { Text(hint) }
@@ -584,7 +586,7 @@ struct GoalEditorView: View {
                 localCreatedAt: goal?.localCreatedAt
             )
         }
-        Task { await appState.tripGoalsVM.save(next, context: modelContext) }
+        UserAction.start { await appState.tripGoalsVM.save(next, context: modelContext) }
         dismiss()
     }
 }
@@ -677,7 +679,7 @@ struct ComebackCard: View {
                 Picker("Why were you away?", selection: Binding(
                     get: { reason },
                     set: { newValue in
-                        Task {
+                        UserAction.start {
                             await appState.tripGoalsVM.setBreakReason(newValue, comebackTripId: comeback.trip.id, context: modelContext)
                         }
                     }

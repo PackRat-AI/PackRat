@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/react-native';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { isSessionExpiredError, requestReauthPrompt } from 'expo-app/features/auth/lib/session';
 import { FEATURE_ACCESS_QUERY_KEY } from 'expo-app/features/purchases/hooks/useFeatureAccess';
 import { useRefreshFeatureStatesOnForeground } from 'expo-app/hooks/useRefreshFeatureStatesOnForeground';
 import AsyncStorage from 'expo-app/lib/asyncStorage';
@@ -43,6 +44,12 @@ export const queryClient = new QueryClient({
   },
   queryCache: new QueryCache({
     onError(error, query) {
+      // Background queries fail quietly while the sign-in has lapsed; a query a user action
+      // depends on (search, for one) opts in with `meta: { requiresSession: true }` to prompt.
+      if (isSessionExpiredError(error)) {
+        if (query.meta?.requiresSession) requestReauthPrompt();
+        return;
+      }
       const { capture, httpStatus, errorCode } = getHttpMeta(error);
       if (!capture) return;
       Sentry.captureException(error, {
@@ -53,6 +60,11 @@ export const queryClient = new QueryClient({
   }),
   mutationCache: new MutationCache({
     onError(error) {
+      // A mutation is always something the user just did, so it earns the sign-in prompt.
+      if (isSessionExpiredError(error)) {
+        requestReauthPrompt();
+        return;
+      }
       const { capture, httpStatus, errorCode } = getHttpMeta(error);
       if (!capture) return;
       Sentry.captureException(error, {

@@ -1,4 +1,4 @@
-import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import { createGoogle } from '@ai-sdk/google';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createPerplexity } from '@ai-sdk/perplexity';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +12,7 @@ import {
 } from '../provider';
 
 vi.mock('@ai-sdk/google', () => ({
-  createGoogleGenerativeAI: vi.fn(() => ({ provider: 'google-ai-studio' })),
+  createGoogle: vi.fn(() => ({ provider: 'google-ai-studio' })),
 }));
 
 vi.mock('@ai-sdk/openai', () => ({
@@ -155,7 +155,7 @@ describe('createGoogleAIProvider', () => {
   it('uses Cloudflare AI Gateway unified billing when Cloudflare config is complete', () => {
     createGoogleAIProvider(baseConfig);
 
-    expect(createGoogleGenerativeAI).toHaveBeenCalledWith({
+    expect(createGoogle).toHaveBeenCalledWith({
       apiKey: 'cf-token',
       baseURL: 'https://gateway.ai.cloudflare.com/v1/test-account/test-gateway/google-ai-studio',
     });
@@ -169,7 +169,7 @@ describe('createGoogleAIProvider', () => {
   it('falls back to direct Google AI Studio when Cloudflare API token is absent', () => {
     createGoogleAIProvider({ ...baseConfig, cloudflareApiToken: undefined });
 
-    expect(createGoogleGenerativeAI).toHaveBeenCalledWith({
+    expect(createGoogle).toHaveBeenCalledWith({
       apiKey: 'google-test',
     });
     expect(consoleInfoSpy).toHaveBeenCalledWith('ai.provider.selected', {

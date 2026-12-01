@@ -75,7 +75,7 @@ struct TrailConditionsListView: View {
             guard new < old, !viewModel.pendingIds.isEmpty, authManager.isAuthenticated else { return }
             Task { await viewModel.load() }
         }
-        .refreshable { if authManager.isAuthenticated { await viewModel.load() } }
+        .userRefreshable { if authManager.isAuthenticated { await viewModel.load() } }
         .sheet(isPresented: $showingSubmitSheet) {
             SubmitTrailConditionView(viewModel: viewModel)
         }
@@ -700,8 +700,9 @@ struct SubmitTrailConditionView: View {
                     }
                 }
                 Section("Notes") {
-                    TextField("Describe conditions in detail…", text: $notes, axis: .vertical)
+                    TextField("Notes", text: $notes, prompt: Text("Describe conditions in detail…"), axis: .vertical)
                         .lineLimit(4, reservesSpace: true)
+                        .formMultilineField()
                         .focused($isInputFocused)
                         .accessibilityIdentifier("trail_report_notes")
                 }
@@ -734,9 +735,10 @@ struct SubmitTrailConditionView: View {
                     showingTrailPicker = false
                 }
             }
-            // Fixes early so the picker opens on the nearest trails, and the
-            // report records where it was written.
-            .task { location.start() }
+            // Fixes early when location is already allowed, so the picker opens
+            // on the nearest trails and the report records where it was written.
+            // The first prompt waits for the trail picker, where it makes sense.
+            .task { location.startIfAllowed() }
             // The trail is the only thing a watch capture cannot fill, so go
             // straight to choosing it rather than making the user hunt for it.
             .task { if isCompletingWatchDraft { showingTrailPicker = true } }
@@ -756,7 +758,7 @@ struct SubmitTrailConditionView: View {
         guard let place, !isSubmitting else { return }
         isSubmitting = true
         error = nil
-        Task {
+        UserAction.start {
             defer {
                 isSubmitting = false
                 uploadProgress = nil

@@ -172,6 +172,7 @@ struct TripDetailView: View {
                 }
             }
             .padding(.bottom)
+            .readableWidth()
         }
         #if os(iOS)
         .voiceBar {

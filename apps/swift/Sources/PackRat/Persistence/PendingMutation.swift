@@ -66,6 +66,10 @@ final class PendingMutation {
     /// mutation is eligible immediately, and so rows written by earlier builds
     /// (which lack the column) migrate in as ready rather than never-eligible.
     var nextAttemptAt: Date = Date.distantPast
+    /// The account this row belongs to; `nil` for guest data. Optional so
+    /// stores written by earlier builds migrate without a mapping model.
+    /// See `AccountScope`.
+    var ownerUserId: String?
 
     init(
         id: String = UUID().uuidString,
@@ -74,7 +78,8 @@ final class PendingMutation {
         operation: OutboxOperation,
         parentId: String? = nil,
         payload: Data? = nil,
-        createdAt: Date = Date()
+        createdAt: Date = Date(),
+        ownerUserId: String? = AccountScope.currentOwnerId
     ) {
         self.id = id
         self.entityTypeRaw = entityType.rawValue
@@ -87,6 +92,7 @@ final class PendingMutation {
         self.lastError = nil
         self.failed = false
         self.nextAttemptAt = .distantPast
+        self.ownerUserId = ownerUserId
     }
 
     var entityType: OutboxEntityType? { OutboxEntityType(rawValue: entityTypeRaw) }

@@ -3,15 +3,60 @@ import Foundation
 import Observation
 import Sentry
 import SwiftData
-#if os(iOS)
 import GoogleSignIn
+#if os(iOS)
 import UIKit
+#elseif os(macOS)
+import AppKit
 #endif
+
+/// How an account signed in on this device, so re-authentication can offer the
+/// same method first.
+enum SignInMethod: String, Codable, Sendable {
+    case apple
+    case google
+    case email
+}
+
+/// The result of a sign-in exchange with the API, before it is applied.
+struct SignInResult {
+    let user: User
+    let token: String?
+    let method: SignInMethod
+    let isNewAccount: Bool
+    var appleUserID: String?
+}
+
+/// Thrown when re-authentication locked to one account came back as another.
+/// Nothing has been applied; the caller asks before switching.
+struct SignInAccountMismatch: Error {
+    let result: SignInResult
+}
+
+/// A guest's packs and trips waiting on a choice after signing into an
+/// existing account: add them to it, or keep them separate on this device.
+struct GuestDataDecision: Identifiable, Equatable {
+    let id = UUID()
+    let itemCount: Int
+    let accountEmail: String
+}
 
 @Observable
 final class AuthManager {
-    var currentUser: User?
+    private(set) var currentUser: User?
     var isGuest = false
+
+    /// The server turned this account's sign-in down. The account stays signed
+    /// in on this device and everything local keeps working; sync waits and
+    /// features that need the server ask to sign in again.
+    private(set) var isSignInExpired = false
+
+    /// The method this account last signed in with on this device.
+    private(set) var signInMethod: SignInMethod?
+
+    /// Non-nil while a guest who signed into an existing account decides what
+    /// happens to their on-device data.
+    var guestDataDecision: GuestDataDecision?
 
     /// Set when a guest leaves guest mode to do something that needs an
     /// account, so the auth flow can open on sign-in rather than the welcome
@@ -24,6 +69,13 @@ final class AuthManager {
 
     private let apiClient: APIClient
     private let skippedLoginKey = "skipped_login"
+    private let currentUserKey = "current_user"
+    static let signInMethodKey = "auth_sign_in_method"
+    static let appleUserIDKey = "auth_apple_user_id"
+    /// Set when a guest leaves guest mode, so the next sign-in knows the guest's
+    /// data is the one in play.
+    static let guestHandoffKey = "auth_guest_handoff"
+    @ObservationIgnored private var appleRevocationObserver: NSObjectProtocol?
 
     init(apiClient: APIClient = .shared) {
         self.apiClient = apiClient
@@ -31,9 +83,11 @@ final class AuthManager {
         // starts at the login screen.
         if ProcessInfo.processInfo.arguments.contains("--reset-auth") {
             KeychainService.shared.clearTokens()
-            UserDefaults.standard.removeObject(forKey: "current_user")
+            UserDefaults.standard.removeObject(forKey: currentUserKey)
             UserDefaults.standard.removeObject(forKey: skippedLoginKey)
+            UserDefaults.standard.removeObject(forKey: AccountScope.ownerDefaultsKey)
         }
+        Task { @MainActor [weak self] in ReauthCoordinator.shared.authManager = self }
         // Accepts an environment variable as well as the launch argument. Every
         // other E2E control here already honours both, and some simulator
         // drivers can set the environment but not forward launch arguments.
@@ -45,7 +99,21 @@ final class AuthManager {
             return
         }
         loadStoredUser()
+        adoptLegacyRows()
         restoreStoredSessionIfNeeded()
+        checkAppleCredentialState()
+        observeAppleCredentialRevocation()
+        #if os(iOS)
+        if isSignInExpired {
+            Task { @MainActor in await self.attemptSilentRestore() }
+        }
+        #endif
+    }
+
+    deinit {
+        if let appleRevocationObserver {
+            NotificationCenter.default.removeObserver(appleRevocationObserver)
+        }
     }
 
     // MARK: - Auth Actions
@@ -54,7 +122,10 @@ final class AuthManager {
     /// The session token is captured by `APIClient` from the `set-auth-token`
     /// response header; we also stash it from the JSON body as a belt-and-
     /// braces guarantee for tests / mock transports.
-    func login(email: String, password: String) async throws {
+    /// - Parameter expectedUserId: Set when re-authenticating a known account.
+    ///   A different account coming back throws `SignInAccountMismatch` instead
+    ///   of switching.
+    func login(email: String, password: String, expecting expectedUserId: String? = nil) async throws {
         if seedE2ELoginIfAllowed(email: email, password: password) {
             await MainActor.run {
                 finishSeededE2ELogin()
@@ -76,19 +147,23 @@ final class AuthManager {
         )
         let response: LoginResponse = try await sendSignIn(endpoint, path: "sign-in/email")
 
-        if let token = response.token, !token.isEmpty {
-            KeychainService.shared.saveSessionToken(token)
-        }
-        await MainActor.run { currentUser = response.user }
-        persistUser(response.user)
-        SentryConfig.setUser(id: response.user.id, email: response.user.email)
+        let result = SignInResult(
+            user: response.user,
+            token: Self.sessionToken(from: response.token),
+            method: .email,
+            isNewAccount: false
+        )
+        try await MainActor.run { try commitSignIn(result, expecting: expectedUserId) }
         verifySessionPersisted(path: "sign-in/email")
     }
 
     func continueWithoutLogin() {
         KeychainService.shared.clearTokens()
+        UserDefaults.standard.removeObject(forKey: currentUserKey)
         UserDefaults.standard.set(true, forKey: skippedLoginKey)
-        currentUser = nil
+        UserDefaults.standard.removeObject(forKey: Self.guestHandoffKey)
+        setUser(nil)
+        isSignInExpired = false
         isGuest = true
         SentryConfig.clearUser()
     }
@@ -98,7 +173,9 @@ final class AuthManager {
         token: String,
         firstName: String? = nil,
         lastName: String? = nil,
-        email: String? = nil
+        email: String? = nil,
+        appleUserID: String? = nil,
+        expecting expectedUserId: String? = nil
     ) async throws {
         struct SocialBody: Encodable {
             struct IDToken: Encodable {
@@ -145,26 +222,27 @@ final class AuthManager {
         )
         let response: SocialResponse = try await sendSignIn(endpoint, path: "sign-in/social/\(provider.rawValue)")
 
-        if let token = response.token, !token.isEmpty {
-            KeychainService.shared.saveSessionToken(token)
-        }
-        UserDefaults.standard.removeObject(forKey: skippedLoginKey)
-        await MainActor.run {
-            isGuest = false
-            currentUser = response.user
-        }
-        persistUser(response.user)
-        SentryConfig.setUser(id: response.user.id, email: response.user.email)
+        let result = SignInResult(
+            user: response.user,
+            token: Self.sessionToken(from: response.token),
+            method: provider == .apple ? .apple : .google,
+            isNewAccount: SignInExpiry.isNewAccount(createdAt: response.user.createdAt),
+            appleUserID: appleUserID
+        )
+        try await MainActor.run { try commitSignIn(result, expecting: expectedUserId) }
         verifySessionPersisted(path: "sign-in/social")
     }
 
     @MainActor
-    func loginWithApple(credential: ASAuthorizationAppleIDCredential) async throws {
+    func loginWithApple(
+        credential: ASAuthorizationAppleIDCredential,
+        expecting expectedUserId: String? = nil
+    ) async throws {
         guard let data = credential.identityToken,
               let token = String(data: data, encoding: .utf8),
               !token.isEmpty
         else {
-            throw PackRatError.httpError(statusCode: 400, message: "Apple did not return an identity token.")
+            throw PackRatError.httpError(statusCode: 400, message: "Apple didn't finish signing you in. Try again.")
         }
 
         try await loginWithSocialIDToken(
@@ -172,30 +250,85 @@ final class AuthManager {
             token: token,
             firstName: credential.fullName?.givenName,
             lastName: credential.fullName?.familyName,
-            email: credential.email
+            email: credential.email,
+            appleUserID: credential.user,
+            expecting: expectedUserId
         )
     }
 
-    #if os(iOS)
     @MainActor
-    func loginWithGoogle() async throws {
+    func loginWithGoogle(expecting expectedUserId: String? = nil) async throws {
+        try configureGoogle()
+        #if os(iOS)
+        // Presented from the topmost controller so it also works over the
+        // re-authentication sheet.
+        guard let presenting = UIApplication.shared.firstKeyWindow?.rootViewController?.topmostPresented else {
+            throw PackRatError.httpError(statusCode: 500, message: "Google sign-in couldn't open. Try again.")
+        }
+        #elseif os(macOS)
+        guard let presenting = NSApplication.shared.keyWindow ?? NSApplication.shared.mainWindow else {
+            throw PackRatError.httpError(statusCode: 500, message: "Google sign-in couldn't open. Try again.")
+        }
+        #endif
+
+        let result: GIDSignInResult
+        do {
+            result = try await GIDSignIn.sharedInstance.signIn(withPresenting: presenting)
+        } catch let error as NSError where error.domain == kGIDSignInErrorDomain
+            && error.code == GIDSignInError.canceled.rawValue {
+            throw CancellationError()
+        }
+        guard let token = result.user.idToken?.tokenString, !token.isEmpty else {
+            throw PackRatError.httpError(statusCode: 400, message: "Google didn't finish signing you in. Try again.")
+        }
+        try await loginWithSocialIDToken(provider: .google, token: token, expecting: expectedUserId)
+    }
+
+    @MainActor
+    private func configureGoogle() throws {
         guard let clientID = Bundle.main.object(forInfoDictionaryKey: "GOOGLE_IOS_CLIENT_ID") as? String,
               !clientID.isEmpty
         else {
-            throw PackRatError.httpError(statusCode: 500, message: "Missing Google iOS client ID.")
+            throw PackRatError.httpError(statusCode: 500, message: "Google sign-in isn't available right now.")
         }
-        guard let presenting = UIApplication.shared.firstKeyWindow?.rootViewController else {
-            throw PackRatError.httpError(statusCode: 500, message: "Unable to present Google sign-in.")
-        }
-
         GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
-        let result = try await GIDSignIn.sharedInstance.signIn(withPresenting: presenting)
-        guard let token = result.user.idToken?.tokenString, !token.isEmpty else {
-            throw PackRatError.httpError(statusCode: 400, message: "Google did not return an identity token.")
-        }
-        try await loginWithSocialIDToken(provider: .google, token: token)
     }
-    #endif
+
+    /// Signs a Google account back in without any UI, when Google still holds
+    /// its sign-in on this device. Locked to the expired account: a different
+    /// Google account is never adopted silently.
+    @MainActor
+    @discardableResult
+    func attemptSilentRestore() async -> Bool {
+        guard isSignInExpired,
+              signInMethod == .google,
+              let expected = currentUser?.id,
+              NetworkMonitor.shared.isConnected,
+              GIDSignIn.sharedInstance.hasPreviousSignIn()
+        else { return false }
+
+        AuthTelemetry.breadcrumb("Silent Google restore started")
+        do {
+            try configureGoogle()
+            let restored = try await GIDSignIn.sharedInstance.restorePreviousSignIn()
+            // Google ID tokens last an hour; make sure the API gets a live one.
+            let refreshed = try await restored.refreshTokensIfNeeded()
+            guard let token = refreshed.idToken?.tokenString, !token.isEmpty else { return false }
+            try await loginWithSocialIDToken(provider: .google, token: token, expecting: expected)
+            AuthTelemetry.breadcrumb("Silent Google restore succeeded")
+            return true
+        } catch let mismatch as SignInAccountMismatch {
+            AuthTelemetry.breadcrumb("Silent Google restore found a different account")
+            await endUnkeptSignIn(mismatch.result)
+            return false
+        } catch {
+            // Google having nothing to restore, or being offline, is expected.
+            if SignInExpiry.classify(error) != .transient, (error as NSError).domain != kGIDSignInErrorDomain {
+                AuthTelemetry.capture(error, action: "silentGoogleRestore")
+            }
+            return false
+        }
+    }
 
     /// Creates a new account via Better Auth's email/password sign-up.
     /// Better Auth requires a `name` field; we synthesize it from
@@ -237,12 +370,13 @@ final class AuthManager {
         )
         let response: RegisterResponse = try await sendSignIn(endpoint, path: "sign-up/email")
 
-        if let token = response.token, !token.isEmpty {
-            KeychainService.shared.saveSessionToken(token)
-        }
-        await MainActor.run { currentUser = response.user }
-        persistUser(response.user)
-        SentryConfig.setUser(id: response.user.id, email: response.user.email)
+        let result = SignInResult(
+            user: response.user,
+            token: Self.sessionToken(from: response.token),
+            method: .email,
+            isNewAccount: true
+        )
+        try await MainActor.run { try commitSignIn(result, expecting: nil) }
         verifySessionPersisted(path: "sign-up/email")
     }
 
@@ -285,6 +419,7 @@ final class AuthManager {
     /// Signs out via Better Auth. We ignore failures so a stale/expired
     /// session token still clears local state.
     func logout() async throws {
+        // An expired sign-in has no token to end on the server.
         if KeychainService.shared.sessionToken != nil {
             let endpoint = Endpoint(.post, "/api/auth/sign-out")
             try? await apiClient.sendDiscarding(endpoint)
@@ -297,14 +432,18 @@ final class AuthManager {
         let endpoint = Endpoint(.get, "/api/user/profile")
 
         // Profile endpoint may return user directly or wrapped
+        let fetched: User
         if let wrapped = try? await apiClient.send(endpoint, as: ProfileResponse.self), let user = wrapped.user {
-            await MainActor.run { currentUser = user }
-            persistUser(user)
+            fetched = user
         } else {
-            let user: User = try await apiClient.send(endpoint)
-            await MainActor.run { currentUser = user }
-            persistUser(user)
+            fetched = try await apiClient.send(endpoint)
         }
+        let user = await MainActor.run { () -> User in
+            let user = fetched.keepingName(from: currentUser)
+            setUser(user)
+            return user
+        }
+        persistUser(user)
     }
 
     /// Leaves guest mode straight into the sign-in screen.
@@ -313,93 +452,94 @@ final class AuthManager {
     /// subscribing, for instance — so the welcome screen does not re-ask.
     func signOutForSignIn() {
         wantsSignInDirectly = true
-        // The point of this flow is to carry a guest's work into a new account,
-        // so anything queued offline has to outlive the transition. Stated
-        // explicitly rather than relying on the guest check inside `signOut`,
-        // since the intent is this flow's, not a side effect of who is calling.
+        // The point of this flow is to carry a guest's work into an account, so
+        // anything queued offline has to outlive the transition.
         signOut(discardsPendingWrites: false)
     }
 
-    /// Clears the local session.
+    /// Leaves an account whose sign-in expired to sign in with another one.
     ///
-    /// `discardsPendingWrites` decides the fate of the outbox, which has no user
-    /// column and so cannot tell one account's queued writes from another's:
+    /// The account's cached packs and trips and its unsynced changes stay on
+    /// this device, out of sight and never uploaded anywhere else, until it
+    /// signs back in.
+    @MainActor
+    func switchAccount() {
+        AuthTelemetry.breadcrumb("Switching account", data: ["expired": isSignInExpired])
+        wantsSignInDirectly = true
+        signOut(discardsPendingWrites: false)
+    }
+
+    /// Clears the local sign-in.
+    ///
+    /// Local data is owned per account (see `AccountScope`), so this only decides
+    /// the fate of the signed-out account's own rows:
     ///
     /// - `true` (the default) for a deliberate sign-out by a signed-in user. Their
-    ///   unsent writes are theirs alone, and leaving them queued would replay them
-    ///   into the *next* account to sign in on this device.
-    /// - `false` when no signed-in user's writes are at stake, or when the person
-    ///   never chose to leave: a guest exiting guest mode still needs the packs
-    ///   they made offline so signing in can upload them, and an expired session
-    ///   is not consent to destroy work that never reached the server.
+    ///   cached packs and trips and their unsent writes are deleted from this
+    ///   device. Other accounts' and the guest's rows are untouched.
+    /// - `false` when the person never chose to leave their data: a guest exiting
+    ///   guest mode keeps the work they made so signing in can upload it, and
+    ///   switching away from an expired account keeps that account's data
+    ///   dormant until it signs back in.
     func signOut(discardsPendingWrites: Bool = true) {
-        // Read before the flags are cleared: a guest has no account to own the
-        // queue, so their writes always survive to be claimed on sign-in.
-        let discardsOutbox = discardsPendingWrites && !isGuest
+        // Read before the state is cleared.
+        let wasGuest = isGuest
+        let owner = currentUser?.id
+        let purgesOwnerData = discardsPendingWrites && !wasGuest && owner != nil
 
         KeychainService.shared.clearTokens()
-        UserDefaults.standard.removeObject(forKey: "current_user")
+        UserDefaults.standard.removeObject(forKey: currentUserKey)
         UserDefaults.standard.removeObject(forKey: skippedLoginKey)
+        UserDefaults.standard.removeObject(forKey: Self.signInMethodKey)
+        UserDefaults.standard.removeObject(forKey: Self.appleUserIDKey)
+        if wasGuest {
+            UserDefaults.standard.set(true, forKey: Self.guestHandoffKey)
+        }
         isGuest = false
-        currentUser = nil
+        isSignInExpired = false
+        signInMethod = nil
+        guestDataDecision = nil
+        setUser(nil)
         SentryConfig.clearUser()
         // `signOut` is reachable from non-main contexts (see `MainActor.run`
         // callers), while the SwiftData container is main-actor isolated.
-        Task { @MainActor in Self.purgeCachedUserContent(discardsPendingWrites: discardsOutbox) }
-    }
-
-    /// Drops the SwiftData mirror of the signed-out user's packs and trips, and —
-    /// when the sign-out was theirs to make — the writes they never got to send.
-    ///
-    /// `CachedPack`/`CachedTrip` are keyed only by server id with no user column,
-    /// and the view models seed themselves from that cache before the network
-    /// responds. Left in place, the next user to sign in on this device sees the
-    /// previous user's packs and trips flash up first.
-    ///
-    /// `PendingMutation` has the same missing-user-column problem with worse
-    /// consequences: `OutboxService.flush` replays the queue against whatever
-    /// session token is present, so one account's unsent writes would be uploaded
-    /// into the next account to sign in here. Callers that pass
-    /// `discardsPendingWrites: false` keep the queue precisely because the writes
-    /// still belong to someone — see `signOut(discardsPendingWrites:)`.
-    @MainActor
-    private static func purgeCachedUserContent(discardsPendingWrites: Bool) {
-        let context = PersistenceController.shared.container.mainContext
-        // Contacts and check-ins belong to the account; never leave another
-        // user's emergency contacts or location history on the device.
-        SafetyCheckInStore.shared.reset()
-        do {
-            try purgeCachedUserContent(in: context, discardsPendingWrites: discardsPendingWrites)
-            if discardsPendingWrites {
-                OutboxService.shared.refreshCounts(context)
-            }
-        } catch {
-            SentrySDK.capture(error: error) { scope in
-                scope.setTag(value: "auth", key: "feature")
-                scope.setTag(value: "purgeCachedUserContent", key: "action")
-            }
+        Task { @MainActor in
+            ReauthCoordinator.shared.signInRestored()
+            Self.purgeCachedUserContent(owner: owner, discardsOwnerData: purgesOwnerData)
         }
     }
 
-    /// The deletion itself, against a caller-supplied context.
-    ///
-    /// Split from the singleton lookup above so the rules about what survives a
-    /// sign-out can be tested against an in-memory store.
+    /// Drops what the signed-out account kept on this device, when the sign-out
+    /// was theirs to make, and recounts the outbox for whoever is next.
+    @MainActor
+    private static func purgeCachedUserContent(owner: String?, discardsOwnerData: Bool) {
+        let context = PersistenceController.shared.container.mainContext
+        // Contacts and check-ins belong to the account: deleted with a
+        // deliberate sign-out, otherwise kept dormant for its return.
+        if discardsOwnerData {
+            SafetyCheckInStore.shared.discard(owner: owner)
+        }
+        SafetyCheckInStore.shared.switchAccount(to: AccountScope.currentOwnerId)
+        do {
+            try purgeCachedUserContent(owner: owner, discardsOwnerData: discardsOwnerData, in: context)
+        } catch {
+            AuthTelemetry.capture(error, action: "purgeCachedUserContent")
+        }
+        OutboxService.shared.refreshCounts(context)
+    }
+
+    /// The deletion itself, against a caller-supplied context, so the rules about
+    /// what survives a sign-out can be tested against an in-memory store.
     @MainActor
     static func purgeCachedUserContent(
-        in context: ModelContext,
-        discardsPendingWrites: Bool
+        owner: String?,
+        discardsOwnerData: Bool,
+        in context: ModelContext
     ) throws {
-        try context.delete(model: CachedPack.self)
-        try context.delete(model: CachedTrip.self)
-        try context.delete(model: CachedTripGoal.self)
-        try context.delete(model: CachedTripStatsEntry.self)
+        guard discardsOwnerData, let owner else { return }
+        try AccountData.purge(owner: owner, includingOutbox: true, in: context)
         // Stats settings follow the account; the next user starts undecided.
         UserDefaults.standard.removeObject(forKey: TripGoalsViewModel.settingsDefaultsKey)
-        if discardsPendingWrites {
-            try context.delete(model: PendingMutation.self)
-        }
-        try context.save()
     }
 
     /// Android-style "Clear Data": wipes *everything* the app stores locally —
@@ -419,15 +559,208 @@ final class AuthManager {
         Task { @MainActor in SafetyCheckInStore.shared.reset() }
 
         isGuest = false
-        currentUser = nil
+        isSignInExpired = false
+        signInMethod = nil
+        setUser(nil)
         SentryConfig.clearUser()
+    }
+
+    // MARK: - Sign-in lifecycle
+
+    /// Applies a sign-in exchange.
+    ///
+    /// - Parameter expectedUserId: When re-authenticating a known account, the
+    ///   id it must come back as. Anything else throws `SignInAccountMismatch`
+    ///   with nothing applied, and the other account's token is not kept.
+    @MainActor
+    func commitSignIn(_ result: SignInResult, expecting expectedUserId: String?) throws {
+        if let expectedUserId, result.user.id != expectedUserId {
+            // `APIClient` stores the token from the response header on its own,
+            // so the other account's token is already in the Keychain. The
+            // expected account had none (it expired), so clearing restores it.
+            KeychainService.shared.clearTokens()
+            throw SignInAccountMismatch(result: result)
+        }
+
+        let previousOwner = currentUser?.id
+        let cameFromGuest = isGuest || UserDefaults.standard.bool(forKey: Self.guestHandoffKey)
+
+        if let token = result.token {
+            KeychainService.shared.saveSessionToken(token)
+        }
+        UserDefaults.standard.removeObject(forKey: skippedLoginKey)
+        UserDefaults.standard.removeObject(forKey: Self.guestHandoffKey)
+        UserDefaults.standard.set(result.method.rawValue, forKey: Self.signInMethodKey)
+        if let appleUserID = result.appleUserID {
+            UserDefaults.standard.set(appleUserID, forKey: Self.appleUserIDKey)
+        } else if result.method != .apple {
+            UserDefaults.standard.removeObject(forKey: Self.appleUserIDKey)
+        }
+        isGuest = false
+        isSignInExpired = false
+        signInMethod = result.method
+        setUser(result.user)
+        persistUser(result.user)
+        SentryConfig.setUser(id: result.user.id, email: result.user.email)
+
+        // Loads this account's contacts and check-ins; any other account's stay
+        // dormant on the device.
+        SafetyCheckInStore.shared.switchAccount(to: result.user.id)
+        if let previousOwner, previousOwner != result.user.id {
+            AuthTelemetry.breadcrumb("Signed in as a different account")
+        } else if previousOwner == result.user.id {
+            AuthTelemetry.breadcrumb("Signed back in to the same account")
+        }
+
+        let context = PersistenceController.shared.container.mainContext
+        if cameFromGuest {
+            resolveGuestData(isNewAccount: result.isNewAccount, accountEmail: result.user.email, in: context)
+        }
+        ReauthCoordinator.shared.signInRestored()
+        OutboxService.shared.refreshCounts(context)
+        Task { @MainActor in await OutboxService.shared.flush(context: context) }
+    }
+
+    /// Ends a sign-in for another account that this device is not keeping —
+    /// the person declined to switch, or a silent restore found someone else.
+    /// Best-effort: the local copy is already gone either way.
+    func endUnkeptSignIn(_ result: SignInResult) async {
+        guard let token = result.token else { return }
+        AuthTelemetry.breadcrumb("Ending a sign-in this device is not keeping")
+        do {
+            try await apiClient.sendDiscarding(Endpoint(.post, "/api/auth/sign-out"), usingToken: token)
+        } catch is CancellationError {
+            return
+        } catch {
+            AuthTelemetry.capture(error, action: "endUnkeptSignIn")
+        }
+    }
+
+    /// Guest data goes straight into a brand-new account. Signing into an
+    /// existing account asks first, since it may already hold other packs.
+    @MainActor
+    private func resolveGuestData(isNewAccount: Bool, accountEmail: String, in context: ModelContext) {
+        let count = AccountData.guestItemCount(in: context)
+        guard count > 0, let owner = currentUser?.id else { return }
+        if isNewAccount {
+            claimGuestData(owner: owner, in: context)
+        } else {
+            guestDataDecision = GuestDataDecision(itemCount: count, accountEmail: accountEmail)
+        }
+    }
+
+    /// Adds the guest's on-device packs, trips and queued changes to the
+    /// signed-in account and starts uploading them.
+    @MainActor
+    func addGuestDataToAccount() {
+        guestDataDecision = nil
+        guard let owner = currentUser?.id else { return }
+        let context = PersistenceController.shared.container.mainContext
+        claimGuestData(owner: owner, in: context)
+        OutboxService.shared.refreshCounts(context)
+        Task { @MainActor in await OutboxService.shared.flush(context: context) }
+    }
+
+    /// Leaves the guest's data on this device as guest data, out of this
+    /// account. It shows again in guest mode.
+    @MainActor
+    func keepGuestDataSeparate() {
+        guestDataDecision = nil
+        AuthTelemetry.breadcrumb("Guest data kept separate")
+    }
+
+    @MainActor
+    private func claimGuestData(owner: String, in context: ModelContext) {
+        do {
+            try AccountData.claimGuestData(for: owner, in: context)
+            AuthTelemetry.breadcrumb("Guest data added to account")
+            NotificationCenter.default.post(name: .accountDataChanged, object: nil)
+        } catch {
+            AuthTelemetry.capture(error, action: "claimGuestData")
+        }
+    }
+
+    /// Records that the server turned this account's sign-in down.
+    ///
+    /// Keeps the account, its cached data and its queued changes; drops only
+    /// the rejected token, which pauses sync. Never signs the person out.
+    ///
+    /// - Parameters:
+    ///   - rejectedToken: The token the rejected request carried. A rejection
+    ///     of an older token than the one now stored (a request that started
+    ///     before a fresh sign-in) is ignored. `nil` with a stored token is
+    ///     ignored too, unless `force` is set.
+    ///   - force: For rejections that come from outside the API, such as Apple
+    ///     reporting the Apple ID credential revoked.
+    @MainActor
+    func markSignInExpired(rejectedToken: String?, reason: String, force: Bool = false) {
+        guard currentUser != nil, !isGuest, !isSignInExpired else { return }
+        if !force {
+            let stored = KeychainService.shared.sessionToken
+            guard stored == nil || stored == rejectedToken else { return }
+        }
+        KeychainService.shared.clearTokens()
+        isSignInExpired = true
+        AuthTelemetry.breadcrumb("Sign-in expired", data: ["reason": reason])
+        #if os(iOS)
+        Task { @MainActor in await self.attemptSilentRestore() }
+        #endif
+    }
+
+    /// Sign in with Apple can be revoked from Settings without the API knowing
+    /// yet. Apple's answer is definitive, so a revoked credential counts as an
+    /// expired sign-in. Any other answer, including an error, keeps the account.
+    private func checkAppleCredentialState() {
+        guard currentUser != nil,
+              signInMethod == .apple,
+              let appleUserID = UserDefaults.standard.string(forKey: Self.appleUserIDKey)
+        else { return }
+        ASAuthorizationAppleIDProvider().getCredentialState(forUserID: appleUserID) { [weak self] state, _ in
+            guard state == .revoked else { return }
+            Task { @MainActor in
+                self?.markSignInExpired(rejectedToken: nil, reason: "appleCredentialRevoked", force: true)
+            }
+        }
+    }
+
+    private func observeAppleCredentialRevocation() {
+        appleRevocationObserver = NotificationCenter.default.addObserver(
+            forName: ASAuthorizationAppleIDProvider.credentialRevokedNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.checkAppleCredentialState() }
+        }
+    }
+
+    /// Stamps rows written before ownership existed, once, with the account
+    /// signed in at the time.
+    private func adoptLegacyRows() {
+        let owner = isGuest ? nil : currentUser?.id
+        Task { @MainActor in
+            SafetyCheckInStore.shared.switchAccount(to: owner)
+            let context = PersistenceController.shared.container.mainContext
+            AccountData.adoptLegacyRowsIfNeeded(owner: owner, in: context)
+            OutboxService.shared.refreshCounts(context)
+        }
+    }
+
+    private func setUser(_ user: User?) {
+        currentUser = user
+        AccountScope.currentOwnerId = user?.id
+    }
+
+    private static func sessionToken(from body: String?) -> String? {
+        if let body, !body.isEmpty { return body }
+        // `APIClient` captures the `set-auth-token` header itself.
+        return KeychainService.shared.sessionToken
     }
 
     // MARK: - Persistence
 
     private func persistUser(_ user: User) {
         if let data = try? JSONEncoder().encode(user) {
-            UserDefaults.standard.set(data, forKey: "current_user")
+            UserDefaults.standard.set(data, forKey: currentUserKey)
         }
     }
 
@@ -479,15 +812,19 @@ final class AuthManager {
     }
 
     private func loadStoredUser() {
-        guard KeychainService.shared.sessionToken != nil,
-              let data = UserDefaults.standard.data(forKey: "current_user"),
+        signInMethod = UserDefaults.standard.string(forKey: Self.signInMethodKey).flatMap(SignInMethod.init)
+        guard let data = UserDefaults.standard.data(forKey: currentUserKey),
               let user = try? JSONDecoder().decode(User.self, from: data)
         else {
             isGuest = UserDefaults.standard.bool(forKey: skippedLoginKey)
+            setUser(nil)
             return
         }
-        currentUser = user
+        setUser(user)
         isGuest = false
+        // A remembered account with no token is one whose sign-in the server
+        // turned down. It stays signed in here; sync waits for re-auth.
+        isSignInExpired = KeychainService.shared.sessionToken == nil
         SentryConfig.setUser(id: user.id, email: user.email)
     }
 
@@ -542,7 +879,8 @@ final class AuthManager {
         KeychainService.shared.saveSessionToken(sessionToken)
         persistUser(user)
         isGuest = false
-        currentUser = user
+        isSignInExpired = false
+        setUser(user)
         SentryConfig.setUser(id: user.id, email: user.email)
     }
 
@@ -576,7 +914,19 @@ enum SocialProvider: String {
     case google
 }
 
+extension Notification.Name {
+    /// Posted when the current account's on-device data changes hands, such as
+    /// a guest's packs being added to it, so lists reload from the cache.
+    static let accountDataChanged = Notification.Name("PackRatAccountDataChanged")
+}
+
 #if os(iOS)
+private extension UIViewController {
+    var topmostPresented: UIViewController {
+        presentedViewController?.topmostPresented ?? self
+    }
+}
+
 private extension UIApplication {
     var firstKeyWindow: UIWindow? {
         connectedScenes

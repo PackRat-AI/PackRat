@@ -1,3 +1,5 @@
+// Must stay first: moves local data between accounts before any store loads it.
+import 'expo-app/lib/applyPartitionJournal';
 import 'expo-router/entry';
 import { TRIP_COMMAND_TASK, type TripCommandTaskData } from 'expo-app/modules/trip-actions';
 import { AppRegistry, Platform } from 'react-native';

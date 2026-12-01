@@ -13,7 +13,9 @@ struct FeedView: View {
                     subtitle: "See what other people are packing and carrying, and post your own. Your packs and trips stay on this device and keep working without an account.",
                     systemImage: "person.2"
                 )
-            } else if viewModel.isLoading && viewModel.posts.isEmpty {
+            } else if (viewModel.isLoading || viewModel.isRefreshing || !viewModel.hasLoaded) && viewModel.posts.isEmpty {
+                // Retry loads as a refresh, so both count; otherwise Try Again
+                // flashed the empty state before the posts arrived.
                 ProgressView("Loading feed…").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let error = viewModel.error, viewModel.posts.isEmpty {
                 ErrorView(error, retry: { await viewModel.load(refresh: true) })
@@ -46,7 +48,7 @@ struct FeedView: View {
             }
         }
         .task { if authManager.isAuthenticated && viewModel.posts.isEmpty { await viewModel.load() } }
-        .refreshable { if authManager.isAuthenticated { await viewModel.load(refresh: true) } }
+        .userRefreshable { if authManager.isAuthenticated { await viewModel.load(refresh: true) } }
         .sheet(isPresented: $showingCompose) {
             ComposePostView(viewModel: viewModel)
         }
@@ -75,7 +77,7 @@ struct PostList: View {
                         .frame(maxWidth: 640)
                 }
                 if viewModel.hasMore {
-                    ProgressView()
+                    ProgressView().inlineSpinnerSize()
                         .padding(.bottom)
                         .task { await viewModel.loadMore() }
                 }
@@ -140,7 +142,7 @@ struct ScopedPostListView: View {
 
     var body: some View {
         Group {
-            if viewModel.isLoading && viewModel.posts.isEmpty {
+            if (viewModel.isLoading || !viewModel.hasLoaded) && viewModel.posts.isEmpty {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let error = viewModel.error, viewModel.posts.isEmpty {
                 ErrorView(error, retry: { await viewModel.load(refresh: true) })
@@ -169,7 +171,7 @@ struct ScopedPostListView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .task { if viewModel.posts.isEmpty { await viewModel.load() } }
-        .refreshable { await viewModel.load(refresh: true) }
+        .userRefreshable { await viewModel.load(refresh: true) }
         .feedAlerts(viewModel)
         .accessibilityIdentifier(scope == .saved ? "feed_saved_screen" : "feed_tagged_screen")
     }

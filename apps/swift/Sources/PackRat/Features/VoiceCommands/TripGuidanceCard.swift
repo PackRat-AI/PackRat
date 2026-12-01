@@ -80,7 +80,7 @@ struct TripGuidanceCard: View {
             } label: {
                 Group {
                     if starting {
-                        ProgressView()
+                        ProgressView().inlineSpinnerSize()
                     } else {
                         Label("Navigate", systemImage: "location.north.line.fill").lineLimit(1)
                     }

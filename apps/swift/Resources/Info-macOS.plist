@@ -20,8 +20,29 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>world.packrat.deeplinks</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>packrat</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>world.packrat.google</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.993694750638-f2pbg3e5tkt2btn9eih6c8ah8igal55m</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>GOOGLE_IOS_CLIENT_ID</key>
+	<string>993694750638-f2pbg3e5tkt2btn9eih6c8ah8igal55m.apps.googleusercontent.com</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSApplicationCategoryType</key>
@@ -33,6 +54,10 @@
 	</dict>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSLocationUsageDescription</key>
+	<string>PackRat uses your location to show the trails around you.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>PackRat uses your location to show the trails around you.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>PACKRAT_ENV</key>

@@ -250,7 +250,7 @@ struct ParkDetailView: View {
                     }
                     .onDelete { offsets in
                         let ids = offsets.map { status.visits[$0] }.filter { $0.tripId == nil }.map(\.id)
-                        Task { await appState.tripGoalsVM.deleteEntries(ids: ids, context: modelContext) }
+                        UserAction.start { await appState.tripGoalsVM.deleteEntries(ids: ids, context: modelContext) }
                     }
                     Button {
                         addingVisit = true
@@ -276,7 +276,7 @@ struct ParkDetailView: View {
                     parkCode: code,
                     date: date.map { TripGoal.dayString(from: $0) }
                 )
-                Task { await appState.tripGoalsVM.save(entry, context: modelContext) }
+                UserAction.start { await appState.tripGoalsVM.save(entry, context: modelContext) }
             }
         }
     }
@@ -372,6 +372,7 @@ private struct DatedEntrySheet: View {
                     DatePicker(dateLabel, selection: $date, in: ...Date.now, displayedComponents: .date)
                 }
             }
+            .packRatFormStyle()
             .navigationTitle(title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -423,7 +424,7 @@ struct PeaksListView: View {
                 }
                 .onDelete { offsets in
                     let ids = offsets.map { record.ascents[$0] }.filter { $0.tripId == nil }.map(\.id)
-                    Task { await appState.tripGoalsVM.deleteEntries(ids: ids, context: modelContext) }
+                    UserAction.start { await appState.tripGoalsVM.deleteEntries(ids: ids, context: modelContext) }
                 }
             } footer: {
                 if !record.ascents.isEmpty {
@@ -558,6 +559,7 @@ private struct PastSummitEditor: View {
                     }
                 }
             }
+            .packRatFormStyle()
             .navigationTitle("Add a Past Summit")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -589,7 +591,7 @@ private struct PastSummitEditor: View {
             osmId: summit.osmId,
             date: knowsDate ? TripGoal.dayString(from: date) : nil
         )
-        Task { await appState.tripGoalsVM.save(entry, context: modelContext) }
+        UserAction.start { await appState.tripGoalsVM.save(entry, context: modelContext) }
         dismiss()
     }
 }
@@ -792,7 +794,7 @@ struct PeakPickerView: View {
     private var searchAreaButton: some View {
         if let visibleRegion, visibleRegion.differs(from: lastSearchedView) {
             Button {
-                Task { await load(visibleRegion) }
+                UserAction.start { await load(visibleRegion) }
             } label: {
                 Label("Search This Area", systemImage: "magnifyingglass")
                     .font(.subheadline.weight(.semibold))
@@ -902,7 +904,7 @@ struct PeakPickerView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(message).foregroundStyle(.secondary)
                     if KeychainService.shared.sessionToken != nil {
-                        Button("Try Again") { Task { await load(searchedRegion ?? region) } }
+                        Button("Try Again") { UserAction.start { await load(searchedRegion ?? region) } }
                     }
                 }
             case .loaded:

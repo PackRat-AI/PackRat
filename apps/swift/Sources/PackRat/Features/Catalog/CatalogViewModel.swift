@@ -26,6 +26,7 @@ final class CatalogViewModel {
 
     private let service: any CatalogBrowsing
     private var searchTask: Task<Void, Never>?
+    private var initialLoad: Task<Void, Never>?
     /// The pending search or category reload, so tests can await it.
     var searchTaskForTesting: Task<Void, Never>? { searchTask }
 
@@ -35,11 +36,23 @@ final class CatalogViewModel {
 
     /// Fills the screen with the browse list the first time it opens, so the
     /// catalog shows gear before anything is typed, as Android does.
+    ///
+    /// The first page loads in a task this model owns rather than in the
+    /// caller's. Opening Catalog on the Mac rebuilds the view as the split view
+    /// settles, which cancels the view's `.task`; a first load tied to that task
+    /// dropped its results and left the screen on the search prompt.
     func loadIfNeeded() async {
-        guard !hasSearched, !isLoading, items.isEmpty else { return }
-        async let cats: Void = loadCategories()
-        async let list: Void = search(reset: true)
-        _ = await (cats, list)
+        guard !hasSearched, items.isEmpty else { return }
+        if initialLoad == nil {
+            let load = Task { await search(reset: true) }
+            initialLoad = load
+            searchTask = load
+        }
+        let load = initialLoad
+        await loadCategories()
+        await load?.value
+        // A failed or superseded first load tries again on the next open.
+        if !hasSearched { initialLoad = nil }
     }
 
     func selectCategory(_ category: String?) {

@@ -1,3 +1,4 @@
+import { observable } from '@legendapp/state';
 import * as Sentry from '@sentry/react-native';
 import { type AudioPlayer, createAudioPlayer } from 'expo-audio';
 import * as Speech from 'expo-speech';
@@ -6,7 +7,7 @@ import {
   ExpoSpeechRecognitionModule,
   type ExpoSpeechRecognitionOptions,
 } from 'expo-speech-recognition';
-import { Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 import { speakable, VoiceAnswers } from '../utils/voiceAnswers';
 import { pauseWakeWord } from './wakeWord';
 
@@ -252,14 +253,22 @@ export function warmUpVoice(): void {
 
 // ── Speaking ──────────────────────────────────────────────────────────────
 
-let chosenVoice: Promise<string | undefined> | null = null;
+let chosenVoice: Promise<Speech.Voice | undefined> | null = null;
+
+// A voice downloaded in the phone's settings is picked up when the user comes back.
+AppState.addEventListener('change', (state) => {
+  if (state === 'active') chosenVoice = null;
+});
+
+/** True once PackRat has spoken on this launch, so the better-voice tip follows a heard answer. */
+export const hasSpoken$ = observable(false);
 
 /**
  * The most natural English voice on the phone that works offline: enhanced before standard, the
  * phone's region before US English. Network voices are skipped so answers never stall without
  * signal.
  */
-function bestVoice(): Promise<string | undefined> {
+function bestVoice(): Promise<Speech.Voice | undefined> {
   chosenVoice ??= Speech.getAvailableVoicesAsync()
     .then((voices) => {
       const region = Intl.DateTimeFormat().resolvedOptions().locale.split('-')[1];
@@ -270,21 +279,44 @@ function bestVoice(): Promise<string | undefined> {
         (voice.quality === Speech.VoiceQuality.Enhanced ? 4 : 0) +
         (region && voice.language.endsWith(region) ? 2 : 0) +
         (voice.language === LANGUAGE ? 1 : 0);
-      const [best] = offline.sort((a, b) => score(b) - score(a));
-      return best?.identifier;
+      return offline.sort((a, b) => score(b) - score(a))[0];
     })
     .catch(() => undefined);
   return chosenVoice;
 }
 
+/** Whether the phone has a higher-quality voice for PackRat to speak with. */
+export async function hasNaturalVoice(): Promise<boolean> {
+  const voice = await bestVoice();
+  return voice?.quality === Speech.VoiceQuality.Enhanced;
+}
+
+/** Opens the phone's text-to-speech settings, where better voices are downloaded. */
+export async function openVoiceSettings(): Promise<void> {
+  try {
+    await Linking.sendIntent('com.android.settings.TTS_SETTINGS');
+  } catch (error) {
+    Sentry.addBreadcrumb({
+      category: 'voiceCommands',
+      message: 'TTS settings unavailable, opening app settings',
+      level: 'info',
+      data: { error: String(error) },
+    });
+    await Linking.openSettings();
+  }
+}
+
 /** Says `text` and resolves once it's been said, stopped or failed. */
 export async function say(text: string): Promise<void> {
-  const voice = await bestVoice();
+  const voice = (await bestVoice())?.identifier;
   await new Promise<void>((resolve) => {
     Speech.speak(speakable(text), {
       language: LANGUAGE,
       voice,
-      onDone: resolve,
+      onDone: () => {
+        hasSpoken$.set(true);
+        resolve();
+      },
       onStopped: resolve,
       onError: (error) => {
         Sentry.captureException(error, { tags: { feature: 'voiceCommands', action: 'speak' } });

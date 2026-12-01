@@ -53,7 +53,7 @@ struct TripsListView: View {
         }
         .task { await viewModel.load(context: modelContext) }
         .task { await unread.refresh() }
-        .refreshable {
+        .userRefreshable {
             await viewModel.load(context: modelContext)
             await unread.refresh()
         }
@@ -63,7 +63,7 @@ struct TripsListView: View {
         .focusedSceneValue(\.newTripAction, $showingCreateSheet)
         .focusedSceneValue(\.refreshAction, $needsRefresh)
         .onChange(of: needsRefresh) { _, new in
-            if new { Task { await viewModel.load(context: modelContext) }; needsRefresh = false }
+            if new { UserAction.start { await viewModel.load(context: modelContext) }; needsRefresh = false }
         }
         // Held in its own state rather than bound to `selectedId`: driving the
         // destination from the shared selection re-rendered the list in a loop.
@@ -148,12 +148,12 @@ struct TripsListView: View {
             Divider()
             #endif
             Button("Delete", systemImage: "trash", role: .destructive) {
-                Task { await viewModel.deleteTrip(trip.id, context: modelContext) }
+                UserAction.start { await viewModel.deleteTrip(trip.id, context: modelContext) }
             }
         }
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) {
-                Task { await viewModel.deleteTrip(trip.id, context: modelContext) }
+                UserAction.start { await viewModel.deleteTrip(trip.id, context: modelContext) }
             } label: {
                 Label("Delete", systemImage: "trash")
             }

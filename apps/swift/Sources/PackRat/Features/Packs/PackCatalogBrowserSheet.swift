@@ -227,7 +227,7 @@ struct PackCatalogBrowserSheet: View {
 
     private var addButton: some View {
         Button {
-            Task { await addSelected() }
+            UserAction.start { await addSelected() }
         } label: {
             if viewModel.isAdding {
                 ProgressView().controlSize(.small)
@@ -302,7 +302,7 @@ struct PackCatalogBrowserSheet: View {
                 if viewModel.hasMore && !viewModel.isSearching {
                     HStack {
                         Spacer()
-                        ProgressView()
+                        ProgressView().inlineSpinnerSize()
                             .controlSize(.small)
                             // On the ProgressView, not the HStack: an
                             // identifier on a bare stack is not reliably
@@ -346,7 +346,7 @@ struct PackCatalogBrowserSheet: View {
             .allowsHitTesting(!viewModel.isSearching)
             .overlay {
                 if viewModel.isSearching {
-                    ProgressView()
+                    ProgressView().inlineSpinnerSize()
                         .controlSize(.large)
                         .accessibilityIdentifier("pack_catalog_searching")
                 }
@@ -368,7 +368,7 @@ struct PackCatalogBrowserSheet: View {
                 .font(.callout)
                 .accessibilityIdentifier("pack_catalog_clear")
             Button {
-                Task { await addSelected() }
+                UserAction.start { await addSelected() }
             } label: {
                 if viewModel.isAdding {
                     ProgressView().controlSize(.small)

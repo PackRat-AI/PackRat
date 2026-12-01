@@ -99,23 +99,34 @@ actor APIClient {
     // MARK: - Public
 
     func send<T: Decodable>(_ endpoint: some APIEndpoint, as _: T.Type = T.self) async throws -> T {
-        let request = try buildRequest(endpoint, sessionToken: KeychainService.shared.sessionToken)
-        return try await execute(request, as: T.self)
+        let token = KeychainService.shared.sessionToken
+        let request = try buildRequest(endpoint, sessionToken: token)
+        return try await execute(request, as: T.self, auth: .init(endpoint, sentToken: token))
     }
 
     func sendData(_ endpoint: some APIEndpoint) async throws -> Data {
-        let request = try buildRequest(endpoint, sessionToken: KeychainService.shared.sessionToken)
+        let token = KeychainService.shared.sessionToken
+        let request = try buildRequest(endpoint, sessionToken: token)
         let (data, response) = try await dataWithTransientRetry(for: request)
         captureSessionTokenIfPresent(response)
-        try validateStatus(response, data: data)
+        try await validate(response, data: data, auth: .init(endpoint, sentToken: token))
         return data
     }
 
+    /// Sends with a specific bearer token instead of the stored one — for ending
+    /// a sign-in this device is not keeping.
+    func sendDiscarding(_ endpoint: some APIEndpoint, usingToken token: String) async throws {
+        let request = try buildRequest(endpoint, sessionToken: token)
+        let (data, response) = try await dataWithTransientRetry(for: request)
+        try validateStatus(response, data: data)
+    }
+
     func sendDiscarding(_ endpoint: some APIEndpoint) async throws {
-        let request = try buildRequest(endpoint, sessionToken: KeychainService.shared.sessionToken)
+        let token = KeychainService.shared.sessionToken
+        let request = try buildRequest(endpoint, sessionToken: token)
         let (data, response) = try await dataWithTransientRetry(for: request)
         captureSessionTokenIfPresent(response)
-        try validateStatus(response, data: data)
+        try await validate(response, data: data, auth: .init(endpoint, sentToken: token))
     }
 
     func stream(_ endpoint: some APIEndpoint) -> AsyncThrowingStream<String, Error> {
@@ -125,6 +136,11 @@ actor APIClient {
                     let token = KeychainService.shared.sessionToken
                     let request = try self.buildRequest(endpoint, sessionToken: token)
                     let (bytes, response) = try await self.session.bytes(for: request)
+                    if let http = response as? HTTPURLResponse, http.statusCode == 401, endpoint.requiresAuth {
+                        await Self.reportSignInRejected(sentToken: token)
+                        continuation.finish(throwing: PackRatError.unauthorized)
+                        return
+                    }
                     guard let http = response as? HTTPURLResponse,
                           (200...299).contains(http.statusCode)
                     else {
@@ -165,9 +181,47 @@ actor APIClient {
 
     // MARK: - Private
 
+    /// What a request said about the account's sign-in, so a 401 can be told
+    /// apart from a wrong password on a sign-in form.
+    private struct AuthContext {
+        let requiresAuth: Bool
+        let sentToken: String?
+
+        init(_ endpoint: some APIEndpoint, sentToken: String?) {
+            self.requiresAuth = endpoint.requiresAuth
+            self.sentToken = endpoint.requiresAuth ? sentToken : nil
+        }
+    }
+
+    /// `validateStatus`, plus reporting a rejected sign-in before the error
+    /// reaches the caller — so the sign-in sheet is already decided by the time
+    /// the screen that made the request handles the failure.
+    private func validate(_ response: URLResponse, data: Data, auth: AuthContext) async throws {
+        do {
+            try validateStatus(response, data: data)
+        } catch {
+            guard auth.requiresAuth,
+                  (response as? HTTPURLResponse)?.statusCode == 401
+            else { throw error }
+            await Self.reportSignInRejected(sentToken: auth.sentToken)
+            // An authenticated request's 401 always means the sign-in was turned
+            // down, whatever the body says.
+            throw PackRatError.unauthorized
+        }
+    }
+
+    private static func reportSignInRejected(sentToken: String?) async {
+        // Read here, inside the caller's task, where the task-local lives.
+        let action = UserAction.id
+        await MainActor.run {
+            ReauthCoordinator.shared.signInRejected(sentToken: sentToken, action: action)
+        }
+    }
+
     private func execute<T: Decodable>(
         _ request: URLRequest,
-        as _: T.Type
+        as _: T.Type,
+        auth: AuthContext
     ) async throws -> T {
         #if DEBUG
         let method = request.httpMethod ?? "?"
@@ -192,7 +246,7 @@ actor APIClient {
         // can't lose a freshly-rotated token (Better Auth rotates server-side).
         captureSessionTokenIfPresent(response)
 
-        try validateStatus(response, data: data)
+        try await validate(response, data: data, auth: auth)
         return try decode(data, as: T.self)
     }
 
