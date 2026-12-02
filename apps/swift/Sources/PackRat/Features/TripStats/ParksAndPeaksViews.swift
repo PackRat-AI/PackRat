@@ -913,16 +913,28 @@ struct PeakPickerView: View {
         List {
             // First, so a peak that isn't mapped never means scrolling past the list.
             Section {
-                Button("Enter a Peak by Hand", systemImage: "pencil") { typing = true }
-                    .accessibilityIdentifier("peak_picker_by_hand")
-                    .listRowSeparator(.hidden)
+                Button { typing = true } label: {
+                    Label("Enter a Peak by Hand", systemImage: "square.and.pencil")
+                        .foregroundStyle(Color.accentColor)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("peak_picker_by_hand")
+                .listRowSeparator(.hidden)
             }
 
             switch state {
             case .loading:
-                HStack { Spacer(); ProgressView("Finding peaks…"); Spacer() }
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                HStack(spacing: 8) {
+                    ProgressView().inlineSpinnerSize()
+                    Text("Finding peaks…").foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 6)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             case .failed(let message):
                 VStack(alignment: .leading, spacing: 8) {
                     Text(message).foregroundStyle(.secondary)

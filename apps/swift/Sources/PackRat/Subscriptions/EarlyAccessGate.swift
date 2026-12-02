@@ -45,6 +45,15 @@ struct EarlyAccessGate<Gated: View>: View {
                     // to another section.
                     lockedView
                         .onAppear { isPaywallPresented = true }
+                        // A toolbar action of its own: on a Mac a column with
+                        // no toolbar items collapses the window's toolbar,
+                        // which pulls the sidebar up under the window controls.
+                        .toolbar {
+                            ToolbarItem(placement: .primaryAction) {
+                                Button("See Plans", systemImage: "sparkles") { isPaywallPresented = true }
+                                    .accessibilityIdentifier("early_access_toolbar_see_plans")
+                            }
+                        }
                 }
             } else if hasAttempted {
                 // A refresh ran and still left the store unresolved, so the
