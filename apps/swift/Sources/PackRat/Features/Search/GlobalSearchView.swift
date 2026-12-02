@@ -106,7 +106,7 @@ private extension View {
             prompt: "Search packs, trips, trails…"
         )
         #else
-        self.searchable(text: text, prompt: "Search packs, trips, trails…")
+        self.sheetSearchField(text: text, prompt: "Search packs, trips and trails")
         #endif
     }
 }

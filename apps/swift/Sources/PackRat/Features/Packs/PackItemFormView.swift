@@ -75,7 +75,8 @@ struct PackItemFormView: View {
             Section("Weight") {
                 LabeledContent("Weight") {
                     HStack {
-                        TextField("0", text: $weightText)
+                        TextField("Weight", text: $weightText, prompt: Text("0"))
+                            .labelsHidden()
                             .multilineTextAlignment(.trailing)
                             .frame(width: 72)
                             #if os(iOS)

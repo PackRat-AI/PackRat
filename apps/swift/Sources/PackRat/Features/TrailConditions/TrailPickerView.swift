@@ -52,7 +52,11 @@ struct ReportTrailPickerView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        #if os(macOS)
+        .sheetSearchField(text: $query, prompt: "Search trails")
+        #else
         .searchable(text: $query, prompt: "Search trails")
+        #endif
         .task { location.start() }
         .task {
             try? await Task.sleep(for: .seconds(6))

@@ -199,6 +199,26 @@ struct WeatherView: View {
                     // draws a disclosure caret, and the card is already a
                     // self-evident tap target. Apple's Weather list has no
                     // chevron either.
+                    HStack(spacing: 10) {
+                    #if os(macOS)
+                    // macOS has no edit mode, so Edit List draws its own
+                    // remove buttons; reordering is drag and drop, which a Mac
+                    // list supports at all times.
+                    if isEditing {
+                        Button {
+                            withAnimation { viewModel.removeLocation(location) }
+                        } label: {
+                            Image(systemName: "minus.circle.fill")
+                                .font(.title2)
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, .red)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Remove \(location.name)")
+                        .accessibilityIdentifier("weather_remove_\(location.id)")
+                        .transition(.move(edge: .leading).combined(with: .opacity))
+                    }
+                    #endif
                     Button {
                         openedFromSearch = false
                         selectedLocation = location
@@ -214,6 +234,13 @@ struct WeatherView: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .disabled(isEditing)
+                    }
+                    .contextMenu {
+                        Button("Remove", systemImage: "trash", role: .destructive) {
+                            withAnimation { viewModel.removeLocation(location) }
+                        }
+                    }
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
@@ -253,6 +280,9 @@ struct WeatherView: View {
             // background it is actually drawn on.
             .environment(\.colorScheme, .dark)
             .userRefreshable { await viewModel.refreshAllLocationSummaries() }
+            .onChange(of: viewModel.savedLocations.isEmpty) { _, isEmpty in
+                if isEmpty { isEditing = false }
+            }
         }
     }
 
