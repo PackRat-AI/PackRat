@@ -213,6 +213,7 @@ struct SeasonSuggestionsView: View {
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
             }
             .padding(20)
@@ -368,7 +369,13 @@ private struct SeasonSuggestionRow: View {
                     }
                 }
                 .padding(.top, 2)
+                #if os(macOS)
+                // A slide from the top draws the items over the cards above
+                // while the stack grows; a fade stays inside its own card.
+                .transition(.opacity)
+                #else
                 .transition(.opacity.combined(with: .move(edge: .top)))
+                #endif
             }
 
             packButton
