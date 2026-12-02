@@ -4,7 +4,9 @@ import {
   buildPackItemInput,
   describeAddedItem,
   listUserPacksFromStore,
+  packNotFound,
   prepareAddItemToPack,
+  resolvePackRef,
 } from '../chatPackTools';
 
 function storePack(overrides: { id: string; name: string; deleted?: boolean }): PackInStore {
@@ -50,6 +52,52 @@ describe('listUserPacksFromStore', () => {
     const result = listUserPacksFromStore({ packs, nameQuery: 'Patagonia' });
 
     expect(result).toEqual({ success: true, data: [] });
+  });
+});
+
+describe('resolvePackRef', () => {
+  const trail = storePack({ id: 'p4', name: 'Enchantments Overnighter' });
+  const withTrail = { ...packs, p4: trail };
+
+  it('returns the pack when the ref is its id', () => {
+    expect(resolvePackRef({ packs: withTrail, ref: 'p4' })).toBe(trail);
+  });
+
+  it('falls back to a slug of the pack name when the model invents an id', () => {
+    expect(resolvePackRef({ packs: withTrail, ref: 'enchantments-overnighter' })).toBe(trail);
+  });
+
+  it('matches the pack name case-insensitively', () => {
+    expect(resolvePackRef({ packs: withTrail, ref: 'ENCHANTMENTS overnighter' })).toBe(trail);
+  });
+
+  it('refuses to pick when more than one live pack shares the name', () => {
+    const dupes = { ...withTrail, p5: storePack({ id: 'p5', name: 'Enchantments  Overnighter' }) };
+    expect(resolvePackRef({ packs: dupes, ref: 'enchantments-overnighter' })).toBeUndefined();
+  });
+
+  it('ignores soft-deleted packs by id and by name', () => {
+    expect(resolvePackRef({ packs, ref: 'p3' })).toBeUndefined();
+    expect(resolvePackRef({ packs, ref: 'archived-trip' })).toBeUndefined();
+  });
+
+  it('returns undefined when nothing matches', () => {
+    expect(resolvePackRef({ packs, ref: 'patagonia' })).toBeUndefined();
+    expect(resolvePackRef({ packs, ref: '---' })).toBeUndefined();
+  });
+});
+
+describe('packNotFound', () => {
+  it('hands the model every live pack id and name so it can retry', () => {
+    expect(packNotFound({ packs, ref: 'patagonia' })).toEqual({
+      success: false,
+      error:
+        'No pack matches "patagonia". Retry with the id of the matching pack from availablePacks.',
+      availablePacks: [
+        { id: 'p1', name: 'Japan Trip' },
+        { id: 'p2', name: 'Ski Weekend' },
+      ],
+    });
   });
 });
 
@@ -118,6 +166,26 @@ describe('buildPackItemInput', () => {
 });
 
 describe('prepareAddItemToPack', () => {
+  it('returns the live pack list when the pack cannot be resolved', () => {
+    const result = prepareAddItemToPack({
+      packs,
+      input: { packId: 'enchantments', name: 'T-shirt' },
+    });
+
+    expect(result).toEqual(packNotFound({ packs, ref: 'enchantments' }));
+  });
+
+  it('resolves a pack passed by name instead of id', () => {
+    const result = prepareAddItemToPack({
+      packs,
+      input: { packId: 'japan-trip', name: 'T-shirt' },
+    });
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.pack.id).toBe('p1');
+  });
+
   it('resolves the pack and builds the item payload', () => {
     const result = prepareAddItemToPack({
       packs,
@@ -128,14 +196,6 @@ describe('prepareAddItemToPack', () => {
     if (!result.success) return;
     expect(result.data.pack.name).toBe('Japan Trip');
     expect(result.data.itemData).toMatchObject({ name: 'T-shirt', weight: 150, quantity: 1 });
-  });
-
-  it('refuses an unknown pack id and tells the model how to recover', () => {
-    const result = prepareAddItemToPack({ packs, input: { packId: 'nope', name: 'T-shirt' } });
-
-    expect(result.success).toBe(false);
-    if (result.success) return;
-    expect(result.error).toContain('listUserPacks');
   });
 
   it('refuses a soft-deleted pack', () => {
