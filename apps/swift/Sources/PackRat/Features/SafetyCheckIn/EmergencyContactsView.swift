@@ -12,7 +12,6 @@ struct EmergencyContactsView: View {
 
     private var store = SafetyCheckInStore.shared
     @State private var editing: ContactDraft?
-    @State private var errorMessage: String?
 
     var body: some View {
         List {
@@ -80,11 +79,6 @@ struct EmergencyContactsView: View {
         .sheet(item: $editing) { draft in
             EmergencyContactForm(draft: draft)
         }
-        .alert("Couldn't Remove Contact", isPresented: .constant(errorMessage != nil)) {
-            Button("OK") { errorMessage = nil }
-        } message: {
-            Text(errorMessage ?? "")
-        }
         .task { await store.loadContacts() }
         .userRefreshable { await store.loadContacts() }
     }
@@ -109,6 +103,12 @@ struct EmergencyContactsView: View {
                 Text(contact.reachableAt)
                     .font(.subheadline)
                     .foregroundStyle(contact.canBeNotified ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
+                if store.waitingContactIds.contains(contact.id) {
+                    Label("Waiting for signal", systemImage: "icloud.slash")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("emergency_contact_waiting_\(contact.name)")
+                }
             }
             Spacer()
             Image(systemName: "chevron.right")
@@ -120,13 +120,7 @@ struct EmergencyContactsView: View {
     }
 
     private func delete(_ contact: EmergencyContact) {
-        UserAction.start {
-            do {
-                try await store.deleteContact(contact.id)
-            } catch {
-                errorMessage = "Check your connection and try again."
-            }
-        }
+        store.deleteContact(contact.id)
     }
 }
 
@@ -153,8 +147,6 @@ struct ContactDraft: Identifiable {
 struct EmergencyContactForm: View {
     @State var draft: ContactDraft
     @Environment(\.dismiss) private var dismiss
-    @State private var isSaving = false
-    @State private var errorMessage: String?
     @State private var showingPicker = false
     private var store = SafetyCheckInStore.shared
 
@@ -219,9 +211,6 @@ struct EmergencyContactForm: View {
                 } footer: {
                     Text("Your default contact is selected each time you start a trip.")
                 }
-                if let errorMessage {
-                    Section { Text(errorMessage).foregroundStyle(.red) }
-                }
             }
             .packRatFormStyle()
             .navigationTitle(draft.existingId == nil ? "New Contact" : "Edit Contact")
@@ -231,13 +220,9 @@ struct EmergencyContactForm: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    if isSaving {
-                        ProgressView().toolbarSpinnerSize()
-                    } else {
-                        Button("Save", action: save)
-                            .disabled(!canSave)
-                            .accessibilityIdentifier("emergency_contact_save")
-                    }
+                    Button("Save", action: save)
+                        .disabled(!canSave)
+                        .accessibilityIdentifier("emergency_contact_save")
                 }
             }
             #if os(iOS)
@@ -255,25 +240,16 @@ struct EmergencyContactForm: View {
     }
 
     private func save() {
-        isSaving = true
-        errorMessage = nil
         let name = draft.name.trimmingCharacters(in: .whitespaces)
         // Phone isn't edited here; an existing number is kept as is.
         let phone = draft.phone.isEmpty ? nil : draft.phone
         let email = trimmedEmail.isEmpty ? nil : trimmedEmail
-        UserAction.start {
-            defer { isSaving = false }
-            do {
-                if let id = draft.existingId {
-                    try await store.updateContact(id, name: name, phone: phone, email: email, isDefault: draft.isDefault)
-                } else {
-                    try await store.addContact(name: name, phone: phone, email: email, isDefault: draft.isDefault)
-                }
-                dismiss()
-            } catch {
-                errorMessage = "Couldn't save. Check your connection and try again."
-            }
+        if let id = draft.existingId {
+            store.updateContact(id, name: name, phone: phone, email: email, isDefault: draft.isDefault)
+        } else {
+            store.addContact(name: name, phone: phone, email: email, isDefault: draft.isDefault)
         }
+        dismiss()
     }
 }
 

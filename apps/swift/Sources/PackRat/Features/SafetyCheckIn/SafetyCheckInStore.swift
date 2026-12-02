@@ -65,9 +65,19 @@ final class SafetyCheckInStore {
 
     // MARK: - Contacts
 
+    /// Contacts changed on this device that PackRat hasn't received yet.
+    var waitingContactIds: Set<String> {
+        Set(queue.compactMap { operation in
+            if case .deleteContact = operation { return nil }
+            return operation.contactId
+        })
+    }
+
     func loadContacts() async {
         do {
-            contacts = try await service.listContacts()
+            let server = try await service.listContacts()
+            // Changes still waiting for signal stay on top of the server's list.
+            contacts = Self.overlay(queue, on: server)
             contactsLoaded = true
             persist()
         } catch {
@@ -76,7 +86,9 @@ final class SafetyCheckInStore {
         }
     }
 
-    func addContact(name: String, phone: String?, email: String?, isDefault: Bool) async throws {
+    /// Contacts are local-first like check-ins: the change shows at once and
+    /// the write waits in the queue, ahead of any check-in that names them.
+    func addContact(name: String, phone: String?, email: String?, isDefault: Bool) {
         let request = CreateEmergencyContactRequest(
             id: UUID().uuidString.lowercased(),
             name: name,
@@ -84,38 +96,68 @@ final class SafetyCheckInStore {
             email: email,
             isDefault: isDefault || contacts.isEmpty
         )
-        let created = try await capture("addContact") { try await self.service.createContact(request) }
-        applyContact(created)
+        contacts = Self.applying(.addContact(request), to: contacts)
+        enqueue(.addContact(request))
     }
 
-    func updateContact(_ id: String, name: String, phone: String?, email: String?, isDefault: Bool) async throws {
+    func updateContact(_ id: String, name: String, phone: String?, email: String?, isDefault: Bool) {
         let request = UpdateEmergencyContactRequest(name: name, phone: phone, email: email, isDefault: isDefault)
-        let updated = try await capture("updateContact") { try await self.service.updateContact(id, request) }
-        applyContact(updated)
+        contacts = Self.applying(.updateContact(contactId: id, request), to: contacts)
+        enqueue(.updateContact(contactId: id, request))
     }
 
-    func deleteContact(_ id: String) async throws {
-        try await capture("deleteContact") { try await self.service.deleteContact(id) }
-        contacts.removeAll { $0.id == id }
-        persist()
-    }
-
-    private func applyContact(_ contact: EmergencyContact) {
-        if contact.isDefault {
-            contacts = contacts.map { existing in
-                guard existing.isDefault, existing.id != contact.id else { return existing }
-                return EmergencyContact(
-                    id: existing.id, name: existing.name, phone: existing.phone,
-                    email: existing.email, isDefault: false
-                )
-            }
+    func deleteContact(_ id: String) {
+        contacts = Self.applying(.deleteContact(contactId: id), to: contacts)
+        // A contact PackRat never received is simply forgotten.
+        let neverSent = queue.indices.contains { index in
+            guard case .addContact(let request) = queue[index], request.id == id else { return false }
+            return !(isFlushing && index == 0)
         }
-        if let idx = contacts.firstIndex(where: { $0.id == contact.id }) {
-            contacts[idx] = contact
+        if neverSent {
+            let inFlight = isFlushing ? queue.first : nil
+            queue.removeAll { $0.contactId == id && $0 != inFlight }
+            persist()
         } else {
-            contacts.append(contact)
+            enqueue(.deleteContact(contactId: id))
         }
-        persist()
+    }
+
+    /// Replays queued contact writes on top of `contacts`, in order.
+    static func overlay(_ queue: [PendingSafetyOperation], on contacts: [EmergencyContact]) -> [EmergencyContact] {
+        queue.reduce(contacts) { applying($1, to: $0) }
+    }
+
+    static func applying(_ operation: PendingSafetyOperation, to contacts: [EmergencyContact]) -> [EmergencyContact] {
+        let changed: EmergencyContact
+        switch operation {
+        case .addContact(let request):
+            changed = EmergencyContact(
+                id: request.id, name: request.name, phone: request.phone,
+                email: request.email, isDefault: request.isDefault
+            )
+        case .updateContact(let id, let request):
+            changed = EmergencyContact(
+                id: id, name: request.name, phone: request.phone,
+                email: request.email, isDefault: request.isDefault
+            )
+        case .deleteContact(let id):
+            return contacts.filter { $0.id != id }
+        case .start, .extend, .end, .locations:
+            return contacts
+        }
+        var result = contacts.map { existing in
+            guard changed.isDefault, existing.isDefault, existing.id != changed.id else { return existing }
+            return EmergencyContact(
+                id: existing.id, name: existing.name, phone: existing.phone,
+                email: existing.email, isDefault: false
+            )
+        }
+        if let idx = result.firstIndex(where: { $0.id == changed.id }) {
+            result[idx] = changed
+        } else if case .addContact = operation {
+            result.append(changed)
+        }
+        return result
     }
 
     // MARK: - Check-in lifecycle
@@ -232,7 +274,7 @@ final class SafetyCheckInStore {
     /// Pulls the server's view of a trip's check-in, e.g. whether the overdue
     /// alert has gone out, or a check-in started on another device.
     func refresh(tripId: String, tripName: String) async {
-        guard queue.allSatisfy({ $0.checkInId != active[tripId]?.id }) else { return }
+        if let id = active[tripId]?.id, queue.contains(where: { $0.checkInId == id }) { return }
         let remote: SafetyCheckInResponse?
         do {
             remote = try await service.activeCheckIn(tripId: tripId)
@@ -303,9 +345,14 @@ final class SafetyCheckInStore {
             } catch {
                 SentrySDK.capture(error: error) { scope in
                     scope.setTag(value: "safetyCheckIn", key: "feature")
-                    scope.setExtra(value: operation.checkInId, key: "checkInId")
+                    scope.setExtra(value: operation.checkInId ?? "", key: "checkInId")
+                    scope.setExtra(value: operation.contactId ?? "", key: "contactId")
                 }
                 queue.removeFirst()
+                if operation.contactId != nil {
+                    // The list showed a change PackRat refused; take its word.
+                    Task { await loadContacts() }
+                }
                 if case .start(let tripId, let request) = operation {
                     // Nothing else for this check-in can land without its start.
                     queue.removeAll { $0.checkInId == request.id }
@@ -331,6 +378,18 @@ final class SafetyCheckInStore {
             _ = try await service.end(checkInId: id, outcome: outcome, at: date)
         case .locations(let id, let inputs):
             try await service.uploadLocations(checkInId: id, inputs)
+        // The list already shows the change, and a later queued edit may
+        // supersede the server's reply, so the reply isn't applied.
+        case .addContact(let request):
+            _ = try await service.createContact(request)
+        case .updateContact(let id, let request):
+            _ = try await service.updateContact(id, request)
+        case .deleteContact(let id):
+            do {
+                try await service.deleteContact(id)
+            } catch PackRatError.notFound {
+                // Already gone, e.g. removed on another device.
+            }
         }
     }
 
@@ -443,18 +502,6 @@ final class SafetyCheckInStore {
         load(.empty)
         accounts = [:]
         if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
-    }
-
-    private func capture<T>(_ action: String, _ body: () async throws -> T) async throws -> T {
-        do {
-            return try await body()
-        } catch {
-            SentrySDK.capture(error: error) { scope in
-                scope.setTag(value: "safetyCheckIn", key: "feature")
-                scope.setTag(value: action, key: "action")
-            }
-            throw error
-        }
     }
 }
 
