@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+---
+# Skip the first-launch intro if it is showing. The intro appears once per install,
+# so it shows again after clearState. Waits for either the intro or the sign-in
+# screen first, so a slow first render cannot slip past the check.
+- extendedWaitUntil:
+    visible:
+      id: "intro:skip|sign-in-email-button"
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: "intro:skip"
+    commands:
+      - tapOn:
+          id: "intro:skip"
+      - waitForAnimationToEnd
