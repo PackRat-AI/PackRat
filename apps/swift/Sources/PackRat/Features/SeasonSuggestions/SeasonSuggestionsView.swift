@@ -64,6 +64,9 @@ struct SeasonSuggestionsView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
     /// Suggestion name → the pack made from it, so its button becomes View Pack.
     @State private var createdPackIds: [String: String] = [:]
     @State private var creatingSuggestion: String?
@@ -246,10 +249,16 @@ struct SeasonSuggestionsView: View {
         }
     }
 
+    /// On a Mac the pack opens in its own window so the suggestions stay put;
+    /// on iPhone there's no room for both, so the sheet closes onto the pack.
     private func openPack(_ id: String) {
+        #if os(macOS)
+        openWindow(id: "pack", value: id)
+        #else
         appState.navItem = .packs
         appState.selectedPackId = id
         dismiss()
+        #endif
     }
 
     private func seasonSymbol(_ season: String) -> String {
