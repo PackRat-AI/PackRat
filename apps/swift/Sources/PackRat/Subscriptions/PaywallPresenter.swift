@@ -33,7 +33,7 @@ private struct PaywallPresenter: ViewModifier {
                 // nothing has been committed yet.
                 if isLoading {
                     ZStack {
-                        Color.black.opacity(0.12)
+                        Color.black.opacity(0.12).ignoresSafeArea()
                         ProgressView()
                             .controlSize(.large)
                             .padding(22)
