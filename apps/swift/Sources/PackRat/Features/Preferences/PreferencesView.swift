@@ -64,6 +64,9 @@ struct PreferencesView: View {
 
     @State private var showingClearDataConfirm = false
     #if os(macOS)
+    /// Wide enough that every tab fits in the toolbar. Narrower, the last tabs
+    /// spill into a ">>" overflow menu, where macOS shows them disabled.
+    private static let settingsTabWidth: CGFloat = 680
     @State private var settingsTab: SettingsTab = .sync
     #endif
     /// Owned here, at the screen root, so the paywall presents reliably —
@@ -87,41 +90,41 @@ struct PreferencesView: View {
         // windows do, instead of one fixed size for every tab.
         TabView(selection: $settingsTab) {
             syncTab
-                .frame(width: 500, height: 320)
+                .frame(width: Self.settingsTabWidth, height: 320)
                 .tabItem { Label("Sync", systemImage: "arrow.triangle.2.circlepath") }
                 .tag(SettingsTab.sync)
             unitsTab
-                .frame(width: 500, height: 340)
+                .frame(width: Self.settingsTabWidth, height: 340)
                 .tabItem { Label("Units", systemImage: "scalemass") }
                 .tag(SettingsTab.units)
             notificationsTab
-                .frame(width: 500, height: 420)
+                .frame(width: Self.settingsTabWidth, height: 420)
                 .tabItem { Label("Notifications", systemImage: "bell.badge") }
                 .tag(SettingsTab.notifications)
             if SafetyCheckInStore.isEnabled {
                 // Shown in place, not behind a link: a navigation stack in a
                 // Settings tab puts its back button in the tab bar.
                 EmergencyContactsView()
-                    .frame(width: 500, height: 420)
+                    .frame(width: Self.settingsTabWidth, height: 420)
                     .tabItem { Label("Emergency Contacts", systemImage: "shield.lefthalf.filled") }
                     .tag(SettingsTab.emergencyContacts)
             }
             if showsCommunity {
                 communityTab
-                    .frame(width: 500, height: 480)
+                    .frame(width: Self.settingsTabWidth, height: 480)
                     .tabItem { Label("Community", systemImage: "person.2") }
                     .tag(SettingsTab.community)
             }
-            advancedTab
-                .frame(width: 500, height: 360)
-                .tabItem { Label("Advanced", systemImage: "wrench.and.screwdriver") }
-                .tag(SettingsTab.advanced)
             if ChatViewModel.isOnDeviceOffered {
                 NavigationStack { OnDeviceAISettingsView() }
-                    .frame(width: 500, height: 420)
+                    .frame(width: Self.settingsTabWidth, height: 420)
                     .tabItem { Label("On-device AI", systemImage: "cpu") }
                     .tag(SettingsTab.onDeviceAI)
             }
+            advancedTab
+                .frame(width: Self.settingsTabWidth, height: 360)
+                .tabItem { Label("Advanced", systemImage: "wrench.and.screwdriver") }
+                .tag(SettingsTab.advanced)
         }
         .clearDataConfirmation(isPresented: $showingClearDataConfirm, onConfirm: clearAppData)
         .hostsPaywall(paywallTrigger)
