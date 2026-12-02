@@ -44,7 +44,13 @@ struct EarlyAccessGate<Gated: View>: View {
                     // paywall leaves the viewer here rather than bouncing them
                     // to another section.
                     lockedView
+                        #if !os(macOS)
+                        // On a Mac the locked screen is the screen, like any
+                        // other section: nothing opens over the window on
+                        // arrival. Opening a sheet or alert while the column
+                        // was still settling knocked the sidebar out of place.
                         .onAppear { isPaywallPresented = true }
+                        #endif
                         // A toolbar action of its own: on a Mac a column with
                         // no toolbar items collapses the window's toolbar,
                         // which pulls the sidebar up under the window controls.
