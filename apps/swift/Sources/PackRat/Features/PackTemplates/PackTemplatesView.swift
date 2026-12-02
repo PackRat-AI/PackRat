@@ -163,7 +163,8 @@ struct PackTemplatesListView: View {
             .font(.title2.bold())
             .foregroundStyle(.primary)
             .textCase(nil)
-            .padding(.top, 8)
+            .padding(.top, 20)
+            .padding(.bottom, 4)
     }
 
     private var mineEmptyState: some View {
@@ -478,6 +479,7 @@ struct PackTemplateDetailView: View {
                         .padding(.horizontal)
                 }
 
+
                 HStack(spacing: 10) {
                     if currentTemplate.isOfficial {
                         Label("Official", systemImage: "checkmark.seal.fill")
@@ -518,6 +520,7 @@ struct PackTemplateDetailView: View {
                     .padding(.horizontal)
                 }
             }
+            .padding(.top, 16)
             .padding(.bottom)
             .readableWidth()
         }

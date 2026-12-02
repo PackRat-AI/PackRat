@@ -915,12 +915,14 @@ struct PeakPickerView: View {
             Section {
                 Button("Enter a Peak by Hand", systemImage: "pencil") { typing = true }
                     .accessibilityIdentifier("peak_picker_by_hand")
+                    .listRowSeparator(.hidden)
             }
 
             switch state {
             case .loading:
                 HStack { Spacer(); ProgressView("Finding peaks…"); Spacer() }
                     .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             case .failed(let message):
                 VStack(alignment: .leading, spacing: 8) {
                     Text(message).foregroundStyle(.secondary)

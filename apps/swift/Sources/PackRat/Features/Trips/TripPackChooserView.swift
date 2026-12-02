@@ -30,6 +30,7 @@ struct TripPackChooserView: View {
                     Label("New Pack", systemImage: "plus.circle.fill")
                 }
                 .accessibilityIdentifier("trip_pack_new")
+                .listRowSeparator(.hidden)
             }
 
             Section {

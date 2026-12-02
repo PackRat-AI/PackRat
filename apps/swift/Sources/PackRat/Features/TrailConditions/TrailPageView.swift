@@ -55,6 +55,11 @@ struct TrailPageView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .trailReportActionDialogs(reportActions)
+        .navigationDestination(for: TrailPageReportRoute.self) { route in
+            if let item = reports?.first(where: { $0.id == route.id }) {
+                TrailConditionDetailView(report: item.report, authorName: item.authorName, showsTrailLink: false)
+            }
+        }
         .task(id: trail.id) { await load() }
         .userRefreshable { await load() }
         .sheet(isPresented: $showingSubmit) {
@@ -124,9 +129,7 @@ struct TrailPageView: View {
         if let reports = visibleReports {
             if let latest = reports.first {
                 sectionTitle("Latest")
-                NavigationLink {
-                    TrailConditionDetailView(report: latest.report, authorName: latest.authorName, showsTrailLink: false)
-                } label: {
+                NavigationLink(value: TrailPageReportRoute(id: latest.id)) {
                     LatestReportCard(item: latest)
                 }
                 .buttonStyle(.plain)
@@ -141,9 +144,7 @@ struct TrailPageView: View {
                     VStack(spacing: 0) {
                         ForEach(Array(earlier.enumerated()), id: \.element.id) { index, item in
                             if index > 0 { Divider().padding(.leading, 56) }
-                            NavigationLink {
-                                TrailConditionDetailView(report: item.report, authorName: item.authorName, showsTrailLink: false)
-                            } label: {
+                            NavigationLink(value: TrailPageReportRoute(id: item.id)) {
                                 TripConditionRow(item: item, showsTrail: false)
                             }
                             .buttonStyle(.plain)
@@ -231,6 +232,11 @@ struct TrailPageView: View {
             detail = fresh
         }
     }
+}
+
+/// A report opened from the trail page, by id, resolved from the page's list.
+struct TrailPageReportRoute: Hashable {
+    let id: String
 }
 
 // MARK: - Latest report

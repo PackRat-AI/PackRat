@@ -327,6 +327,7 @@ struct TrailConditionDetailView: View {
             }
         }
         .trailReportActionDialogs(actions, onHidden: close)
+        .modifier(TrailPageDestination(isEnabled: showsTrailLink))
         .task(id: report.id) {
             // Opened from anywhere counts as read, so the trip it's on loses its marker.
             await TrailReportUnreadStore.shared.markRead([report.id])
@@ -513,9 +514,9 @@ struct TrailConditionDetailView: View {
     @ViewBuilder
     private var placeSection: some View {
         if showsTrailLink, let trailId = report.trailId {
-            NavigationLink {
-                TrailPageView(trail: TrailSummary(id: trailId, name: report.trailName))
-            } label: {
+            // Value-based: a view-based link rebuilt its trail page on every
+            // render and, on a Mac, locked the report into a render loop.
+            NavigationLink(value: TrailPageRoute(trail: TrailSummary(id: trailId, name: report.trailName))) {
                 HStack(spacing: 12) {
                     Image(systemName: "figure.hiking")
                         .font(.callout.weight(.semibold))
@@ -954,5 +955,27 @@ private struct WrappingStack: Layout {
         }
         if !row.indices.isEmpty { rows.append(row) }
         return rows
+    }
+}
+
+/// Opens a trail's page from a report. Value-based so the page is built only
+/// when pushed.
+struct TrailPageRoute: Hashable {
+    let trail: TrailSummary
+}
+
+/// Registers the trail page destination only where a report links to it; the
+/// trail page's own reports don't, so it is never registered twice in a stack.
+private struct TrailPageDestination: ViewModifier {
+    let isEnabled: Bool
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content.navigationDestination(for: TrailPageRoute.self) { route in
+                TrailPageView(trail: route.trail)
+            }
+        } else {
+            content
+        }
     }
 }

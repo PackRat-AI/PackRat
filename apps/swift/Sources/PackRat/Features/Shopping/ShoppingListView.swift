@@ -96,6 +96,7 @@ struct ShoppingListView: View {
                                 Button("Clear", role: .destructive) { clearPurchased() }
                                     .buttonStyle(.borderless)
                                     .font(.caption)
+                                    .padding(.trailing, 12)
                                     .accessibilityIdentifier("shopping_clear_purchased")
                             }
                         }
@@ -193,7 +194,7 @@ struct ShoppingListView: View {
     }
 
     private func row(for item: ShoppingItem) -> some View {
-        ShoppingItemRow(item: item)
+        ShoppingItemRow(item: item, isSelected: selection == item.id) { editingItem = item }
             .tag(item.id)
             .swipeActions(edge: .trailing) {
                 Button("Delete", systemImage: "trash", role: .destructive) { pendingDeletion = item }
@@ -242,6 +243,18 @@ extension ShoppingItem {
 
 private struct ShoppingItemRow: View {
     @Bindable var item: ShoppingItem
+    var isSelected = false
+    let onEdit: () -> Void
+
+    @State private var isHovering = false
+
+    /// Category and notes on one quiet line under the name.
+    private var detailLine: String? {
+        let parts = [item.category, item.notes?.trimmingCharacters(in: .whitespacesAndNewlines)]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -261,14 +274,8 @@ private struct ShoppingItemRow: View {
                     .strikethrough(item.isPurchased)
                     .foregroundStyle(item.isPurchased ? .secondary : .primary)
                     .lineLimit(2)
-                if let cat = item.category {
-                    Label(cat, systemImage: "tag")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                if let notes = item.notes, !notes.isEmpty {
-                    Text(notes)
+                if let detailLine {
+                    Text(detailLine)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
@@ -281,9 +288,24 @@ private struct ShoppingItemRow: View {
                     .font(.callout.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
+
+            // The way in to edit, shown the way Reminders shows its info
+            // button: on hover or selection on a Mac, always on a phone.
+            Button(action: onEdit) {
+                Image(systemName: "info.circle")
+                    .font(.title3)
+                    .foregroundStyle(isSelected ? Color.primary : Color.accentColor)
+            }
+            .buttonStyle(.plain)
+            .help("Edit item")
+            .accessibilityLabel("Edit \(item.name)")
+            #if os(macOS)
+            .opacity(isHovering || isSelected ? 1 : 0)
+            #endif
         }
         .padding(.vertical, 4)
         .contentShape(Rectangle())
+        .onHover { isHovering = $0 }
     }
 }
 
