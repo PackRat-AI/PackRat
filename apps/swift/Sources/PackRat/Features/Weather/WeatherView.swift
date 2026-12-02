@@ -37,6 +37,9 @@ struct WeatherView: View {
                 locationList
             }
         }
+        .onChange(of: viewModel.savedLocations.isEmpty) { _, isEmpty in
+            if isEmpty { isEditing = false }
+        }
         .navigationTitle("Weather")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.large)
@@ -280,9 +283,6 @@ struct WeatherView: View {
             // background it is actually drawn on.
             .environment(\.colorScheme, .dark)
             .userRefreshable { await viewModel.refreshAllLocationSummaries() }
-            .onChange(of: viewModel.savedLocations.isEmpty) { _, isEmpty in
-                if isEmpty { isEditing = false }
-            }
         }
     }
 

@@ -77,7 +77,11 @@ struct LocationSearchView: View {
                             placement: .navigationBarDrawer(displayMode: .always),
                             prompt: "Search for a place")
                 #else
-                .sheetSearchField(text: $query, prompt: "Search for a place") {
+                .sheetSearchField(
+                    text: $query,
+                    prompt: "Search for a place",
+                    onActivate: { isSearchPresented = !query.isEmpty }
+                ) {
                     if let first = results.first { pick(first) }
                 }
                 .onChange(of: query) { isSearchPresented = !query.isEmpty }

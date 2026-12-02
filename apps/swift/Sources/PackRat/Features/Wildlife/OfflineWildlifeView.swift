@@ -234,6 +234,9 @@ struct OfflineWildlifeView: View {
                                             .foregroundStyle(.secondary)
                                     }
                                     Spacer(minLength: 12)
+                                    Label(result.source.displayName, systemImage: result.source.symbolName)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
                                     IdentificationConfidenceLabel(confidence: result.confidence, isTopResult: false)
                                     DangerBadge(level: result.species.dangerLevel)
                                     Image(systemName: "chevron.right")

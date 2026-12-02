@@ -11,10 +11,17 @@ extension View {
         text: Binding<String>,
         prompt: String,
         focusOnAppear: Bool = true,
+        onActivate: (() -> Void)? = nil,
         onSubmit: (() -> Void)? = nil
     ) -> some View {
         safeAreaInset(edge: .top, spacing: 0) {
-            SheetSearchField(text: text, prompt: prompt, focusOnAppear: focusOnAppear, onSubmit: onSubmit)
+            SheetSearchField(
+                text: text,
+                prompt: prompt,
+                focusOnAppear: focusOnAppear,
+                onActivate: onActivate,
+                onSubmit: onSubmit
+            )
         }
     }
 }
@@ -23,6 +30,7 @@ private struct SheetSearchField: View {
     @Binding var text: String
     let prompt: String
     let focusOnAppear: Bool
+    let onActivate: (() -> Void)?
     let onSubmit: (() -> Void)?
 
     @FocusState private var isFocused: Bool
@@ -37,6 +45,12 @@ private struct SheetSearchField: View {
                     .textFieldStyle(.plain)
                     .focused($isFocused)
                     .onSubmit { onSubmit?() }
+                    // A click into a field that already has focus changes no
+                    // focus state, so the tap is reported too.
+                    .simultaneousGesture(TapGesture().onEnded { onActivate?() })
+                    .onChange(of: isFocused) { _, focused in
+                        if focused { onActivate?() }
+                    }
                     .accessibilityIdentifier("sheet_search_field")
                 if !text.isEmpty {
                     Button {

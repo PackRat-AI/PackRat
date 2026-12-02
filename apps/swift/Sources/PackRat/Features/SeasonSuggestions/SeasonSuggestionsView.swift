@@ -108,6 +108,7 @@ struct SeasonSuggestionsView: View {
                         Button("New Search") {
                             viewModel.hasLoaded = false
                             viewModel.suggestions = []
+                            createdPackIds = [:]
                         }
                     }
                 }

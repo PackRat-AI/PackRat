@@ -58,6 +58,12 @@ struct TrailPageView: View {
         .navigationDestination(for: TrailPageReportRoute.self) { route in
             if let item = reports?.first(where: { $0.id == route.id }) {
                 TrailConditionDetailView(report: item.report, authorName: item.authorName, showsTrailLink: false)
+            } else {
+                ContentUnavailableView(
+                    "Report Unavailable",
+                    systemImage: "exclamationmark.bubble",
+                    description: Text("This report has been removed.")
+                )
             }
         }
         .task(id: trail.id) { await load() }

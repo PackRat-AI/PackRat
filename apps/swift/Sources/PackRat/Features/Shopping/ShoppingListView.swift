@@ -228,7 +228,7 @@ struct ShoppingListView: View {
 
     private func clearPurchased() {
         withAnimation {
-            items.filter(\.isPurchased).forEach { modelContext.delete($0) }
+            purchased.forEach { modelContext.delete($0) }
         }
     }
 }
