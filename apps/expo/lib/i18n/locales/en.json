@@ -1271,7 +1271,7 @@
       "gearInventory": "Gear Inventory",
       "inInventory": "This is already in your gear, so the pack uses your own item.",
       "addToInventory": "Add to my Gear Inventory",
-      "addToInventoryBody": "Keeps one record of it for every pack.",
+      "addToInventoryBody": "Track it with the rest of the gear you own.",
       "packNotFound": "That pack isn't available anymore."
     }
   },
@@ -2655,7 +2655,6 @@
     "categoryDialogMessage": "Choose a category or type a new one.",
     "newCategoryPlaceholder": "New category",
     "apply": "Apply",
-    "cancel": "Cancel",
     "detail": {
       "brand": "Brand",
       "weight": "Weight",
@@ -2671,9 +2670,7 @@
       "viewInCatalog": "View in Catalog",
       "details": "Details",
       "notFoundTitle": "This gear isn't in your inventory",
-      "notFoundBody": "It may have been deleted on another device.",
-      "deleteTitle": "Delete this gear?",
-      "deleteMessage": "Packs that carry it keep their own entry."
+      "notFoundBody": "It may have been deleted on another device."
     },
     "form": {
       "addTitle": "Add Gear",
@@ -2683,14 +2680,12 @@
       "brand": "Brand",
       "category": "Category",
       "weight": "Weight",
-      "unit": "Unit",
       "quantity": "Quantity",
       "purchasePrice": "Purchase price",
       "purchaseDate": "Purchase date",
       "setPurchaseDate": "Add a purchase date",
       "clearPurchaseDate": "Clear",
       "notes": "Notes",
-      "photo": "Photo",
       "takePhoto": "Take Photo",
       "choosePhoto": "Choose Photo",
       "removePhoto": "Remove Photo",
@@ -2762,8 +2757,6 @@
       "name": "Name",
       "dateAdded": "Date added"
     },
-    "lowestPrice": "{{price}} at {{seller}}",
-    "price": "{{price}}",
     "quantity": "×{{count}}",
     "markPurchased": "Mark {{name}} purchased",
     "markNotPurchased": "Mark {{name}} not purchased",
@@ -2827,7 +2820,6 @@
       "noResults": "Nothing in the catalog matches that.",
       "error": "The catalog search didn't load. Check your connection and try again."
     },
-    "alreadyOnList": "{{name}} is already on your Shopping List.",
     "addedToList": "Added {{name}} to your Shopping List.",
     "noMatchesBody": "Nothing on your list matches that search. Try a different word."
   }

@@ -24,7 +24,11 @@ import {
   useShoppingListMutations,
 } from 'expo-app/features/shopping-list/hooks/useShoppingList';
 import { findShoppingItemForCatalog } from 'expo-app/features/shopping-list/utils/shoppingList';
-import { ExtendedFab, StatsRow } from 'expo-app/features/trip-stats/components/StatsParts';
+import {
+  ExtendedFab,
+  FAB_CLEARANCE,
+  StatsRow,
+} from 'expo-app/features/trip-stats/components/StatsParts';
 import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
@@ -659,7 +663,11 @@ export function CatalogItemDetailScreen() {
           });
         }}
       />
-      <Snackbar ref={snackbarRef} testID={testIds.catalog.detailSnackbar} />
+      <Snackbar
+        ref={snackbarRef}
+        testID={testIds.catalog.detailSnackbar}
+        bottomOffset={FAB_CLEARANCE}
+      />
     </SafeAreaView>
   );
 }

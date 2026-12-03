@@ -9,7 +9,11 @@ import * as Sentry from '@sentry/react-native';
 import { Icon } from 'expo-app/components/Icon';
 import { formatPrice } from 'expo-app/features/gear/lib/format';
 import { MessageState } from 'expo-app/features/gear/screens/GearInventoryScreen';
-import { ExtendedFab, SearchField } from 'expo-app/features/trip-stats/components/StatsParts';
+import {
+  ExtendedFab,
+  FAB_CLEARANCE,
+  SearchField,
+} from 'expo-app/features/trip-stats/components/StatsParts';
 import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
@@ -304,7 +308,11 @@ export function ShoppingListScreen() {
           testID={testIds.shoppingList.addFab}
         />
       ) : null}
-      <Snackbar ref={snackbarRef} testID={testIds.shoppingList.snackbar} />
+      <Snackbar
+        ref={snackbarRef}
+        testID={testIds.shoppingList.snackbar}
+        bottomOffset={FAB_CLEARANCE}
+      />
     </SafeAreaView>
   );
 }

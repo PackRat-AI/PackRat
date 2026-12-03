@@ -11,7 +11,11 @@ import {
   type PickedPack,
 } from 'expo-app/features/packs/components/PackPickerSheet';
 import { useDetailedPacks } from 'expo-app/features/packs/hooks/useDetailedPacks';
-import { ExtendedFab, StatsRow } from 'expo-app/features/trip-stats/components/StatsParts';
+import {
+  ExtendedFab,
+  FAB_CLEARANCE,
+  StatsRow,
+} from 'expo-app/features/trip-stats/components/StatsParts';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { queueSnackbar } from 'expo-app/lib/pendingSnackbar';
@@ -311,7 +315,7 @@ export function GearItemDetailScreen() {
         checkedPackIds={new Set(item.packIds)}
         onSelect={(pack) => void addToPack(pack)}
       />
-      <Snackbar ref={snackbarRef} testID={testIds.gear.snackbar} />
+      <Snackbar ref={snackbarRef} testID={testIds.gear.snackbar} bottomOffset={FAB_CLEARANCE} />
     </SafeAreaView>
   );
 }

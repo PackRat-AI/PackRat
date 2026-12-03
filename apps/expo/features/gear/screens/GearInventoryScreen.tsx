@@ -14,7 +14,11 @@ import {
   PackPickerSheet,
   type PickedPack,
 } from 'expo-app/features/packs/components/PackPickerSheet';
-import { ExtendedFab, SearchField } from 'expo-app/features/trip-stats/components/StatsParts';
+import {
+  ExtendedFab,
+  FAB_CLEARANCE,
+  SearchField,
+} from 'expo-app/features/trip-stats/components/StatsParts';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { usePendingSnackbar } from 'expo-app/lib/pendingSnackbar';
@@ -405,7 +409,7 @@ export function GearInventoryScreen() {
         categories={allCategories}
         onChoose={(category) => void moveSelection(category)}
       />
-      <Snackbar ref={snackbarRef} testID={testIds.gear.snackbar} />
+      <Snackbar ref={snackbarRef} testID={testIds.gear.snackbar} bottomOffset={FAB_CLEARANCE} />
     </SafeAreaView>
   );
 }

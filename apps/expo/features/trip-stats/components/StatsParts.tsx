@@ -278,6 +278,9 @@ export function SearchField({
   );
 }
 
+/** Bottom offset that keeps a snackbar above the extended FAB (56dp + its 16dp margin). */
+export const FAB_CLEARANCE = 72;
+
 /**
  * Material 3 extended FAB for a screen's primary action: 56dp tall, 16dp corners, the primary
  * container colour at level-3 elevation, icon then label. Drawn in React Native because the
