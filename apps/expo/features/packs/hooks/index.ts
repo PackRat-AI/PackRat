@@ -24,3 +24,4 @@ export * from './useSeasonSuggestions';
 export * from './useUpdatePack';
 export * from './useUpdatePackItem';
 export * from './useUserPackItems';
+export * from './useWeightAnalysisPack';

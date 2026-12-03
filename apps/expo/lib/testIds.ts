@@ -20,6 +20,17 @@
  *   page.getByTestId(testIds.packs.nameInput)
  */
 export const testIds = Object.freeze({
+  weightAnalysis: Object.freeze({
+    screen: 'weight-analysis:screen',
+    empty: 'weight-analysis:empty',
+    baseWeight: 'weight-analysis:base-weight',
+    classChip: 'weight-analysis:class-chip',
+    includeToggle: 'weight-analysis:include-toggle',
+    categoryRow: (name: string) => `weight-analysis:category-${name}`,
+    heaviestRow: (id: string) => `weight-analysis:heaviest-${id}`,
+    categoryScreen: 'weight-analysis:category-screen',
+    packLink: 'weight-analysis:pack-link',
+  }),
   home: Object.freeze({
     greeting: 'home:greeting',
     section: (id: string) => `home:section-${id}`,

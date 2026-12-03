@@ -228,6 +228,36 @@
     "home": "Home",
     "feed": "Feed"
   },
+  "weightAnalysis": {
+    "title": "Weight Analysis",
+    "baseWeight": "Base weight",
+    "worn": "Worn",
+    "consumable": "Consumable",
+    "total": "Total",
+    "class": {
+      "superUltralight": "Super ultralight",
+      "ultralight": "Ultralight",
+      "lightweight": "Lightweight",
+      "traditional": "Traditional"
+    },
+    "classInfoTitle": "Base weight classes",
+    "classInfoLb": "Base weight is everything you carry except worn items, food, water and fuel. Super ultralight is under 5 lb, ultralight is under 10 lb, lightweight is under 20 lb, and anything heavier is traditional.",
+    "classInfoKg": "Base weight is everything you carry except worn items, food, water and fuel. Super ultralight is under 2.3 kg, ultralight is under 4.5 kg, lightweight is under 9 kg, and anything heavier is traditional.",
+    "classInfoHint": "Explains the base weight classes.",
+    "byCategory": "By category",
+    "includeWornAndConsumable": "Include worn and consumable items",
+    "noBaseGear": "Every item in this pack is worn or consumable. Turn on the switch to include them.",
+    "other": "Other",
+    "uncategorized": "Uncategorized",
+    "heaviestItems": "Heaviest items",
+    "quantityInCategory": "×{{quantity}} · {{category}}",
+    "emptyTitle": "No items yet",
+    "emptyBody": "Add items to this pack to see where its weight comes from.",
+    "addItem": "Add item",
+    "loadError": "This pack couldn't be loaded.",
+    "categoryEmpty": "This category has no items.",
+    "seeBreakdown": "Weight analysis"
+  },
   "home": {
     "greeting": {
       "morning": "Good morning",

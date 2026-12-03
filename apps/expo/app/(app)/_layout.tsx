@@ -199,7 +199,13 @@ export default function AppLayout() {
           />
         ))}
         <Stack.Screen
-          name="weight-analysis/[id]"
+          name="weight-analysis/[id]/index"
+          options={{
+            presentation: 'card',
+          }}
+        />
+        <Stack.Screen
+          name="weight-analysis/[id]/category"
           options={{
             presentation: 'card',
           }}
