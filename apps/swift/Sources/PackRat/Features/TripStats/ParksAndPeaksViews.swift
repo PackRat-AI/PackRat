@@ -173,6 +173,7 @@ struct ParksChecklistView: View {
                 Text("A trip counts when its location or route is inside the park. Boundaries from the National Park Service.")
             }
         }
+        .macReadableList()
         .searchable(text: $query, prompt: "Park or state")
         .overlay {
             if rows.isEmpty {
@@ -270,6 +271,7 @@ struct ParkDetailView: View {
                 }
             }
         }
+        .macReadableList()
         .navigationTitle(status?.park.name ?? "Park")
         .sheet(isPresented: $addingVisit) {
             DatedEntrySheet(title: "Add a Visit", dateLabel: "Visited on") { date in
@@ -442,6 +444,7 @@ struct PeaksListView: View {
                 }
             }
         }
+        .macReadableList()
         .overlay {
             if record.ascents.isEmpty {
                 ContentUnavailableView {
@@ -981,6 +984,7 @@ struct PeakPickerView: View {
                 Text("Peak data © OpenStreetMap contributors.")
             }
         }
+        .macReadableList()
         // Our own field pinned under the panel's title: the system search
         // field is glass, and glass on a glass panel over a map disappears.
         #if os(iOS)

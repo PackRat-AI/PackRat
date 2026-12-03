@@ -105,6 +105,7 @@ struct TrailsListView: View {
                 }
             }
         }
+        .macReadableList()
         .overlay {
             if record.isEmpty {
                 ContentUnavailableView {
@@ -215,6 +216,7 @@ struct WalkedTrailDetailView: View {
                 }
             }
         }
+        .macReadableList()
         .navigationTitle(walked?.trail.name ?? "Trail")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -332,6 +334,7 @@ struct TrailPickerView: View {
                     }
                 }
             }
+            .macReadableList()
             .overlay {
                 if state == .loading { ProgressView() }
             }
