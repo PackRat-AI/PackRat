@@ -312,11 +312,10 @@ struct SeasonSuggestionDetailView: View {
     @Bindable var viewModel: SeasonSuggestionsViewModel
 
     @Environment(AppState.self) private var appState
+    @Environment(AuthManager.self) private var authManager
     @Environment(\.modelContext) private var modelContext
     @Environment(\.weightUnit) private var weightUnit
-    #if os(macOS)
-    @Environment(\.openWindow) private var openWindow
-    #endif
+    @State private var showingPack = false
 
     private var items: [SeasonSuggestionItem] { suggestion.items ?? [] }
     private var createdPackId: String? { viewModel.createdPackIds[suggestion.name] }
@@ -351,7 +350,7 @@ struct SeasonSuggestionDetailView: View {
 
             Section {
                 ForEach(items) { item in
-                    SuggestionItemRow(item: item, weightUnit: weightUnit)
+                    SuggestionItemRow(item: item, weightUnit: weightUnit, ownerId: authManager.currentUser?.id)
                 }
             } header: {
                 Text("\(items.count) item\(items.count == 1 ? "" : "s")")
@@ -371,15 +370,22 @@ struct SeasonSuggestionDetailView: View {
         .navigationTitle(suggestion.name)
         .accessibilityIdentifier("season_suggestion_detail")
         .safeAreaInset(edge: .bottom) { actionBar }
+        // The new pack stacks on top of the suggestion, so Back returns here.
+        .navigationDestination(isPresented: $showingPack) {
+            if let createdPackId,
+               let pack = appState.packsVM.packs.first(where: { $0.id == createdPackId }) {
+                PackDetailView(pack: pack, viewModel: appState.packsVM)
+            }
+        }
     }
 
     /// Pinned under the list so the decision stays in reach however long the
     /// item list is.
     private var actionBar: some View {
         Group {
-            if let createdPackId {
+            if createdPackId != nil {
                 Button {
-                    openPack(createdPackId)
+                    showingPack = true
                 } label: {
                     Label("View Pack", systemImage: "checkmark.circle.fill")
                         .frame(maxWidth: .infinity)
@@ -413,17 +419,6 @@ struct SeasonSuggestionDetailView: View {
         .background(.bar)
     }
 
-    /// Mac opens the pack in its own window so the suggestions stay put; on
-    /// iPhone and iPad the app moves to Packs with this pack selected.
-    private func openPack(_ id: String) {
-        #if os(macOS)
-        openWindow(id: "pack", value: id)
-        #else
-        appState.navItem = .packs
-        appState.selectedPackId = id
-        #endif
-    }
-
     /// Sum in grams so mixed units add up; an unknown unit is left out rather
     /// than guessed.
     private var totalGrams: Double {
@@ -441,9 +436,11 @@ struct SeasonSuggestionDetailView: View {
 private struct SuggestionItemRow: View {
     let item: SeasonSuggestionItem
     let weightUnit: AppWeightUnit
+    let ownerId: String?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        HStack(alignment: .center, spacing: 12) {
+            SuggestionItemThumbnail(url: imageURL)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(item.name)
@@ -477,5 +474,50 @@ private struct SuggestionItemRow: View {
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
+    }
+
+    /// Catalog photos arrive as full URLs; a photo the user took is an object
+    /// key stored under their id, the same way pack items resolve on Android.
+    private var imageURL: URL? {
+        guard let image = item.image, !image.isEmpty else { return nil }
+        if image.hasPrefix("http") || item.catalogItemId != nil {
+            return URL(string: image)
+        }
+        guard let ownerId else { return nil }
+        return APIClient.resolvedImageURL("\(ownerId)-\(image)")
+    }
+}
+
+private struct SuggestionItemThumbnail: View {
+    let url: URL?
+    private let size: CGFloat = 44
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        Group {
+            if let url {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        placeholder
+                    }
+                }
+            } else {
+                placeholder
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(shape)
+        .accessibilityHidden(true)
+    }
+
+    private var placeholder: some View {
+        ZStack {
+            Color.secondary.opacity(0.12)
+            Image(systemName: "photo")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
     }
 }
