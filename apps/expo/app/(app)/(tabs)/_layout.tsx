@@ -29,7 +29,7 @@ export default function TabLayout() {
   return (
     <NativeTabs {...androidColors}>
       <NativeTabs.Trigger name="(home)">
-        <NativeTabs.Trigger.Label>{t('navigation.dashboard')}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t('navigation.home')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="house" src={require('../../../assets/tab-icons/home.png')} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="packs">

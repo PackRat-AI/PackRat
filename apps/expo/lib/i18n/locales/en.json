@@ -228,11 +228,38 @@
     "home": "Home",
     "feed": "Feed"
   },
-  "dashboard": {
-    "title": "Dashboard",
-    "searchPlaceholder": "Search dashboard",
-    "noResults": "No matching tiles found",
-    "tryDifferent": "Try different keywords or clear your search"
+  "home": {
+    "greeting": {
+      "morning": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening"
+    },
+    "greetingWithName": "{{greeting}}, {{name}}",
+    "subtitle": "Here's your outdoor dashboard.",
+    "openProfile": "Open your profile",
+    "sections": {
+      "plan": "Plan",
+      "organize": "Organize",
+      "explore": "Explore"
+    },
+    "myPacks": "My Packs",
+    "noPacksYet": "No packs yet",
+    "packCount_one": "{{count}} pack",
+    "packCount_other": "{{count}} packs",
+    "noUpcomingTrips": "Nothing planned",
+    "upcomingCount_one": "{{count}} upcoming",
+    "upcomingCount_other": "{{count}} upcoming",
+    "catalogStatus": "Browse gear",
+    "seasonSuggestions": "Season Suggestions",
+    "packTemplates": "Pack Templates",
+    "shoppingList": "Shopping List",
+    "sharedPacks": "Shared Packs",
+    "guides": "Guides",
+    "offlineMaps": "Offline Maps",
+    "searchPlaceholder": "Search PackRat",
+    "searchHint": "Type to find a feature.",
+    "noResults": "Nothing matches that search.",
+    "tryDifferent": "Try a different word."
   },
   "packs": {
     "currentPack": "Current Pack",

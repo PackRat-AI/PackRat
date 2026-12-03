@@ -1,0 +1,113 @@
+export const HomeRowId = Object.freeze({
+  MyPacks: 'my-packs',
+  Weather: 'weather',
+  Trips: 'trips',
+  TripStats: 'trip-stats',
+  AskPackRatAi: 'ask-packrat-ai',
+  GearInventory: 'gear-inventory',
+  SeasonSuggestions: 'season-suggestions',
+  PackTemplates: 'pack-templates',
+  ShoppingList: 'shopping-list',
+  SharedPacks: 'shared-packs',
+  Guides: 'guides',
+  Catalog: 'catalog',
+  Feed: 'feed',
+  TrailConditions: 'trail-conditions',
+  OfflineMaps: 'offline-maps',
+  Wildlife: 'wildlife',
+} as const);
+
+export type HomeRowId = (typeof HomeRowId)[keyof typeof HomeRowId];
+export type HomeSectionId = 'plan' | 'organize' | 'explore';
+export type HomeSection = { id: HomeSectionId; rows: HomeRowId[] };
+
+export type HomeFeatureFlags = {
+  enableTrips: boolean;
+  enableTripStats: boolean;
+  enablePackTemplates: boolean;
+  enableShoppingList: boolean;
+  enableSharedPacks: boolean;
+  enableFeed: boolean;
+  enableTrailConditions: boolean;
+  enableOfflineMaps: boolean;
+  enableWildlifeIdentification: boolean;
+};
+
+function when(condition: boolean, row: HomeRowId): HomeRowId[] {
+  return condition ? [row] : [];
+}
+
+/** Home's three groups, holding only the rows for features that are open to the user. */
+export function buildHomeSections(flags: HomeFeatureFlags): HomeSection[] {
+  return [
+    {
+      id: 'plan',
+      rows: [
+        HomeRowId.MyPacks,
+        HomeRowId.Weather,
+        ...when(flags.enableTrips, HomeRowId.Trips),
+        ...when(flags.enableTrips && flags.enableTripStats, HomeRowId.TripStats),
+        HomeRowId.AskPackRatAi,
+      ],
+    },
+    {
+      id: 'organize',
+      rows: [
+        HomeRowId.GearInventory,
+        HomeRowId.SeasonSuggestions,
+        ...when(flags.enablePackTemplates, HomeRowId.PackTemplates),
+        ...when(flags.enableShoppingList, HomeRowId.ShoppingList),
+        ...when(flags.enableSharedPacks, HomeRowId.SharedPacks),
+      ],
+    },
+    {
+      id: 'explore',
+      rows: [
+        HomeRowId.Guides,
+        HomeRowId.Catalog,
+        ...when(flags.enableFeed, HomeRowId.Feed),
+        ...when(flags.enableTrailConditions, HomeRowId.TrailConditions),
+        ...when(flags.enableOfflineMaps, HomeRowId.OfflineMaps),
+        ...when(flags.enableWildlifeIdentification, HomeRowId.Wildlife),
+      ],
+    },
+  ];
+}
+
+/**
+ * Keeps the rows whose title or keywords contain the query, dropping groups left empty. A blank
+ * query returns every group untouched.
+ */
+export function filterHomeSections({
+  sections,
+  query,
+  searchTerms,
+}: {
+  sections: readonly HomeSection[];
+  query: string;
+  searchTerms: (row: HomeRowId) => readonly string[];
+}): HomeSection[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [...sections];
+  return sections
+    .map((section) => ({
+      ...section,
+      rows: section.rows.filter((row) =>
+        searchTerms(row).some((term) => term.toLowerCase().includes(needle)),
+      ),
+    }))
+    .filter((section) => section.rows.length > 0);
+}
+
+/** "Good morning" from 5am, "Good afternoon" from noon, "Good evening" from 5pm. */
+export function greetingPeriod(hour: number): 'morning' | 'afternoon' | 'evening' {
+  if (hour >= 5 && hour < 12) return 'morning';
+  if (hour >= 12 && hour < 17) return 'afternoon';
+  return 'evening';
+}
+
+/** A first name fit to greet with: trimmed, and never an email address used as a name. */
+export function greetingName(firstName: string | null | undefined): string {
+  const name = firstName?.trim() ?? '';
+  return name.includes('@') ? '' : name;
+}

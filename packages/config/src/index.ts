@@ -1,4 +1,4 @@
-export { APP_CONFIG, DashboardLayoutId, DashboardTileId, FeatureFlag } from './config';
+export { APP_CONFIG, FeatureFlag } from './config';
 export {
   DEFAULT_EARLY_ACCESS_WEEKS,
   earlyAccessUntilFrom,
