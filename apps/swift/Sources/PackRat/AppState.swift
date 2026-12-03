@@ -14,6 +14,8 @@ final class AppState {
     let templatesVM = PackTemplatesViewModel()
     let trailConditionsVM = TrailConditionsViewModel()
     let tripGoalsVM = TripGoalsViewModel()
+    let gearVM = GearInventoryViewModel()
+    let shoppingVM = ShoppingListViewModel()
 
     // Per-feature detail selections
     var selectedPackId: String?
@@ -26,6 +28,14 @@ final class AppState {
     /// A trail report to open over its trip, from a trail-report notification
     /// tap. The trip's conditions section opens and clears it once loaded.
     var pendingTrailReport: (tripId: String, reportId: String)?
+
+    /// The confirmation banner Gear Inventory shows, settable from outside it
+    /// so a drop onto a pack in the Mac sidebar can report back with Undo.
+    var gearBanner: ActionBanner?
+    /// The Shopping List's confirmation banner (purchase and delete, with Undo).
+    var shoppingBanner: ActionBanner?
+    /// The Gear Catalog's confirmation banner ("Added to <pack>").
+    var catalogBanner: ActionBanner?
 
     // Active nav item
     var navItem: NavItem = .home

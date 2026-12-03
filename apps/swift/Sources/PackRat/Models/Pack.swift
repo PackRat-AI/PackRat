@@ -355,6 +355,8 @@ struct CreatePackItemRequest: Encodable {
     let catalogItemId: Int?
     /// R2 object key or absolute URL for the item's image.
     let image: String?
+    /// The Gear Inventory item this entry is linked to. Nil for unowned gear.
+    let gearItemId: String?
 
     init(
         id: String,
@@ -367,7 +369,8 @@ struct CreatePackItemRequest: Encodable {
         worn: Bool? = nil,
         notes: String? = nil,
         catalogItemId: Int? = nil,
-        image: String? = nil
+        image: String? = nil,
+        gearItemId: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -380,6 +383,7 @@ struct CreatePackItemRequest: Encodable {
         self.notes = notes
         self.catalogItemId = catalogItemId
         self.image = image
+        self.gearItemId = gearItemId
     }
 }
 

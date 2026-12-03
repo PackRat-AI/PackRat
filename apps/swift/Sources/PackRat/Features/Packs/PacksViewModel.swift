@@ -413,14 +413,15 @@ final class PacksViewModel {
         }
     }
 
+    @discardableResult
     func addItem(to packId: String, name: String, weight: Double?, weightUnit: String?,
                  quantity: Int?, category: String?, consumable: Bool, worn: Bool, notes: String?,
-                 catalogItemId: Int? = nil, image: String? = nil,
-                 context: ModelContext? = nil) async throws {
+                 catalogItemId: Int? = nil, image: String? = nil, gearItemId: String? = nil,
+                 context: ModelContext? = nil) async throws -> PackItem {
         let localItem = makeLocalItem(
             packId: packId, name: name, weight: weight, weightUnit: weightUnit,
             quantity: quantity, category: category, consumable: consumable, worn: worn, notes: notes,
-            catalogItemId: catalogItemId, image: image
+            catalogItemId: catalogItemId, image: image, gearItemId: gearItemId
         )
         // A create carries the complete record: the API requires a weight, so a
         // name-only item queues as weighing nothing rather than leaving it out.
@@ -428,7 +429,7 @@ final class PacksViewModel {
             name: name, weight: weight ?? 0, weightUnit: weightUnit ?? WeightUnit.g.rawValue,
             quantity: quantity ?? 1,
             category: category, consumable: consumable, worn: worn, notes: notes,
-            catalogItemId: catalogItemId, image: image
+            catalogItemId: catalogItemId, image: image, gearItemId: gearItemId
         )
         func queueCreate() {
             outbox.enqueue(
@@ -447,7 +448,7 @@ final class PacksViewModel {
                 item = try await service.addItem(
                     to: packId, id: localItem.id, name: name, weight: weight, weightUnit: weightUnit,
                     quantity: quantity, category: category, consumable: consumable, worn: worn, notes: notes,
-                    catalogItemId: catalogItemId, image: image
+                    catalogItemId: catalogItemId, image: image, gearItemId: gearItemId
                 )
             } catch {
                 item = localItem
@@ -457,12 +458,17 @@ final class PacksViewModel {
             item = localItem
             queueCreate()
         }
+        // The server echoes the link once it knows the column; until every
+        // deployment does, keep the one this client asked for.
+        var stored = item
+        if stored.gearItemId == nil { stored.gearItemId = gearItemId }
         if let idx = packs.firstIndex(where: { $0.id == packId }) {
             var items = packs[idx].items ?? []
-            items.append(item)
+            items.append(stored)
             packs[idx] = rebuildPack(packs[idx], items: items)
             upsertCachedPack(packs[idx], context: context)
         }
+        return stored
     }
 
     /// Adds several catalog items to a pack in one pass.
@@ -572,7 +578,8 @@ final class PacksViewModel {
                 // defaults them to nil, so without this an edit to a
                 // catalog-added item erases its catalog link and image.
                 catalogItemId: current?.catalogItemId,
-                image: current?.image
+                image: current?.image,
+                gearItemId: current?.gearItemId
             )
             let payload = PackItemMutationPayload(
                 name: name,
@@ -613,7 +620,9 @@ final class PacksViewModel {
                 queueUpdate()
             }
             var items = packs[packIdx].items ?? []
-            items[itemIdx] = updated
+            var stored = updated
+            if stored.gearItemId == nil { stored.gearItemId = current?.gearItemId }
+            items[itemIdx] = stored
             packs[packIdx] = rebuildPack(packs[packIdx], items: items)
             upsertCachedPack(packs[packIdx], context: context)
         }
@@ -676,7 +685,8 @@ final class PacksViewModel {
         worn: Bool,
         notes: String?,
         catalogItemId: Int? = nil,
-        image: String? = nil
+        image: String? = nil,
+        gearItemId: String? = nil
     ) -> PackItem {
         let now = Date.iso8601Now()
         return PackItem(
@@ -698,7 +708,8 @@ final class PacksViewModel {
             isAIGenerated: false,
             templateItemId: nil,
             createdAt: now,
-            updatedAt: now
+            updatedAt: now,
+            gearItemId: gearItemId
         )
     }
 
