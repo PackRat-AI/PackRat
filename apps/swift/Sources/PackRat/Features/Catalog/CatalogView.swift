@@ -44,6 +44,7 @@ struct CatalogView: View {
         }
         // The active category becomes the title, the way Mail titles a mailbox.
         .navigationTitle(vm.selectedCategory?.catalogCategoryDisplayName ?? "Gear Catalog")
+        .actionBanner(Binding(get: { appState.catalogBanner }, set: { appState.catalogBanner = $0 }))
         // Guests get no search field at all: catalog search is server-backed, so
         // an editable field above "Catalog Requires an Account" is a dead input
         // that accepts a query it can never answer.
@@ -186,6 +187,10 @@ struct CatalogItemRow: View {
     let item: CatalogItem
     let packsViewModel: PacksViewModel
     @State private var showingAddToPack = false
+    @State private var gearDraft: GearItem?
+    @Environment(AppState.self) private var appState
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.undoManager) private var undoManager
     @Environment(\.weightUnit) private var weightUnit
 
     var body: some View {
@@ -196,9 +201,27 @@ struct CatalogItemRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("catalog_item_row_\(item.id)")
+        .contextMenu {
+            CatalogItemActionsMenu(
+                item: item,
+                onAddToPack: { showingAddToPack = true },
+                onAddToGear: { gearDraft = GearItem.from(catalog: item) }
+            )
+        }
         .sheet(isPresented: $showingAddToPack) {
-                AddCatalogItemToPackSheet(item: item, packsViewModel: packsViewModel)
+            AddCatalogItemToPackSheet(item: item) { result in
+                appState.catalogBanner = CatalogAddToPack.banner(
+                    for: result, appState: appState, context: modelContext, undoManager: undoManager
+                )
             }
+        }
+        .sheet(item: $gearDraft) { draft in
+            GearItemFormView(mode: .add(draft), viewModel: appState.gearVM) { saved in
+                appState.catalogBanner = ActionBanner(
+                    message: "Added \(saved.name) to your gear.", systemImage: "shippingbox.fill"
+                )
+            }
+        }
     }
 
     private var rowContent: some View {
@@ -336,154 +359,6 @@ struct CatalogArtwork: View {
         if category.contains("sleep") || category.contains("bag") || category.contains("quilt") { return .indigo }
         if category.contains("cloth") || category.contains("jacket") || category.contains("rain") { return .teal }
         return .blue
-    }
-}
-
-// MARK: - Add to Pack sheet
-
-struct AddCatalogItemToPackSheet: View {
-    let item: CatalogItem
-    let packsViewModel: PacksViewModel
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var modelContext
-    @Environment(\.weightUnit) private var weightUnit
-
-    @State private var selectedPackId: String?
-    @State private var quantity = 1
-    @State private var category: String
-    @State private var error: String?
-    @State private var success = false
-
-    init(item: CatalogItem, packsViewModel: PacksViewModel) {
-        self.item = item
-        self.packsViewModel = packsViewModel
-        _category = State(initialValue: item.categories?.first ?? "")
-    }
-
-    private var categorySuggestions: [String] {
-        let packItems = packsViewModel.packs.first { $0.id == selectedPackId }?.items ?? []
-        return CatalogCategorySuggestions.make(
-            catalogCategories: item.categories ?? [],
-            packCategories: packItems.filter { !$0.deleted }.map(\.category)
-        )
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Item") {
-                    LabeledContent("Name") { Text(item.displayName) }
-                    if !item.displayWeight.isEmpty {
-                        LabeledContent("Weight") { Text(item.displayWeight(in: weightUnit)) }
-                    }
-                    if let brand = item.displayBrand {
-                        LabeledContent("Brand") { Text(brand) }
-                    }
-                }
-
-                Section("Add to") {
-                    Picker("Pack", selection: $selectedPackId) {
-                        Text("Select a pack…").tag(nil as String?)
-                        ForEach(packsViewModel.packs) { pack in
-                            Text(pack.name).tag(pack.id as String?)
-                        }
-                    }
-                    Stepper("Quantity: \(quantity)", value: $quantity, in: 1...99)
-                }
-
-                Section("Category") {
-                    TextField("Category", text: $category)
-                        .accessibilityIdentifier("catalog_add_category_field")
-                    if !categorySuggestions.isEmpty {
-                        categoryChips
-                    }
-                }
-
-                if let error { Section { InlineErrorView(message: error) } }
-
-                if success {
-                    Section {
-                        Label("Added to pack!", systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
-                    }
-                }
-            }
-            .packRatFormStyle()
-            .navigationTitle("Add to Pack")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    AsyncButton("Add") {
-                        await addToPack()
-                    }
-                    .disabled(selectedPackId == nil)
-                }
-            }
-        }
-        .formSheetSize(minWidth: 480, minHeight: 460)
-    }
-
-    private var categoryChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(categorySuggestions, id: \.self) { suggestion in
-                    let isSelected = CatalogCategorySuggestions.matches(suggestion, category)
-                    Button {
-                        category = suggestion
-                    } label: {
-                        Text(suggestion)
-                            .font(.caption.bold())
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
-                            .background(
-                                isSelected ? Color.accentColor : Color.accentColor.opacity(0.1),
-                                in: Capsule()
-                            )
-                            .foregroundStyle(isSelected ? .white : Color.accentColor)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                    .accessibilityIdentifier("catalog_add_category_chip_\(suggestion)")
-                }
-            }
-            .padding(.vertical, 2)
-        }
-        .accessibilityIdentifier("catalog_add_category_chips")
-    }
-
-    private func addToPack() async {
-        guard let packId = selectedPackId else { return }
-        error = nil
-        do {
-            try await packsViewModel.addItem(
-                to: packId,
-                name: item.displayName,
-                weight: item.weight ?? 0,
-                weightUnit: item.weightUnit?.rawValue ?? WeightUnit.g.rawValue,
-                quantity: quantity,
-                category: trimmedCategory.isEmpty ? nil : trimmedCategory,
-                consumable: false,
-                worn: false,
-                notes: nil,
-                context: modelContext
-            )
-            success = true
-            Task {
-                try? await Task.sleep(for: .seconds(1.5))
-                dismiss()
-            }
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-
-    private var trimmedCategory: String {
-        category.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
