@@ -400,16 +400,18 @@ struct SeasonSuggestionDetailView: View {
                 } label: {
                     HStack(spacing: 6) {
                         if isCreating {
-                            ProgressView().controlSize(.small)
+                            ProgressView().controlSize(.small).tint(.white)
                         } else {
                             Image(systemName: "plus")
                         }
-                        Text("Create Pack")
+                        Text(isCreating ? "Creating Pack…" : "Create Pack")
                     }
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(viewModel.creatingSuggestion != nil)
+                // Stays full colour while it works: a disabled prominent
+                // button greys out to near-invisible on the bar.
+                .allowsHitTesting(viewModel.creatingSuggestion == nil)
                 .accessibilityIdentifier("season_suggestion_create_pack")
             }
         }
