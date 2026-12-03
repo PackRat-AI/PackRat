@@ -41,7 +41,7 @@ describe('categorySuggestions', () => {
         packItems: items,
         packId: 'p1',
       }),
-    ).toEqual(['Shelter', 'Camping', 'Kitchen']);
+    ).toEqual(['Camping', 'Shelter', 'Kitchen']);
   });
   it('handles missing catalog categories and respects the limit', () => {
     expect(
@@ -51,8 +51,8 @@ describe('categorySuggestions', () => {
 });
 
 describe('defaultCategory', () => {
-  it('uses the most specific catalog category', () => {
-    expect(defaultCategory(['Camping', ' Tents '])).toBe('Tents');
+  it('uses the primary catalog category', () => {
+    expect(defaultCategory([' Tents ', 'Camping'])).toBe('Tents');
     expect(defaultCategory(null)).toBe('');
     expect(defaultCategory([])).toBe('');
   });

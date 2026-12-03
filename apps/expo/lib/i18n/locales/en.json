@@ -414,7 +414,8 @@
       "name": "Pack name",
       "activity": "Activity",
       "public": "Public"
-    }
+    },
+    "addFromGearInventory": "Add from Gear Inventory"
   },
   "items": {
     "itemDetails": "Item Details",

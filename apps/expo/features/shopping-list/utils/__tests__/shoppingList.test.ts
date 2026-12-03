@@ -141,3 +141,28 @@ describe('optimistic edits', () => {
     expect(removeShoppingItems(undefined, ['quilt'])).toEqual([]);
   });
 });
+
+describe('sortShoppingItems tie-breaks', () => {
+  const a = item({ id: 'a', name: 'Alpha', category: null, estimatedPrice: 5 });
+  const b = item({ id: 'b', name: 'Bravo', category: null, estimatedPrice: 5 });
+  const c = item({ id: 'c', name: 'Charlie', estimatedPrice: 1 });
+  it('falls back to name when the sort key ties', () => {
+    expect(sortShoppingItems([b, a], 'category').map((i) => i.id)).toEqual(['a', 'b']);
+    expect(sortShoppingItems([b, a], 'price').map((i) => i.id)).toEqual(['a', 'b']);
+    expect(sortShoppingItems([b, a], 'dateAdded').map((i) => i.id)).toEqual(['a', 'b']);
+    expect(
+      sortShoppingItems([tape, c, item({ id: 'z', name: 'Zed' })], 'price').map((i) => i.id),
+    ).toEqual(['c', 'tape', 'z']);
+  });
+  it('groups uncategorized items together, after named groups', () => {
+    expect(groupShoppingByCategory([a, quilt, b]).map((g) => g.key)).toEqual(['Sleep', '']);
+  });
+  it('orders purchases without a date last', () => {
+    const undated = { ...boughtNew, id: 'undated', purchasedAt: '' };
+    expect(splitShoppingList([boughtOld, boughtNew]).purchased.map((i) => i.id)).toEqual([
+      'new',
+      'old',
+    ]);
+    expect(splitShoppingList([undated]).purchased).toEqual([]);
+  });
+});

@@ -1,338 +1,353 @@
-import { FilterChip, FlowRow, Text as JCText } from '@expo/ui/jetpack-compose';
-import { testID as testIDModifier } from '@expo/ui/jetpack-compose/modifiers';
-import { assertDefined } from '@packrat/guards';
+import { use$ } from '@legendapp/state/react';
 import { Button } from '@packrat/ui/src/button';
+import { Card } from '@packrat/ui/src/card';
+import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
-import { TextField } from '@packrat/ui/src/text-field';
-import { ThemedHost as Host } from '@packrat/ui/src/themed-host';
 import { Toggle } from '@packrat/ui/src/toggle';
-import { displayWeight, normalize, parseWeightUnit } from '@packrat/units';
-import { useQueryClient } from '@tanstack/react-query';
-import * as Burnt from 'burnt';
+import { normalize } from '@packrat/units';
+import * as Sentry from '@sentry/react-native';
 import { Icon } from 'expo-app/components/Icon';
-import { TextInput } from 'expo-app/components/TextInput';
-import { useWeightUnit } from 'expo-app/features/auth/hooks/useWeightUnit';
-import { useCreatePackItem, usePackDetailsFromStore } from 'expo-app/features/packs';
+import { QuantityStepper } from 'expo-app/components/QuantityStepper';
+import { SuggestionChips } from 'expo-app/components/SuggestionChips';
+import { useGearItems } from 'expo-app/features/gear/hooks/useGear';
+import { useFormatGrams } from 'expo-app/features/gear/lib/format';
+import { findGearForCatalogItem } from 'expo-app/features/gear/utils/gearInventory';
+import { packItemsStore, packsStore } from 'expo-app/features/packs/store';
+import {
+  FullScreenDialogHeader,
+  OutlinedField,
+  SectionLabel,
+} from 'expo-app/features/trip-stats/components/DialogParts';
+import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
+import { queueSnackbar } from 'expo-app/lib/pendingSnackbar';
 import { testIds } from 'expo-app/lib/testIds';
 import { ErrorScreen } from 'expo-app/screens/ErrorScreen';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, type TextInputInstance, View } from 'react-native';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CatalogItemImage } from '../components/CatalogItemImage';
 import { useCatalogItemDetails } from '../hooks';
-import { cacheCatalogItemImage } from '../lib/cacheCatalogItemImage';
-import type { CatalogItem } from '../types';
+import { useAddCatalogItemToPack } from '../hooks/useAddCatalogItemToPack';
+import { categorySuggestions, defaultCategory, findDuplicatePackItem } from '../utils/addToPack';
 
+/**
+ * The details step of adding a catalog product to a pack, as a Material 3 full-screen dialog with
+ * Add in the top bar: quantity, category, worn, consumable, notes, and whether it goes into Gear
+ * Inventory too. A product the pack already holds offers Add Another instead of a second entry.
+ */
 export function AddCatalogItemDetailsScreen() {
   const router = useRouter();
-  const { catalogItemId, packId } = useLocalSearchParams();
-  const {
-    data: catalogItem,
-    isLoading: isLoadingItem,
-    isError,
-    refetch,
-  } = useCatalogItemDetails(catalogItemId as string);
-  const pack = usePackDetailsFromStore(packId as string);
-  const createItem = useCreatePackItem();
-  const queryClient = useQueryClient();
-  const { unit: preferredWeightUnit, convertWeight } = useWeightUnit();
-  const [isAdding, setIsAdding] = useState(false);
   const { t } = useTranslation();
-
-  // Form state
-  const [quantity, setQuantity] = useState('1');
-  const [notes, setNotes] = useState('');
-  const [isConsumable, setIsConsumable] = useState(false);
-  const [isWorn, setIsWorn] = useState(false);
-  const [category, setCategory] = useState('');
-
   const { colors } = useColorScheme();
   const insets = useSafeAreaInsets();
-  const notesRef = useRef<TextInputInstance>(null);
-  const quantityValue = Math.max(1, Number.parseInt(quantity, 10) || 1);
+  const formatGrams = useFormatGrams();
+  const params = useLocalSearchParams<{ catalogItemId: string; packId: string }>();
+  const catalogItemId = params.catalogItemId ?? '';
+  const packId = params.packId ?? '';
+  const { data: catalogItem, isLoading, isError, refetch } = useCatalogItemDetails(catalogItemId);
+  const gearEnabled = useFeatureFlag('enableGearInventory');
+  const { data: gear } = useGearItems();
+  const addToPack = useAddCatalogItemToPack();
 
-  const contentContainerStyle = useMemo(
-    () => ({ paddingBottom: insets.bottom + 24 }),
-    [insets.bottom],
-  );
+  const packName = use$(() => packsStore[packId]?.name.get());
+  const packItems = use$(() => Object.values(packItemsStore.get()));
 
-  // The catalog's own categories first, then the ones already in this pack, so picking a
-  // familiar group is one tap and typing is the exception rather than the rule.
-  const categorySuggestions = useMemo(() => {
-    const seen = new Set<string>();
-    const result: string[] = [];
-    for (const raw of [
-      ...(catalogItem?.categories ?? []),
-      ...pack.items.map((item) => item.category),
-    ]) {
-      const value = raw?.trim();
-      if (!value || seen.has(value.toLowerCase())) continue;
-      seen.add(value.toLowerCase());
-      result.push(value);
-    }
-    return result.slice(0, 8);
-  }, [catalogItem?.categories, pack.items]);
+  const [quantity, setQuantity] = useState(1);
+  const [category, setCategory] = useState('');
+  const [worn, setWorn] = useState(false);
+  const [consumable, setConsumable] = useState(false);
+  const [notes, setNotes] = useState('');
+  const [addToGear, setAddToGear] = useState(true);
+  const [separate, setSeparate] = useState(false);
+  const [adding, setAdding] = useState(false);
 
-  // Reset form when catalog item changes
   useEffect(() => {
-    if (catalogItem) {
-      setQuantity('1');
-      setNotes('');
-      setIsConsumable(false);
-      setIsWorn(false);
-      setCategory(catalogItem.categories?.[0] ?? '');
-    }
+    if (catalogItem) setCategory(defaultCategory(catalogItem.categories));
   }, [catalogItem]);
 
-  const handleAddToPack = async () => {
-    setIsAdding(true);
-    assertDefined(catalogItem);
+  const duplicate = useMemo(
+    () => findDuplicatePackItem(packItems, { packId, catalogItemId: catalogItem?.id }),
+    [packItems, packId, catalogItem?.id],
+  );
+  const suggestions = useMemo(
+    () => categorySuggestions({ catalogCategories: catalogItem?.categories, packItems, packId }),
+    [catalogItem?.categories, packItems, packId],
+  );
+  const owned = gearEnabled ? findGearForCatalogItem(gear, catalogItem?.id) : undefined;
 
-    const cachedImageFilename = await cacheCatalogItemImage(catalogItem.images?.[0]);
-
-    createItem({
-      packId: packId as string,
-      itemData: {
-        name: catalogItem.name,
-        description: catalogItem.description ?? undefined,
-        weight: displayWeight({
-          grams: normalize({
-            weight: catalogItem.weight || 0,
-            unit: parseWeightUnit({ value: catalogItem.weightUnit }),
-          }),
-          unit: preferredWeightUnit,
-        }),
-        weightUnit: preferredWeightUnit,
-        quantity: quantityValue,
-        category: category.trim(),
-        consumable: isConsumable,
-        worn: isWorn,
+  const submit = async (bump: boolean) => {
+    if (!catalogItem || adding) return;
+    setAdding(true);
+    try {
+      const undo = await addToPack({
+        catalogItem,
+        packId,
+        quantity,
+        category,
+        worn,
+        consumable,
         notes,
-        image: cachedImageFilename,
-        catalogItemId: catalogItem.id,
-      },
-    });
-    // Increment catalog item usage count
-    queryClient.setQueryData(['catalogItem', catalogItemId], (oldData: CatalogItem) => {
-      if (!oldData) return oldData;
-      return {
-        ...oldData,
-        usageCount: (oldData.usageCount || 0) + 1,
-      };
-    });
-    setIsAdding(false);
-    Burnt.toast({
-      title: t('catalog.itemAdded'),
-      preset: 'done',
-    });
-    // Navigate back to the catalog item detail screen
-    router.dismissTo({
-      pathname: '/catalog/[id]',
-      params: { id: catalogItemId as string },
-    });
+        bump: bump ? duplicate : undefined,
+        ownedGear: owned,
+        addToGear: gearEnabled && !owned && addToGear,
+      });
+      queueSnackbar({
+        scope: 'catalog',
+        message: t('catalog.addedToPackSnack', { pack: packName ?? '' }),
+        actionLabel: t('catalog.undo'),
+        onAction: undo,
+        failureMessage: t('catalog.addFailed'),
+      });
+      router.back();
+    } catch (error) {
+      Sentry.captureException(error, {
+        tags: { feature: 'catalog', action: 'addToPack' },
+        extra: { catalogItemId, packId },
+      });
+      setAdding(false);
+    }
   };
 
-  if (isLoadingItem) {
-    return (
-      <SafeAreaView className="flex-1 items-center justify-center bg-background">
-        <ActivityIndicator size="large" color={colors.primary} />
-      </SafeAreaView>
-    );
-  }
-
-  if (isError) {
-    return (
-      <ErrorScreen
-        title={t('catalog.errorFetchingItem')}
-        message={t('catalog.pleaseTryAgain')}
-        onRetry={refetch}
-        variant="destructive"
+  const header = (canAdd: boolean) => (
+    <>
+      <Stack.Screen options={{ headerShown: false }} />
+      <FullScreenDialogHeader
+        title={t('catalog.details.title')}
+        onClose={() => router.back()}
+        onSave={() => void submit(!!duplicate && !separate)}
+        canSave={canAdd && !adding}
+        saveLabel={
+          duplicate && !separate ? t('catalog.details.addAnother') : t('catalog.details.add')
+        }
+        saveTestID={testIds.items.catalogConfirmAddBtn}
+        closeTestID={testIds.catalog.addDetailsClose}
       />
+    </>
+  );
+
+  if (isLoading) {
+    return (
+      <View className="flex-1 bg-background">
+        {header(false)}
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator />
+        </View>
+      </View>
     );
   }
 
-  assertDefined(catalogItem);
+  if (isError || !catalogItem) {
+    return (
+      <View className="flex-1 bg-background">
+        {header(false)}
+        <ErrorScreen
+          title={t('catalog.errorFetchingItem')}
+          message={t('catalog.pleaseTryAgain')}
+          onRetry={refetch}
+          variant="destructive"
+        />
+      </View>
+    );
+  }
+
+  if (!packName) {
+    return (
+      <View className="flex-1 bg-background">
+        {header(false)}
+        <Text variant="body" className="px-6 py-10 text-center text-muted-foreground">
+          {t('catalog.details.packNotFound')}
+        </Text>
+      </View>
+    );
+  }
+
+  const weight =
+    catalogItem.weight != null
+      ? formatGrams(normalize({ weight: catalogItem.weight, unit: catalogItem.weightUnit ?? 'g' }))
+      : null;
 
   return (
-    <KeyboardAwareScrollView
-      bottomOffset={16}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="interactive"
-      className="flex-1 bg-background"
-      contentContainerStyle={contentContainerStyle}
-    >
-      <View className="border-b border-border bg-card px-4 py-3">
-        <View className="flex-row items-center">
+    <View className="flex-1 bg-background">
+      {header(true)}
+      <KeyboardAwareScrollView
+        bottomOffset={24}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+      >
+        {/* What is being added, and where. */}
+        <View className="flex-row items-center gap-4 px-4 py-3">
           <CatalogItemImage
             imageUrl={catalogItem.images?.[0]}
-            className="h-24 w-24 rounded-md"
             resizeMode="cover"
+            className="h-16 w-16 rounded-xl"
           />
-          <View className="ml-3 flex-1">
-            <Text className="text-xs uppercase text-muted-foreground">{t('catalog.adding')}</Text>
-            <Text variant="title3" color="primary">
+          <View className="flex-1 gap-0.5">
+            <Text variant="heading" className="font-medium" numberOfLines={2}>
               {catalogItem.name}
             </Text>
-            <View className="mt-1 flex-row items-center">
-              <Icon name="dumbbell" size={14} color={colors.grey2} />
-              <Text variant="caption2" className="ml-1">
-                {catalogItem.weight != null
-                  ? `${convertWeight({ weight: catalogItem.weight, fromUnit: catalogItem.weightUnit ?? 'g' })} ${preferredWeightUnit}`
-                  : ''}
+            <Text variant="subhead" className="text-muted-foreground" numberOfLines={1}>
+              {[catalogItem.brand, weight].filter(Boolean).join(' · ')}
+            </Text>
+            <Text variant="footnote" className="text-primary" numberOfLines={1}>
+              {t('catalog.details.goingInto', { pack: packName })}
+            </Text>
+          </View>
+        </View>
+
+        {duplicate ? (
+          <Card className="mx-4 my-2 gap-2 p-4">
+            <View className="flex-row items-center gap-3">
+              <Icon name="information-outline" size={24} color={colors.primary} />
+              <Text variant="heading" className="flex-1 font-medium">
+                {t('catalog.details.alreadyInPackTitle')}
               </Text>
-              {catalogItem.brand && (
-                <>
-                  <View className="mx-1 h-1 w-1 rounded-full bg-muted-foreground" />
-                  <Text variant="caption2">{catalogItem.brand}</Text>
-                </>
+            </View>
+            <Text variant="body" className="text-muted-foreground">
+              {separate
+                ? t('catalog.details.addingSeparate')
+                : t('catalog.details.alreadyInPackBody', {
+                    count: duplicate.quantity,
+                    pack: packName,
+                  })}
+            </Text>
+            <View className="flex-row flex-wrap justify-end gap-2 pt-1">
+              {separate ? (
+                <Button
+                  variant="text"
+                  onPress={() => setSeparate(false)}
+                  testID={testIds.catalog.addDetailsAddAnother}
+                >
+                  <Text>{t('catalog.details.addAnother')}</Text>
+                </Button>
+              ) : (
+                <Button
+                  variant="text"
+                  onPress={() => setSeparate(true)}
+                  testID={testIds.catalog.addDetailsAddSeparate}
+                >
+                  <Text>{t('catalog.details.addSeparate')}</Text>
+                </Button>
               )}
             </View>
-          </View>
-        </View>
-      </View>
+          </Card>
+        ) : null}
 
-      {/* Selected Pack */}
-      <View className="flex-row items-center gap-4 border-b border-border bg-card px-4 py-3">
-        <Icon name="basket-outline" size={24} color={colors.grey} />
-        <View className="flex-1">
-          <Text className="text-xs text-muted-foreground">{t('catalog.selectedPack')}</Text>
-          <Text className="text-base font-medium text-foreground">{pack.name}</Text>
-          <Text className="text-xs capitalize text-muted-foreground">
-            {pack.items.length} {pack.items.length === 1 ? t('catalog.item') : t('catalog.items')}
-            {pack.category ? ` · ${pack.category}` : ''}
-          </Text>
-        </View>
-      </View>
-
-      {/* Item Details Form */}
-      <View className="gap-6 px-4 pt-6">
-        <View className="flex-row items-center justify-between">
-          <Text className="text-base text-foreground">{t('catalog.quantity')}</Text>
-          <View className="flex-row items-center gap-2">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('catalog.decreaseQuantity')}
-              disabled={quantityValue <= 1}
-              className="h-12 w-12 items-center justify-center rounded-full border border-border active:bg-muted disabled:opacity-40"
-              onPress={() => setQuantity(String(Math.max(1, quantityValue - 1)))}
-            >
-              <Icon name="minus" size={20} color={colors.foreground} />
-            </Pressable>
-            <TextInput
-              testID={testIds.catalog.addDetailsQuantityInput}
-              accessibilityLabel={t('catalog.quantity')}
-              className="w-12 text-center text-lg font-medium text-foreground"
-              value={quantity}
-              onChangeText={(text) =>
-                setQuantity([...text].filter((char) => char >= '0' && char <= '9').join(''))
-              }
-              onBlur={() => setQuantity(String(quantityValue))}
-              keyboardType="number-pad"
-              selectTextOnFocus
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('catalog.increaseQuantity')}
-              className="h-12 w-12 items-center justify-center rounded-full border border-border active:bg-muted"
-              onPress={() => setQuantity(String(quantityValue + 1))}
-            >
-              <Icon name="plus" size={20} color={colors.foreground} />
-            </Pressable>
-          </View>
-        </View>
-
-        <View className="gap-3">
-          <TextField
-            testID={testIds.catalog.addDetailsCategoryInput}
-            label={t('catalog.category')}
-            placeholder={t('catalog.categoryPlaceholder')}
-            value={category}
-            onChangeText={setCategory}
-            autoCapitalize="words"
-            returnKeyType="next"
-            submitBehavior="submit"
-            onSubmitEditing={() => notesRef.current?.focus()}
-          />
-          {categorySuggestions.length > 0 && (
-            <Host matchContents={{ vertical: true, horizontal: false }} style={{ width: '100%' }}>
-              <FlowRow
-                horizontalArrangement={{ spacedBy: 8 }}
-                verticalArrangement={{ spacedBy: 8 }}
-              >
-                {categorySuggestions.map((suggestion) => (
-                  <FilterChip
-                    key={suggestion}
-                    selected={suggestion.toLowerCase() === category.trim().toLowerCase()}
-                    onClick={() => setCategory(suggestion)}
-                    modifiers={[testIDModifier(testIds.catalog.addDetailsCategoryChip(suggestion))]}
-                    colors={{
-                      selectedContainerColor: colors.primary,
-                      selectedLabelColor: '#FFFFFF',
-                      selectedLeadingIconColor: '#FFFFFF',
-                      labelColor: colors.foreground,
-                    }}
-                  >
-                    <FilterChip.Label>
-                      <JCText>{suggestion}</JCText>
-                    </FilterChip.Label>
-                  </FilterChip>
-                ))}
-              </FlowRow>
-            </Host>
-          )}
-        </View>
-
-        <TextField
-          ref={notesRef}
-          label={t('catalog.notes')}
-          placeholder={t('catalog.notesPlaceholder')}
-          value={notes}
-          onChangeText={setNotes}
-          multiline
-          numberOfLines={3}
-          textAlignVertical="top"
+        <QuantityStepper
+          label={t('catalog.details.quantity')}
+          value={quantity}
+          onChange={setQuantity}
+          decreaseLabel={t('catalog.decreaseQuantity')}
+          increaseLabel={t('catalog.increaseQuantity')}
+          testID={testIds.catalog.addDetailsQuantityInput}
+          decreaseTestID={testIds.catalog.addDetailsQuantityDecrease}
+          increaseTestID={testIds.catalog.addDetailsQuantityIncrease}
         />
 
-        <View>
-          <View className="min-h-[72px] flex-row items-center justify-between gap-4 py-2">
-            <View className="flex-1">
-              <Text className="text-base text-foreground">{t('catalog.consumable')}</Text>
-              <Text className="text-sm text-muted-foreground">
-                {t('catalog.consumableDescription')}
-              </Text>
-            </View>
-            <Toggle value={isConsumable} onValueChange={setIsConsumable} />
-          </View>
-          <View className="min-h-[72px] flex-row items-center justify-between gap-4 py-2">
-            <View className="flex-1">
-              <Text className="text-base text-foreground">{t('catalog.worn')}</Text>
-              <Text className="text-sm text-muted-foreground">{t('catalog.wornDescription')}</Text>
-            </View>
-            <Toggle value={isWorn} onValueChange={setIsWorn} />
-          </View>
-        </View>
+        {duplicate && !separate ? null : (
+          <>
+            <SectionLabel>{t('catalog.details.category')}</SectionLabel>
+            <OutlinedField
+              label={t('catalog.details.category')}
+              placeholder={t('catalog.details.categoryPlaceholder')}
+              value={category}
+              onChangeText={setCategory}
+              autoCapitalize="words"
+              testID={testIds.catalog.addDetailsCategoryInput}
+            />
+            <SuggestionChips
+              suggestions={suggestions}
+              value={category}
+              onPick={setCategory}
+              testIDFor={testIds.catalog.addDetailsCategoryChip}
+            />
 
-        <View className="gap-2">
-          <Button
-            testID={testIds.items.catalogConfirmAddBtn}
-            onPress={handleAddToPack}
-            disabled={isAdding}
-          >
-            {isAdding ? (
-              <ActivityIndicator color={colors.primaryForeground} />
-            ) : (
-              <Text>{t('catalog.addToPack')}</Text>
-            )}
-          </Button>
-          <Button variant="text" onPress={() => router.back()} disabled={isAdding}>
-            <Text>{t('catalog.cancel')}</Text>
-          </Button>
-        </View>
+            <SwitchRow
+              title={t('catalog.details.worn')}
+              body={t('catalog.details.wornBody')}
+              value={worn}
+              onChange={setWorn}
+              testID={testIds.catalog.addDetailsWorn}
+            />
+            <SwitchRow
+              title={t('catalog.details.consumable')}
+              body={t('catalog.details.consumableBody')}
+              value={consumable}
+              onChange={setConsumable}
+              testID={testIds.catalog.addDetailsConsumable}
+            />
+
+            <SectionLabel>{t('catalog.details.notes')}</SectionLabel>
+            <OutlinedField
+              label={t('catalog.details.notes')}
+              placeholder={t('catalog.details.notesPlaceholder')}
+              value={notes}
+              onChangeText={setNotes}
+              multiline
+              testID={testIds.catalog.addDetailsNotes}
+            />
+
+            {gearEnabled ? (
+              <>
+                <SectionLabel>{t('catalog.details.gearInventory')}</SectionLabel>
+                {owned ? (
+                  <View className="min-h-14 flex-row items-center gap-4 px-4 py-2">
+                    <Icon name="check-circle-outline" size={24} color={colors.primary} />
+                    <Text variant="body" className="flex-1">
+                      {t('catalog.details.inInventory')}
+                    </Text>
+                  </View>
+                ) : (
+                  <SwitchRow
+                    title={t('catalog.details.addToInventory')}
+                    body={t('catalog.details.addToInventoryBody')}
+                    value={addToGear}
+                    onChange={setAddToGear}
+                    testID={testIds.catalog.addDetailsGearSwitch}
+                  />
+                )}
+              </>
+            ) : null}
+          </>
+        )}
+      </KeyboardAwareScrollView>
+    </View>
+  );
+}
+
+function SwitchRow({
+  title,
+  body,
+  value,
+  onChange,
+  testID,
+}: {
+  title: string;
+  body: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+  testID: string;
+}) {
+  const { colors } = useColorScheme();
+  return (
+    <Pressable
+      onPress={() => onChange(!value)}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      android_ripple={{ color: colors.grey5 }}
+      className="min-h-[72px] flex-row items-center gap-4 px-4 py-2"
+    >
+      <View className="flex-1 gap-0.5">
+        <Text variant="body">{title}</Text>
+        <Text variant="subhead" className="text-muted-foreground">
+          {body}
+        </Text>
       </View>
-    </KeyboardAwareScrollView>
+      <Toggle value={value} onValueChange={onChange} testID={testID} />
+    </Pressable>
   );
 }

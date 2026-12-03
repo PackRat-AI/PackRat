@@ -37,9 +37,8 @@ export function findDuplicatePackItem<T extends PackItemLike>(
 }
 
 /**
- * Category suggestions: the catalog's own categories first (most specific last in the catalog's
- * breadcrumb, so reversed), then the groups this pack already uses. Case-insensitive de-dupe,
- * first spelling wins, blanks dropped.
+ * Category suggestions: the catalog's own categories first, then the groups this pack already
+ * uses. Case-insensitive de-dupe, first spelling wins, blanks dropped.
  */
 export function categorySuggestions({
   catalogCategories,
@@ -62,17 +61,16 @@ export function categorySuggestions({
     seen.add(key);
     out.push(trimmed);
   };
-  for (const category of [...(catalogCategories ?? [])].reverse()) push(category);
+  for (const category of catalogCategories ?? []) push(category);
   for (const item of packItems) {
     if (!item.deleted && item.packId === packId) push(item.category);
   }
   return out.slice(0, limit);
 }
 
-/** The category the details step starts with: the catalog's most specific category, if any. */
+/** The category the details step starts with: the catalog's primary category, if any. */
 export function defaultCategory(catalogCategories: readonly string[] | null | undefined): string {
-  const list = catalogCategories ?? [];
-  return list[list.length - 1]?.trim() ?? '';
+  return catalogCategories?.[0]?.trim() ?? '';
 }
 
 interface PackLike {

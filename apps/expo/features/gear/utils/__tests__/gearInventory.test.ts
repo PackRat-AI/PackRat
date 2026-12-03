@@ -197,3 +197,13 @@ describe('optimistic edits', () => {
     });
   });
 });
+
+describe('sortGear tie-breaks', () => {
+  it('falls back to name when category, brand or date tie', () => {
+    const a = gear({ id: 'a', name: 'Alpha', category: 'X', brand: 'Y' });
+    const b = gear({ id: 'b', name: 'Bravo', category: 'X', brand: 'Y' });
+    expect(sortGear([b, a], 'category').map((g) => g.id)).toEqual(['a', 'b']);
+    expect(sortGear([b, a], 'brand').map((g) => g.id)).toEqual(['a', 'b']);
+    expect(sortGear([b, a], 'dateAdded').map((g) => g.id)).toEqual(['a', 'b']);
+  });
+});
