@@ -30,14 +30,7 @@ struct ProfileView: View {
         }
         .navigationTitle("Profile")
         .onAppear { prefill() }
-        .alert("Sign Out", isPresented: $showingSignOutAlert) {
-            Button("Sign Out", role: .destructive) {
-                Task { try? await authManager.logout() }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Are you sure you want to sign out?")
-        }
+        .signOutConfirmation(isPresented: $showingSignOutAlert)
         .alert("Delete Account", isPresented: $showingDeleteAccountAlert) {
             Button("Delete Account", role: .destructive) {
                 UserAction.start { await deleteAccount() }

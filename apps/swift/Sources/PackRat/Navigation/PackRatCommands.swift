@@ -67,8 +67,8 @@ struct PackRatCommands: Commands {
 
         CommandGroup(after: .appInfo) {
             Divider()
-            Button("Sign Out", role: .destructive) {
-                Task { try? await authManager.logout() }
+            Button("Sign Out…", role: .destructive) {
+                SignOutConfirmation.shared.request()
             }
             .disabled(!authManager.isAuthenticated)
         }
