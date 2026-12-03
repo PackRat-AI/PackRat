@@ -65,12 +65,12 @@ final class SafetyCheckInStore {
 
     // MARK: - Contacts
 
-    /// Contacts changed on this device that PackRat hasn't received yet.
+    /// Contacts changed on this device that PackRat hasn't received yet, and that still exist.
     var waitingContactIds: Set<String> {
-        Set(queue.compactMap { operation in
-            if case .deleteContact = operation { return nil }
-            return operation.contactId
-        })
+        queue.reduce(into: Set<String>()) { ids, operation in
+            guard let id = operation.contactId else { return }
+            if case .deleteContact = operation { ids.remove(id) } else { ids.insert(id) }
+        }
     }
 
     func loadContacts() async {

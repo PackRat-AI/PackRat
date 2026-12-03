@@ -104,7 +104,7 @@ struct EmergencyContactsView: View {
                     .font(.subheadline)
                     .foregroundStyle(contact.canBeNotified ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
                 if store.waitingContactIds.contains(contact.id) {
-                    Label("Waiting for signal", systemImage: "icloud.slash")
+                    Label("This contact syncs when you have signal.", systemImage: "icloud.slash")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("emergency_contact_waiting_\(contact.name)")
