@@ -1,29 +1,18 @@
 # Home and pack insights
 
-Home tells a user what is next and gets them back into it in one tap; each pack explains where its weight comes from.
+Home is a clean starting point into every part of the app; each pack explains where its weight comes from.
 
 ## The model in one paragraph
 
-Home is a starting point, not a report. It greets the user, shows the one thing that matters most right now (the next trip and how ready its pack is), offers the packs they were last working on, and lists every part of the app in three plain groups: Plan, Organize and Explore. Detailed numbers live with the thing they describe. A pack's weight breakdown sits inside that pack, and upcoming and past trips sit inside Trips. Nothing on Home is a dead end: every card and row opens the screen that owns it.
+Home is a starting point, not a report. It greets the user, sums up where they stand in one short block, and lists every part of the app in three plain groups: Plan, Organize and Explore. Detailed numbers live with the thing they describe. A pack's weight breakdown sits inside that pack, and upcoming and past trips sit inside Trips. Nothing on Home is a dead end: every card and row opens the screen that owns it.
 
 ## Greeting
 
 The top of Home greets the user by first name with the time of day ("Good morning, Sam") above a short line, "Here's your outdoor dashboard." Their avatar sits beside it and opens their profile.
 
-## Up next
+## Summary
 
-A single card below the greeting answers "what's next?"
-
-- **When a trip is coming up**, the card shows the trip name, its dates and a countdown ("In 6 days", "Tomorrow", "Today"). If the trip has a pack, it shows the pack's name, its base weight and a progress bar for how much is packed ("18 of 24 packed"). The forecast for the trip's location appears when one is available. The main button reads "Finish packing" while items remain and "Open pack" once everything is packed. A second button opens the trip.
-- **When a trip is coming up but has no pack**, the card offers "Choose a pack" to attach one.
-- **When nothing is planned but packs exist**, the card invites the user to plan a trip.
-- **When the user has no packs**, the card invites them to start their first pack and opens the new pack form directly.
-
-Under the card, three counts show Packs, Trips and Items. Each opens its list.
-
-## Continue
-
-A row of up to five compact cards shows the packs the user edited most recently. Each card shows the pack name, its total weight and when it was last edited ("Edited 2h ago"). A pack attached to the next trip always comes first. "See all" opens the Packs list sorted by last edited. The row is hidden for a user with no packs.
+Below the greeting, a summary block names where the user stands and offers the next step: "Start with a pack" when they have none (its button opens the new pack form), "Plan the next route" when they have packs but no trips, and "Ready for the trail" otherwise. Three counts show Packs, Trips and Items, and a Search button opens app-wide search.
 
 ## Plan, Organize, Explore
 
@@ -34,6 +23,10 @@ The rest of Home is three titled groups of rows. Each row has a coloured icon, a
 - **Explore:** Guides, Catalog, Community Feed, Trail Conditions, Shopping List, Wildlife ID.
 
 A row appears only for a feature that is open to the user. Searching Home filters these rows by name and description, and shows a no-results message when nothing matches.
+
+## Packs list
+
+The Packs list can sort by last edited, so the pack a user was just working on is at the top.
 
 ## Pack weight analysis
 
@@ -49,18 +42,18 @@ All weights use the user's chosen unit.
 
 ## Trips: upcoming and past
 
-The Trips list opens on Upcoming, with segmented buttons for Upcoming and Past. Upcoming trips run soonest first and show their countdown; past trips run most recent first. A trip in progress stays in Upcoming, marked "Underway", until its end date passes.
+The Trips list opens on Upcoming, with segmented buttons for Upcoming and Past. Upcoming trips run soonest first and show a countdown ("In 6 days", "Tomorrow", "Today") and, when the trip has a pack, how much of it is packed ("18 of 24 packed"). Past trips run most recent first. A trip in progress stays in Upcoming, marked "Underway", until its end date passes.
 
 ## What the user controls
 
-- Which pack a trip uses, which decides the pack in Up next.
-- The packed state of each item, which drives the progress bar.
+- The packed state of each item, which drives a trip's packed count.
 - Worn and consumable on each item, and whether those count in the breakdown.
 - The weight unit used everywhere.
 
 ## What this feature does not do
 
-- No separate Current Pack, Recent Packs, Pack Stats or Pack Categories screens. Their jobs are covered by Up next, Continue, and Pack weight analysis.
+- No separate Current Pack, Recent Packs, Pack Stats or Pack Categories screens. Their jobs are covered by the Packs list sorted by last edited, the Upcoming trips list, and Pack weight analysis.
+- No cards on Home beyond the summary block: no next-trip card and no recently edited row.
 - No pack weight history chart. A pack changes in discrete edits, so a line over time shows noise rather than progress.
 - No customisable or reorderable Home layout.
 - No cross-pack statistics or totals on Home beyond the three counts. Lifetime numbers belong to Trip stats.
