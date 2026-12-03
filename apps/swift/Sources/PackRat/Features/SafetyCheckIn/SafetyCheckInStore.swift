@@ -22,6 +22,10 @@ final class SafetyCheckInStore {
     private(set) var active: [String: LocalSafetyCheckIn] = [:]
     private(set) var queue: [PendingSafetyOperation] = []
     private(set) var isFlushing = false
+    /// Contacts whose queued add has been sent at least once. PackRat may have
+    /// saved one even though the reply never arrived, so removing it must send
+    /// a delete rather than just forgetting the add.
+    private(set) var attemptedContactAdds: Set<String> = []
 
     /// The account whose contacts, check-ins and queue are loaded; `nil` for a
     /// guest. Other accounts' data stays on disk, dormant: nothing of theirs is
@@ -108,14 +112,13 @@ final class SafetyCheckInStore {
 
     func deleteContact(_ id: String) {
         contacts = Self.applying(.deleteContact(contactId: id), to: contacts)
-        // A contact PackRat never received is simply forgotten.
-        let neverSent = queue.indices.contains { index in
-            guard case .addContact(let request) = queue[index], request.id == id else { return false }
-            return !(isFlushing && index == 0)
+        // A contact whose add was never sent is simply forgotten.
+        let neverSent = !attemptedContactAdds.contains(id) && queue.contains {
+            if case .addContact(let request) = $0 { return request.id == id }
+            return false
         }
         if neverSent {
-            let inFlight = isFlushing ? queue.first : nil
-            queue.removeAll { $0.contactId == id && $0 != inFlight }
+            queue.removeAll { $0.contactId == id }
             persist()
         } else {
             enqueue(.deleteContact(contactId: id))
@@ -136,6 +139,8 @@ final class SafetyCheckInStore {
                 email: request.email, isDefault: request.isDefault
             )
         case .updateContact(let id, let request):
+            // Removed elsewhere: the edit has nothing to change.
+            guard contacts.contains(where: { $0.id == id }) else { return contacts }
             changed = EmergencyContact(
                 id: id, name: request.name, phone: request.phone,
                 email: request.email, isDefault: request.isDefault
@@ -335,10 +340,15 @@ final class SafetyCheckInStore {
 
         while let operation = queue.first {
             guard ownerUserId == flushingOwner else { return }
+            if case .addContact(let request) = operation {
+                attemptedContactAdds.insert(request.id)
+                persist()
+            }
             do {
                 try await perform(operation)
                 guard ownerUserId == flushingOwner else { return }
                 queue.removeFirst()
+                settleContactAdds()
                 persist()
             } catch where Self.isRetryable(error) {
                 return
@@ -359,9 +369,19 @@ final class SafetyCheckInStore {
                     active[tripId]?.startError = (error as? LocalizedError)?.errorDescription
                         ?? "Your contacts couldn't be notified."
                 }
+                settleContactAdds()
                 persist()
             }
         }
+    }
+
+    /// Forgets attempts for adds that have left the queue, sent or refused.
+    private func settleContactAdds() {
+        let queued = Set(queue.compactMap { operation -> String? in
+            if case .addContact(let request) = operation { return request.id }
+            return nil
+        })
+        attemptedContactAdds.formIntersection(queued)
     }
 
     private func perform(_ operation: PendingSafetyOperation) async throws {
@@ -411,6 +431,8 @@ final class SafetyCheckInStore {
         var contacts: [EmergencyContact]
         var active: [String: LocalSafetyCheckIn]
         var queue: [PendingSafetyOperation]
+        /// Optional: snapshots written before it existed don't have it.
+        var attemptedContactAdds: Set<String>?
 
         static let empty = Snapshot(contacts: [], active: [:], queue: [])
     }
@@ -424,7 +446,9 @@ final class SafetyCheckInStore {
     static func key(for owner: String?) -> String { owner ?? "" }
 
     private func persist() {
-        accounts[Self.key(for: ownerUserId)] = Snapshot(contacts: contacts, active: active, queue: queue)
+        accounts[Self.key(for: ownerUserId)] = Snapshot(
+            contacts: contacts, active: active, queue: queue, attemptedContactAdds: attemptedContactAdds
+        )
         guard let fileURL else { return }
         do {
             try FileManager.default.createDirectory(
@@ -453,6 +477,7 @@ final class SafetyCheckInStore {
         contacts = snapshot.contacts
         active = snapshot.active
         queue = snapshot.queue
+        attemptedContactAdds = snapshot.attemptedContactAdds ?? []
         contactsLoaded = false
     }
 

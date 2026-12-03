@@ -100,6 +100,18 @@ struct SafetyCheckInContactQueueTests {
         #expect(result.map(\.isDefault) == [false, true])
     }
 
+    @Test("an edit to a contact removed elsewhere leaves the list, and its default, alone")
+    func updateMissingContact() {
+        let server = [contact("d", "Mom", isDefault: true)]
+        let queue: [PendingSafetyOperation] = [
+            .updateContact(contactId: "c", UpdateEmergencyContactRequest(name: "Sam", phone: nil, email: "c@example.com", isDefault: true)),
+        ]
+
+        let result = SafetyCheckInStore.overlay(queue, on: server)
+
+        #expect(result == server)
+    }
+
     @Test("queued contact writes survive a relaunch")
     func relaunch() throws {
         let (store, url) = makeStore()
