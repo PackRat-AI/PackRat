@@ -421,6 +421,7 @@ export const testIds = Object.freeze({
     contactsAddBtn: 'safety:contacts-add',
     contactsAddEmptyBtn: 'safety:contacts-add-empty',
     contactRow: (id: string) => `safety:contact-row-${id}`,
+    contactWaiting: (id: string) => `safety:contact-waiting-${id}`,
     contactPickBtn: 'safety:contact-pick',
     contactNameInput: 'safety:contact-name',
     contactEmailInput: 'safety:contact-email',

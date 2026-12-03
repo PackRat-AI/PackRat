@@ -4,11 +4,12 @@ import type {
   EmergencyContact,
   IdentifyingGearItem,
   LocalSafetyCheckIn,
+  PendingContactOperation,
   PendingSafetyOperation,
   SafetyCheckInOutcome,
   SafetyLocationFix,
 } from '../types';
-import { cleanGear, contactsNotified } from './safetyCheckIn';
+import { cleanGear, contactsNotified, upsertContact } from './safetyCheckIn';
 
 /**
  * Everything the safety check-in keeps on the phone. Check-ins are local-first: starting one,
@@ -23,6 +24,12 @@ export interface SafetyState {
   /** Active check-ins keyed by trip id. */
   active: Record<string, LocalSafetyCheckIn>;
   queue: PendingSafetyOperation[];
+  /**
+   * Contacts whose queued add has been sent at least once. The server may have saved one even
+   * though the reply never arrived, so removing it must send a delete. Optional because state
+   * persisted before this field existed lacks it.
+   */
+  attemptedContactAdds?: string[];
 }
 
 export const EMPTY_SAFETY_STATE: SafetyState = Object.freeze({
@@ -295,7 +302,7 @@ export function reconcileRemote({
 }): { state: SafetyState; removed: LocalSafetyCheckIn | null } {
   const local = state.active[tripId];
   const pendingIds = new Set([local?.id, remote?.id].filter(isPresent));
-  if (state.queue.some((op) => pendingIds.has(op.checkInId))) {
+  if (state.queue.some((op) => op.checkInId != null && pendingIds.has(op.checkInId))) {
     return { state, removed: null };
   }
   if (!remote) {
@@ -372,4 +379,141 @@ export function pendingCount({ state, tripId }: { state: SafetyState; tripId: st
 
 export function hasTrackingCheckIn(state: Pick<SafetyState, 'active'>): boolean {
   return Object.values(state.active).some((checkIn) => checkIn.trackingEnabled);
+}
+
+// ── Contacts ──────────────────────────────────────────────────────────────
+
+function isContactOperation(op: PendingSafetyOperation): op is PendingContactOperation {
+  return op.kind === 'addContact' || op.kind === 'updateContact' || op.kind === 'deleteContact';
+}
+
+/** One contact write applied to a list, the way the server will apply it. */
+export function applyContactOperation({
+  contacts,
+  operation,
+  now,
+}: {
+  contacts: readonly EmergencyContact[];
+  operation: PendingSafetyOperation;
+  now: string;
+}): EmergencyContact[] {
+  switch (operation.kind) {
+    case 'addContact': {
+      const { request } = operation;
+      return upsertContact({
+        contacts,
+        saved: {
+          id: operation.contactId,
+          name: request.name,
+          phone: request.phone ?? null,
+          email: request.email ?? null,
+          isDefault: request.isDefault ?? false,
+          createdAt: now,
+          updatedAt: now,
+        },
+      });
+    }
+    case 'updateContact': {
+      const current = contacts.find((c) => c.id === operation.contactId);
+      if (!current) return [...contacts];
+      const { request } = operation;
+      return upsertContact({
+        contacts,
+        saved: {
+          ...current,
+          name: request.name ?? current.name,
+          phone: request.phone === undefined ? current.phone : request.phone,
+          email: request.email === undefined ? current.email : request.email,
+          isDefault: request.isDefault ?? current.isDefault,
+          updatedAt: now,
+        },
+      });
+    }
+    case 'deleteContact':
+      return contacts.filter((c) => c.id !== operation.contactId);
+    default:
+      return [...contacts];
+  }
+}
+
+/** The server's contact list with every write still waiting for signal replayed on top. */
+export function overlayContacts({
+  contacts,
+  queue,
+  now,
+}: {
+  contacts: readonly EmergencyContact[];
+  queue: readonly PendingSafetyOperation[];
+  now: string;
+}): EmergencyContact[] {
+  return queue.reduce<EmergencyContact[]>(
+    (list, operation) => applyContactOperation({ contacts: list, operation, now }),
+    [...contacts],
+  );
+}
+
+/**
+ * Contacts are local-first like check-ins: the list changes at once and the write waits in the
+ * queue. Removing a contact whose add has never been sent just forgets it. Once the add has been
+ * sent, even without a reply, the server may have it, so the delete is queued behind the add.
+ */
+export function queueContactWrite({
+  state,
+  operation,
+  now,
+}: {
+  state: SafetyState;
+  operation: PendingContactOperation;
+  now: string;
+}): SafetyState {
+  const contacts = applyContactOperation({ contacts: state.contacts, operation, now });
+  if (operation.kind === 'deleteContact') {
+    const neverSent =
+      !state.attemptedContactAdds?.includes(operation.contactId) &&
+      state.queue.some((op) => op.kind === 'addContact' && op.contactId === operation.contactId);
+    if (neverSent) {
+      return {
+        ...state,
+        contacts,
+        queue: state.queue.filter(
+          (op) => !(isContactOperation(op) && op.contactId === operation.contactId),
+        ),
+      };
+    }
+  }
+  return { ...state, contacts, queue: [...state.queue, operation] };
+}
+
+/** Records that a contact's add is about to be sent, before the request leaves the phone. */
+export function markContactAddAttempted({
+  state,
+  contactId,
+}: {
+  state: SafetyState;
+  contactId: string;
+}): SafetyState {
+  const attempted = state.attemptedContactAdds ?? [];
+  if (attempted.includes(contactId)) return state;
+  return { ...state, attemptedContactAdds: [...attempted, contactId] };
+}
+
+/** Forgets attempts for adds that have left the queue, sent or refused. */
+export function settleContactAdds(state: SafetyState): SafetyState {
+  const attempted = state.attemptedContactAdds;
+  if (!attempted?.length) return state;
+  const queued = new Set(
+    state.queue.flatMap((op) => (op.kind === 'addContact' ? [op.contactId] : [])),
+  );
+  const still = attempted.filter((id) => queued.has(id));
+  return still.length === attempted.length ? state : { ...state, attemptedContactAdds: still };
+}
+
+/** Contacts changed on this phone that the server hasn't received yet, and that still exist. */
+export function waitingContactIds(queue: readonly PendingSafetyOperation[]): Set<string> {
+  const ids = new Set<string>();
+  for (const op of queue.filter(isContactOperation)) {
+    if (op.kind === 'deleteContact') ids.delete(op.contactId);
+    else ids.add(op.contactId);
+  }
+  return ids;
 }

@@ -2164,8 +2164,7 @@
       "remove": "Remove",
       "removeTitle": "Remove {{name}}?",
       "removeMessage": "They won't hear about any of your future trips.",
-      "removeFailed": "We couldn't remove this contact",
-      "checkConnection": "Check your connection and try again."
+      "waiting": "This contact syncs when you have signal."
     },
     "form": {
       "newTitle": "New contact",
@@ -2178,8 +2177,7 @@
       "default": "Default contact",
       "defaultHint": "Default contacts are already selected each time you start a trip.",
       "contactsDenied": "To choose someone from your contacts, allow PackRat to see them in Settings. You can also type their details in yourself.",
-      "pickedNoEmail": "That contact doesn't have an email address. Add one below so they can get your updates.",
-      "saveFailed": "We couldn't save this contact. Check your connection and try again."
+      "pickedNoEmail": "That contact doesn't have an email address. Add one below so they can get your updates."
     },
     "start": {
       "ready": "Ready to head out?",

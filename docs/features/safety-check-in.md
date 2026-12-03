@@ -33,6 +33,8 @@ the user's personal details are never exposed. The first message
 a new contact receives says who added them and what being an emergency
 contact means, so an overdue alert is never the first they've heard of it.
 
+Managing contacts works without signal. An added, edited or removed contact changes in the list straight away and is sent to PackRat once there is a connection. Until then the contact shows as waiting to sync, and a new contact gets their first email only once it has reached PackRat. A trip started offline with a waiting contact goes out after that contact, so they are never told about a trip before they know who added them.
+
 ## Starting a trip
 
 A trip has a **Start Trip** button on its page, shown prominently on the day
