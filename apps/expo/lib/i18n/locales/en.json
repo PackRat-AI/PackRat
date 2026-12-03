@@ -174,7 +174,10 @@
     "guestDataTitle": "Add your data to this account?",
     "guestDataMessage": "You have packs and trips saved on this device. Add them to this account, or keep them separate for later.",
     "keepSeparate": "Keep separate",
-    "addToAccount": "Add to account"
+    "addToAccount": "Add to account",
+    "signOutConfirmTitle": "Sign out?",
+    "signOutConfirmMessage": "You can sign back in anytime to pick up where you left off.",
+    "signOutConfirm": "Sign Out"
   },
   "profile": {
     "profile": "Profile",
