@@ -1030,6 +1030,12 @@
     "inDays_other": "In {{count}} days",
     "planATrip": "Plan a Trip",
     "noUpcomingTripsDesc": "You have no trips scheduled. Plan your next adventure and it will appear here.",
+    "upcoming": "Upcoming",
+    "past": "Past",
+    "underway": "Underway",
+    "packedCount": "{{packed}} of {{total}} packed",
+    "noPastTrips": "No past trips yet.",
+    "noPastTripsDesc": "Trips move here once they end.",
     "reminders": {
       "title": "Trip Reminders",
       "leavesToday": "Leaves today",

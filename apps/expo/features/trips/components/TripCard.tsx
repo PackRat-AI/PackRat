@@ -2,17 +2,18 @@ import { useActionSheet } from '@packrat/ui/src/action-sheet';
 import { Alert, type AlertMethods } from '@packrat/ui/src/alert';
 import { Button } from '@packrat/ui/src/button';
 import { Icon } from 'expo-app/components/Icon';
+import { usePackingProgress } from 'expo-app/features/packs/hooks/usePackingProgress';
 import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
-import { formatLocalDate } from 'expo-app/lib/utils/dateUtils';
 import { useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDeleteTrip } from '../hooks/useDeleteTrip';
 import type { Trip } from '../types';
+import { countdownLabel, isTripUnderway } from '../utils/tripDateUtils';
 
 interface TripCardProps {
   trip: Trip;
@@ -21,6 +22,8 @@ interface TripCardProps {
   hasUnreadReport?: boolean;
   /** A weather alert at the destination the user hasn't seen on this trip. */
   hasUnreadWeatherAlert?: boolean;
+  /** Shows the countdown and how much of the trip's pack is packed. */
+  showUpcomingStatus?: boolean;
 }
 
 function getTripDurationDays({
@@ -49,6 +52,7 @@ export function TripCard({
   onPress,
   hasUnreadReport = false,
   hasUnreadWeatherAlert = false,
+  showUpcomingStatus = false,
 }: TripCardProps) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -162,17 +166,7 @@ export function TripCard({
           </View>
         ) : null}
 
-        {/* Dates */}
-        {(trip.startDate != null || trip.endDate != null) && (
-          <View className="flex-row items-center mt-1">
-            <Icon name="calendar-month" size={14} color={colors.primary} />
-            <Text className="ml-1 text-sm text-muted-foreground">
-              {trip.startDate != null && trip.endDate != null
-                ? `${formatLocalDate(trip.startDate ?? undefined)}→ ${formatLocalDate(trip.endDate ?? undefined)}`
-                : formatLocalDate(trip.startDate ?? trip.endDate)}
-            </Text>
-          </View>
-        )}
+        {showUpcomingStatus ? <UpcomingStatus trip={trip} /> : null}
 
         {/* Description */}
         {trip.description && (
@@ -237,5 +231,42 @@ export function TripCard({
         <Alert title="" buttons={[]} ref={alertRef} />
       </View>
     </Pressable>
+  );
+}
+
+function UpcomingStatus({ trip }: { trip: Trip }) {
+  const { t } = useTranslation();
+  const { colors } = useColorScheme();
+  const progress = usePackingProgress(trip.packId);
+  const timing = isTripUnderway(trip)
+    ? t('trips.underway')
+    : trip.startDate
+      ? countdownLabel({ dateString: trip.startDate, t })
+      : '';
+  const showPacked = progress !== null && progress.total > 0;
+  if (!timing && !showPacked) return null;
+
+  return (
+    <View className="mt-2 gap-2" testID={testIds.trips.upcomingStatus(trip.id)}>
+      {timing ? (
+        <View className="flex-row items-center">
+          <Icon name="calendar-clock" size={14} color={colors.primary} />
+          <Text className="ml-1 text-sm font-semibold text-primary">{timing}</Text>
+        </View>
+      ) : null}
+      {showPacked ? (
+        <View className="gap-1">
+          <Text className="text-xs text-muted-foreground">
+            {t('trips.packedCount', { packed: progress.packed, total: progress.total })}
+          </Text>
+          <View className="h-1 overflow-hidden rounded-full bg-primary/15">
+            <View
+              className="h-1 rounded-full bg-primary"
+              style={{ width: `${Math.round((progress.packed / progress.total) * 100)}%` }}
+            />
+          </View>
+        </View>
+      ) : null}
+    </View>
   );
 }

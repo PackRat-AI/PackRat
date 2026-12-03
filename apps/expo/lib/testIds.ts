@@ -314,6 +314,8 @@ export const testIds = Object.freeze({
     listItem: (id: string | number) => `trips:list-item-${id}`,
     newTrailReportLabel: (id: string) => `trips:new-trail-report-${id}`,
     weatherAlertLabel: (id: string) => `trips:weather-alert-${id}`,
+    upcomingStatus: (id: string) => `trips:upcoming-status-${id}`,
+    timingSegments: 'trips:timing-segments',
     weatherSection: 'trips:weather-section',
     weatherBeyondRange: 'trips:weather-beyond-range',
     weatherPartial: 'trips:weather-partial',

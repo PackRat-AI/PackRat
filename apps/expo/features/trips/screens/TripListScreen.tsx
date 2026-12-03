@@ -1,6 +1,7 @@
 import { getAppBarOptions } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { SearchOverlay } from '@packrat/ui/src/search-overlay';
+import { SegmentedControl } from '@packrat/ui/src/segmented-control';
 import { AndroidTabBarInsetFix } from 'expo-app/components/AndroidTabBarInsetFix';
 import { Icon } from 'expo-app/components/Icon';
 import { useUnreadTripIds } from 'expo-app/features/trail-conditions/hooks/useTrailReportAlerts';
@@ -14,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { TripCard } from '../components/TripCard';
 import { useTrips, useUnreadTripWeatherAlerts } from '../hooks';
 import type { Trip } from '../types';
+import { splitTripsByTiming } from '../utils/tripDateUtils';
 
 function TrailConditionsBanner() {
   const { colors } = useColorScheme();
@@ -63,6 +65,9 @@ export function TripsListScreen() {
   const unreadTripIds = useUnreadTripIds();
   const unreadWeatherTripIds = useUnreadTripWeatherAlerts();
   const [searchValue, setSearchValue] = useState('');
+  const [timing, setTiming] = useState<'upcoming' | 'past'>('upcoming');
+  const { upcoming, past } = useMemo(() => splitTripsByTiming(trips), [trips]);
+  const visibleTrips = timing === 'upcoming' ? upcoming : past;
 
   const filteredTrips = useMemo(() => {
     const trimmed = searchValue.trim();
@@ -100,14 +105,28 @@ export function TripsListScreen() {
         <View className="mb-4 rounded-full bg-muted p-4">
           <Icon name="map-outline" size={32} color="text-muted-foreground" />
         </View>
-        <Text className="mb-1 text-lg font-medium text-foreground">{t('trips.noTripsFound')}</Text>
-        <Text className="mb-6 text-center text-muted-foreground">{t('trips.noTripsYet')}</Text>
-        <Button
-          testID={testIds.trips.emptyCreateBtn}
-          accessibilityLabel={testIds.trips.emptyCreateBtn}
-          onPress={handleCreateTrip}
-          label={t('trips.createNewTrip')}
-        />
+        <Text className="mb-1 text-lg font-medium text-foreground">
+          {trips.length === 0
+            ? t('trips.noTripsFound')
+            : timing === 'upcoming'
+              ? t('trips.noUpcomingTrips')
+              : t('trips.noPastTrips')}
+        </Text>
+        <Text className="mb-6 text-center text-muted-foreground">
+          {trips.length === 0
+            ? t('trips.noTripsYet')
+            : timing === 'upcoming'
+              ? t('trips.noUpcomingTripsDesc')
+              : t('trips.noPastTripsDesc')}
+        </Text>
+        {timing === 'past' && trips.length > 0 ? null : (
+          <Button
+            testID={testIds.trips.emptyCreateBtn}
+            accessibilityLabel={testIds.trips.emptyCreateBtn}
+            onPress={handleCreateTrip}
+            label={t('trips.createNewTrip')}
+          />
+        )}
       </View>
     );
   };
@@ -180,9 +199,23 @@ export function TripsListScreen() {
       </SearchOverlay>
 
       <FlatList
-        data={filteredTrips}
+        data={visibleTrips}
         keyExtractor={(trip) => trip.id}
-        ListHeaderComponent={<TrailConditionsBanner />}
+        ListHeaderComponent={
+          <>
+            <TrailConditionsBanner />
+            {trips.length > 0 ? (
+              <View className="px-4 pt-3">
+                <SegmentedControl
+                  testID={testIds.trips.timingSegments}
+                  values={[t('trips.upcoming'), t('trips.past')]}
+                  selectedIndex={timing === 'upcoming' ? 0 : 1}
+                  onIndexChange={(index) => setTiming(index === 0 ? 'upcoming' : 'past')}
+                />
+              </View>
+            ) : null}
+          </>
+        }
         contentInsetAdjustmentBehavior="automatic"
         renderItem={({ item: trip }) => (
           <View className="px-4 pt-4">
@@ -191,6 +224,7 @@ export function TripsListScreen() {
               onPress={handleTripPress}
               hasUnreadReport={unreadTripIds.has(trip.id)}
               hasUnreadWeatherAlert={unreadWeatherTripIds.has(trip.id)}
+              showUpcomingStatus={timing === 'upcoming'}
             />
           </View>
         )}
