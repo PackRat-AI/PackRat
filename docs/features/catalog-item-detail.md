@@ -26,7 +26,7 @@ Sections with nothing to show do not appear.
 
 ## Actions
 
-- **Add to Pack**: the primary action. It opens the pack picker and confirmation step.
+- **Add to Pack**: the primary action. It opens the pack picker and details step.
 - **Add to Gear Inventory**: adds it to the items the user owns. If they already own it, this reads **In Your Gear** and opens their item.
 - **Add to Shopping List**: puts it on the list to buy. If it is already there, this reads **On Shopping List** and opens it.
 - **Share**: shares a link to the product page.

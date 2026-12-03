@@ -6,6 +6,10 @@ The user's own gear closet: everything they own, in one place, with the weight, 
 
 Gear Inventory holds each piece of gear the user owns exactly once, whether or not it is in a pack. Packs draw from it: putting an owned item in a pack links to that item rather than copying it, so editing a tent's weight in the inventory updates every pack that carries it, and the inventory shows which packs each item is in. Items come from the gear catalog in a couple of taps, with the name, brand, weight, photo and category filled in, or are typed in by hand for gear the catalog does not have. Worn and consumable are decided per trip in the pack, not here, because the same jacket is worn on one trip and packed on the next.
 
+## Starting out
+
+The first time a user opens Gear Inventory, it already holds the gear from their packs, each piece once. Items that appear in several packs become one inventory item linked to all of them. Matching uses the catalog product where there is one, and the name otherwise.
+
 ## Browsing
 
 - Items are grouped by category in collapsible sections. Each section header shows how many items it holds and their combined weight.
@@ -51,7 +55,7 @@ Several items can be selected at once to add them to a pack, change their catego
 
 ## Empty state
 
-With nothing in the inventory, the screen says what it is for and offers **Search the catalog** and **Add it manually**.
+With no gear in the inventory or in any pack, the screen says what it is for and offers **Search the catalog** and **Add it manually**.
 
 ## What this feature does not do
 
