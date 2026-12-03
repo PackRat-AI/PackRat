@@ -246,7 +246,7 @@
     "classInfoHint": "Explains the base weight classes.",
     "byCategory": "By category",
     "includeWornAndConsumable": "Include worn and consumable items",
-    "noBaseGear": "Every item in this pack is worn or consumable. Turn on the switch to include them.",
+    "noBaseGear": "Every item in this pack is worn or consumable. Turn on Include worn and consumable items to see them.",
     "other": "Other",
     "uncategorized": "Uncategorized",
     "heaviestItems": "Heaviest items",
@@ -254,7 +254,7 @@
     "emptyTitle": "No items yet",
     "emptyBody": "Add items to this pack to see where its weight comes from.",
     "addItem": "Add item",
-    "loadError": "This pack couldn't be loaded.",
+    "loadError": "This pack couldn't be loaded. Check your connection and try again.",
     "categoryEmpty": "This category has no items.",
     "seeBreakdown": "Weight analysis"
   },
