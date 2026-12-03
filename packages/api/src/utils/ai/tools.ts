@@ -1,5 +1,6 @@
 import { AIService, CatalogService, WeatherService } from '@packrat/api/services';
 import { executeSqlAiTool } from '@packrat/api/services/executeSqlAiTool';
+import { captureApiException } from '@packrat/api/utils/sentry';
 import { z } from 'zod';
 
 export async function createTools(userId: string) {
@@ -154,16 +155,40 @@ export async function createTools(userId: string) {
           // paging an exhausted keyword search does not restart from page one.
           const trimmedQuery = query?.trim();
           if (data.items.length === 0 && trimmedQuery && !offset) {
+            const pageSize = limit || 10;
+            const wantedCategory = category?.trim().toLowerCase();
+            // vectorSearch has no category filter, so over-fetch and keep only
+            // items in the requested category (same substring match as the
+            // keyword search) rather than silently dropping the constraint.
             const related = await catalogService.vectorSearch({
               q: trimmedQuery,
-              opts: { limit: limit || 10, offset: 0 },
+              opts: { limit: wantedCategory ? Math.min(pageSize * 5, 100) : pageSize, offset: 0 },
             });
-            if (related.items.length > 0) {
-              return { success: true, fallback: 'catalogVectorSearch' as const, data: related };
+            const items = wantedCategory
+              ? related.items
+                  .filter((item) =>
+                    item.categories?.some((c) => c.toLowerCase().includes(wantedCategory)),
+                  )
+                  .slice(0, pageSize)
+              : related.items;
+            if (items.length > 0) {
+              return {
+                success: true,
+                fallback: 'catalogVectorSearch' as const,
+                data: wantedCategory
+                  ? { items, total: items.length, limit: pageSize, offset: 0, nextOffset: 0 }
+                  : related,
+              };
             }
           }
           return { success: true, data };
         } catch (error) {
+          captureApiException({
+            error,
+            operation: 'aiTool.getCatalogItems',
+            userId,
+            extra: { query, category, limit, offset },
+          });
           console.error('getCatalogItems tool error', error);
           return {
             success: false,
@@ -178,7 +203,7 @@ export async function createTools(userId: string) {
         'Default way to search the gear catalog. Finds items by meaning, so use it for any ' +
         'natural-language or descriptive gear request (for example "ultralight two-person ' +
         'tent", "warm sleeping bag for winter", "waterproof hiking boots"). Use ' +
-        'getCatalogItems only for an exact product name or brand.',
+        'getCatalogItems only for an exact product name or brand, or to browse a category.',
       inputSchema: z.object({
         query: z.string().min(1).describe('Search query to find catalog items'),
         limit: z

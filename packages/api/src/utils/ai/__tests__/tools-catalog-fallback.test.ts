@@ -12,6 +12,9 @@ vi.mock('@packrat/api/services', () => ({
   },
 }));
 
+const captureApiException = vi.fn();
+vi.mock('@packrat/api/utils/sentry', () => ({ captureApiException }));
+
 vi.mock('@packrat/api/services/executeSqlAiTool', () => ({
   executeSqlAiTool: vi.fn(),
 }));
@@ -34,28 +37,50 @@ const page = <T>(items: T[]) => ({
   offset: 0,
   nextOffset: 10,
 });
-const tent = { id: 42, name: 'MSR Remote 2', similarity: 0.81 };
+const tent = { id: 42, name: 'MSR Remote 2', categories: ['Shelter'], similarity: 0.81 };
+const stove = { id: 7, name: 'Jetboil Flash', categories: ['Cooking'], similarity: 0.5 };
 
 describe('getCatalogItems tool fallback (#3078)', () => {
   beforeEach(() => {
     getCatalogItems.mockReset();
     vectorSearch.mockReset();
+    captureApiException.mockReset();
   });
 
   it('retries as a meaning-based search when a keyword query finds nothing', async () => {
     getCatalogItems.mockResolvedValue(page([]));
     vectorSearch.mockResolvedValue(page([tent]));
 
-    const result = await runGetCatalogItems({
-      query: ' ultralight two-person tent ',
-      category: 'shelter',
-    });
+    const result = await runGetCatalogItems({ query: ' ultralight two-person tent ' });
 
     expect(vectorSearch).toHaveBeenCalledWith({
       q: 'ultralight two-person tent',
       opts: { limit: 10, offset: 0 },
     });
     expect(result).toEqual({ success: true, fallback: 'catalogVectorSearch', data: page([tent]) });
+  });
+
+  it('keeps the requested category when falling back', async () => {
+    getCatalogItems.mockResolvedValue(page([]));
+    vectorSearch.mockResolvedValue(page([stove, tent]));
+
+    const result = await runGetCatalogItems({ query: 'tent', category: 'shelter', limit: 5 });
+
+    expect(vectorSearch).toHaveBeenCalledWith({ q: 'tent', opts: { limit: 25, offset: 0 } });
+    expect(result).toEqual({
+      success: true,
+      fallback: 'catalogVectorSearch',
+      data: { items: [tent], total: 1, limit: 5, offset: 0, nextOffset: 0 },
+    });
+  });
+
+  it('returns the empty keyword result when no fallback item is in the category', async () => {
+    getCatalogItems.mockResolvedValue(page([]));
+    vectorSearch.mockResolvedValue(page([stove]));
+
+    const result = await runGetCatalogItems({ query: 'tent', category: 'shelter' });
+
+    expect(result).toEqual({ success: true, data: page([]) });
   });
 
   it('returns keyword results untouched when they are non-empty', async () => {
@@ -93,5 +118,8 @@ describe('getCatalogItems tool fallback (#3078)', () => {
     const result = await runGetCatalogItems({ query: 'tent' });
 
     expect(result).toEqual({ success: false, error: 'embeddings down' });
+    expect(captureApiException).toHaveBeenCalledWith(
+      expect.objectContaining({ operation: 'aiTool.getCatalogItems', userId: 'user-1' }),
+    );
   });
 });
