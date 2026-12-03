@@ -193,13 +193,23 @@ struct PackItemDetailView: View {
     }
 
     private func detailRow(_ title: String, value: String, symbol: String) -> some View {
-        LabeledContent {
+        // An explicit row rather than LabeledContent: outside a Form, a Mac
+        // lays LabeledContent out at its natural width, centred, so each row
+        // started at a different indent.
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .foregroundStyle(.secondary)
+                .frame(width: 20)
+                .accessibilityHidden(true)
+            Text(title)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 12)
             Text(value)
                 .foregroundStyle(.primary)
-        } label: {
-            Label(title, systemImage: symbol)
-                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.trailing)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .overlay(alignment: .bottom) {

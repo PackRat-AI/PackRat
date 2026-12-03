@@ -10,6 +10,8 @@ struct GearItem: Identifiable {
     let weightInGrams: Double
     let quantity: Int
     let packName: String
+    let packId: String
+    let packItem: PackItem
 }
 
 // MARK: - View
@@ -20,6 +22,11 @@ struct GearInventoryView: View {
     @Environment(\.weightUnit) private var weightUnit
     @State private var searchText = ""
     @State private var sortOrder: SortOrder = .name
+    @State private var selection: GearItem.ID?
+    @State private var detailItem: GearItem?
+    @State private var editingItem: GearItem?
+    @State private var pendingDeletion: GearItem?
+    @State private var errorMessage: String?
 
     enum SortOrder: String, CaseIterable {
         case name = "Name"
@@ -36,7 +43,9 @@ struct GearInventoryView: View {
                     category: item.category,
                     weightInGrams: item.weightInGrams,
                     quantity: item.quantity,
-                    packName: pack.name
+                    packName: pack.name,
+                    packId: pack.id,
+                    packItem: item
                 )
             }
         }
@@ -100,12 +109,42 @@ struct GearInventoryView: View {
                 .accessibilityValue(sortOrder.rawValue)
             }
         }
+        .sheet(item: $detailItem) { item in
+            PackItemDetailView(item: item.packItem, packId: item.packId, viewModel: appState.packsVM)
+        }
+        .sheet(item: $editingItem) { item in
+            PackItemFormView(packId: item.packId, viewModel: appState.packsVM, existingItem: item.packItem)
+        }
+        .alert(
+            "Delete \(pendingDeletion?.name ?? "Item")?",
+            isPresented: Binding(
+                get: { pendingDeletion != nil },
+                set: { if !$0 { pendingDeletion = nil } }
+            ),
+            presenting: pendingDeletion
+        ) { item in
+            Button("Delete", role: .destructive) { delete(item) }
+            Button("Cancel", role: .cancel) {}
+        } message: { item in
+            Text("\"\(item.name)\" will be removed from \(item.packName). This cannot be undone.")
+        }
+        .alert(
+            "Couldn't Delete Item",
+            isPresented: Binding(
+                get: { errorMessage != nil },
+                set: { if !$0 { errorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "")
+        }
         .task { await appState.packsVM.load(context: modelContext) }
         .userRefreshable { await appState.packsVM.load(context: modelContext) }
     }
 
     private var inventoryList: some View {
-        List {
+        List(selection: $selection) {
             Section {
                 HStack(spacing: 10) {
                     statChip(value: "\(allItems.count)", label: "Items", symbol: "archivebox.fill")
@@ -113,16 +152,58 @@ struct GearInventoryView: View {
                     statChip(value: "\(appState.packsVM.packs.count)", label: "Packs", symbol: "backpack.fill")
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
+                .selectionDisabled()
             }
 
             ForEach(filteredItems) { item in
                 GearItemRow(item: item)
+                    .contentShape(Rectangle())
+                    .tag(item.id)
+                    .swipeActions(edge: .trailing) {
+                        Button("Delete", systemImage: "trash", role: .destructive) {
+                            pendingDeletion = item
+                        }
+                    }
             }
         }
         #if os(iOS)
         .listStyle(.insetGrouped)
         #endif
+        .contextMenu(forSelectionType: GearItem.ID.self) { ids in
+            if let item = gearItem(ids.first) {
+                Button("Open", systemImage: "info.circle") { detailItem = item }
+                Button("Edit", systemImage: "pencil") { editingItem = item }
+                Divider()
+                Button("Delete", systemImage: "trash", role: .destructive) {
+                    pendingDeletion = item
+                }
+            }
+        } primaryAction: { ids in
+            if let item = gearItem(ids.first) { detailItem = item }
+        }
+        #if os(macOS)
+        .onDeleteCommand {
+            if let item = gearItem(selection) { pendingDeletion = item }
+        }
+        #endif
+    }
+
+    private func gearItem(_ id: GearItem.ID?) -> GearItem? {
+        guard let id else { return nil }
+        return allItems.first { $0.id == id }
+    }
+
+    private func delete(_ item: GearItem) {
+        pendingDeletion = nil
+        UserAction.start {
+            do {
+                try await appState.packsVM.deleteItem(item.packItem.id, from: item.packId, context: modelContext)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
     }
 
     private func statChip(value: String, label: String, symbol: String) -> some View {

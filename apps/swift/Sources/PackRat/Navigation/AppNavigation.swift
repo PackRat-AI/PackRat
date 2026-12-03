@@ -472,6 +472,11 @@ private struct AppNavigationContent: View {
                 EarlyAccessGate(featureKey: "wildlife-identification") {
                     WildlifeDestination()
                 }
+                // Every other section names itself in the toolbar; without a
+                // title this column fell back to "PackRat" and the window's
+                // toolbar collapsed, pulling the sidebar up under the
+                // window controls.
+                .navigationTitle(NavItem.wildlife.label)
             }
         case .tripStats:
             // Its own stack so the Parks, Peaks and Trails drill-downs can push.

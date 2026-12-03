@@ -649,6 +649,15 @@ struct PeakPickerView: View {
     @State private var typing = false
     @State private var typedName = ""
     @State private var typedElevation = ""
+    /// In the side-by-side layout a click selects and Add commits, the way a
+    /// Mac or iPad picker works; on a phone a tap on a row adds it straight away.
+    private var confirmsSelection: Bool {
+        #if os(iOS)
+        horizontalSizeClass != .compact
+        #else
+        true
+        #endif
+    }
 
     init(
         region: MKCoordinateRegion,
@@ -764,7 +773,9 @@ struct PeakPickerView: View {
 
     /// Map and list side by side, list leading, for regular widths.
     private func sidebarLayout(_ ranked: PeakSuggestions) -> some View {
-        NavigationStack {
+        let selectedPeak = ranked.all.first { $0.peak.osmId == selection }
+        let selectedTaken = selectedPeak.map { excluded.contains($0.peak.summit.peakKey) } ?? true
+        return NavigationStack {
             HStack(spacing: 0) {
                 listPanel(ranked)
                     .frame(width: 340)
@@ -778,8 +789,18 @@ struct PeakPickerView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add Peak") {
+                        guard let selectedPeak else { return }
+                        onPick(selectedPeak.peak.summit)
+                        dismiss()
+                    }
+                    .disabled(selectedTaken)
+                    .accessibilityIdentifier("peak_picker_add")
+                }
             }
         }
+
         .alert("Enter a Peak", isPresented: $typing) {
             TextField("Name", text: $typedName)
             TextField("Elevation (\(unit.elevationSymbol))", text: $typedElevation)
@@ -902,14 +923,28 @@ struct PeakPickerView: View {
         List {
             // First, so a peak that isn't mapped never means scrolling past the list.
             Section {
-                Button("Enter a Peak by Hand", systemImage: "pencil") { typing = true }
-                    .accessibilityIdentifier("peak_picker_by_hand")
+                Button { typing = true } label: {
+                    Label("Enter a Peak by Hand", systemImage: "square.and.pencil")
+                        .foregroundStyle(Color.accentColor)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("peak_picker_by_hand")
+                .listRowSeparator(.hidden)
             }
 
             switch state {
             case .loading:
-                HStack { Spacer(); ProgressView("Finding peaks…"); Spacer() }
-                    .listRowBackground(Color.clear)
+                HStack(spacing: 8) {
+                    ProgressView().inlineSpinnerSize()
+                    Text("Finding peaks…").foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 6)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             case .failed(let message):
                 VStack(alignment: .leading, spacing: 8) {
                     Text(message).foregroundStyle(.secondary)
@@ -951,7 +986,7 @@ struct PeakPickerView: View {
         #if os(iOS)
         .safeAreaInset(edge: .top, spacing: 0) { filterField }
         #else
-        .searchable(text: $query, prompt: "Filter peaks")
+        .sheetSearchField(text: $query, prompt: "Filter peaks", focusOnAppear: false)
         #endif
     }
 
@@ -991,8 +1026,12 @@ struct PeakPickerView: View {
             item.isOnRoute ? "On route" : "\(unit.formatShortDistance(item.distanceMeters)) \(route.count >= 2 ? "from route" : "away")",
         ].compactMap { $0 }.joined(separator: " · ")
         return Button {
-            onPick(item.peak.summit)
-            dismiss()
+            if confirmsSelection {
+                selection = item.peak.osmId
+            } else {
+                onPick(item.peak.summit)
+                dismiss()
+            }
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -1002,6 +1041,9 @@ struct PeakPickerView: View {
                 Spacer()
                 if taken {
                     Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
+                } else if confirmsSelection {
+                    Image(systemName: selection == item.peak.osmId ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(Color.accentColor)
                 } else {
                     Image(systemName: "plus.circle").foregroundStyle(Color.accentColor)
                 }
@@ -1013,7 +1055,7 @@ struct PeakPickerView: View {
         .listRowBackground(selection == item.peak.osmId ? Color.orange.opacity(0.18) : nil)
         .id(item.peak.osmId)
         .accessibilityLabel("\(item.peak.name), \(detail)")
-        .accessibilityHint(taken ? "Already added" : "Adds this summit")
+        .accessibilityHint(taken ? "Already added" : (confirmsSelection ? "Selects this summit" : "Adds this summit"))
         .accessibilityIdentifier("peak_option_\(item.peak.osmId)")
     }
 

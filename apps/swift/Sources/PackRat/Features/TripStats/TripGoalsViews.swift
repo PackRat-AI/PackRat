@@ -628,7 +628,11 @@ private struct ParkSelectionView: View {
             .accessibilityAddTraits(selection.contains(park.code) ? .isSelected : [])
             .accessibilityIdentifier("park_select_\(park.code)")
         }
+        #if os(macOS)
+        .sheetSearchField(text: $query, prompt: "Park or state")
+        #else
         .searchable(text: $query, prompt: "Park or state")
+        #endif
         .navigationTitle(selection.isEmpty ? "Choose Parks" : "\(selection.count) Selected")
         .toolbar {
             if !selection.isEmpty {

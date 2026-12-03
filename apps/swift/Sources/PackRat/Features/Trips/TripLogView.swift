@@ -305,7 +305,7 @@ struct TripLogEditor: View {
                     Text("Distance & Climbing")
                 } footer: {
                     Text("Total for the whole trip. Leave blank if you don't know."
-                        + (showsTrailDistances ? " Tap a trail distance to use the length of the trails you picked." : ""))
+                        + (showsTrailDistances ? " Choose a trail distance to use the length of the trails you picked." : ""))
                 }
 
                 Section {
@@ -428,7 +428,8 @@ struct TripLogEditor: View {
         HStack {
             Text(title)
             Spacer()
-            TextField("0", text: text)
+            TextField(title, text: text, prompt: Text("0"))
+                .labelsHidden()
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()
                 .focused($focusedField, equals: field)

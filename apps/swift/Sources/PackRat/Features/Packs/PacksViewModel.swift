@@ -216,13 +216,14 @@ final class PacksViewModel {
 
     /// Never throws: an unreachable server queues the create for replay instead of
     /// failing at the call site. Surfaced failures come from `OutboxService.failedCount`.
+    @discardableResult
     func createPack(
         name: String,
         description: String?,
         category: String?,
         isPublic: Bool,
         context: ModelContext? = nil
-    ) async {
+    ) async -> Pack {
         let localPack = makeLocalPack(name: name, description: description, category: category, isPublic: isPublic)
         let payload = PackMutationPayload(
             name: name, description: description, category: category, isPublic: isPublic
@@ -242,7 +243,7 @@ final class PacksViewModel {
             packs.insert(localPack, at: 0)
             upsertCachedPack(localPack, context: context)
             queueCreate()
-            return
+            return localPack
         }
 
         let pack: Pack
@@ -258,6 +259,33 @@ final class PacksViewModel {
         }
         packs.insert(pack, at: 0)
         upsertCachedPack(pack, context: context)
+        return pack
+    }
+
+    /// Creates a pack from a season suggestion and adds its items. Works offline
+    /// like `createPack`: the pack and its items queue in order for replay.
+    func createPack(
+        fromSuggestion suggestion: SeasonSuggestion,
+        context: ModelContext? = nil
+    ) async throws -> Pack {
+        let pack = await createPack(
+            name: suggestion.name,
+            description: suggestion.description,
+            category: suggestion.category.flatMap(PackCategory.init(rawValue:))?.rawValue,
+            isPublic: false,
+            context: context
+        )
+        for item in suggestion.items ?? [] {
+            try await addItem(
+                to: pack.id, name: item.name, weight: item.weight, weightUnit: item.weightUnit,
+                quantity: item.quantity, category: item.category,
+                consumable: item.consumable ?? false, worn: item.worn ?? false,
+                notes: item.notes ?? item.description,
+                catalogItemId: item.catalogItemId, image: item.image,
+                context: context
+            )
+        }
+        return packs.first(where: { $0.id == pack.id }) ?? pack
     }
 
     // MARK: Templates
