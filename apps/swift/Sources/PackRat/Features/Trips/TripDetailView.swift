@@ -157,11 +157,9 @@ struct TripDetailView: View {
 
                 packSection
 
-                #if os(iOS)
                 if safetyEnabled {
                     PlannedRouteSection(trip: trip, viewModel: viewModel)
                 }
-                #endif
 
                 if remindersEnabled, !isFinished {
                     TripChecklistSection(trip: trip, viewModel: viewModel)
