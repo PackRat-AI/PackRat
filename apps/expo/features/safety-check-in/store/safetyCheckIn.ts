@@ -4,14 +4,15 @@ import { isEqual } from '@packrat/guards';
 import * as Sentry from '@sentry/react-native';
 import { persistPlugin } from 'expo-app/lib/persist-plugin';
 import { nanoid } from 'nanoid';
-import { performOperation, SafetyApiError } from '../lib/safetyApi';
+import { listContacts, performOperation, SafetyApiError } from '../lib/safetyApi';
 import { scheduleSafetyNotifications } from '../lib/safetyNotifications';
-import type { SafetyLocationFix } from '../types';
+import type { PendingSafetyOperation, SafetyLocationFix } from '../types';
 import {
   confirmStart,
   dropRefused,
   EMPTY_SAFETY_STATE,
   isRetryable,
+  overlayContacts,
   recordTrackPoints,
   type SafetyState,
 } from '../utils/safetyQueue';
@@ -46,6 +47,37 @@ export function addTrackPoints(fixes: readonly SafetyLocationFix[]): void {
 }
 
 let flushing: Promise<void> | null = null;
+
+/** The write being sent right now, so removing a contact can tell whether its add left. */
+let sending: PendingSafetyOperation | null = null;
+
+export function sendingOperation(): PendingSafetyOperation | null {
+  return sending;
+}
+
+/**
+ * Refreshes the contact list from the server, keeping changes still waiting for signal on top.
+ * Offline, the cached list stays so a check-in can still start.
+ */
+export async function loadContacts(): Promise<void> {
+  try {
+    const server = await listContacts();
+    updateSafety((state) => ({
+      ...state,
+      contacts: overlayContacts({
+        contacts: server,
+        queue: state.queue,
+        now: new Date().toISOString(),
+      }),
+    }));
+  } catch (error) {
+    if (!(error instanceof SafetyApiError) || error.httpStatus != null) {
+      Sentry.captureException(error, {
+        tags: { feature: 'safetyCheckIn', action: 'loadContacts' },
+      });
+    }
+  }
+}
 
 /** How long one queued write may take before the run gives up and waits for the next retry. */
 const SEND_TIMEOUT_MS = 30_000;
@@ -85,6 +117,7 @@ async function drain(): Promise<void> {
       safetySendBlocked.set(false);
       return;
     }
+    sending = operation;
     try {
       const remote = await withTimeout(performOperation(operation));
       safetySendBlocked.set(false);
@@ -111,7 +144,11 @@ async function drain(): Promise<void> {
       }
       Sentry.captureException(error, {
         tags: { feature: 'safetyCheckIn', action: `flush.${operation.kind}` },
-        extra: { checkInId: operation.checkInId, httpStatus },
+        extra: {
+          checkInId: operation.checkInId,
+          contactId: 'contactId' in operation ? operation.contactId : null,
+          httpStatus,
+        },
       });
       updateSafety((state) =>
         dropRefused({
@@ -119,6 +156,10 @@ async function drain(): Promise<void> {
           errorMessage: error instanceof Error ? error.message : String(error),
         }),
       );
+      // The list showed a contact change the server refused; take the server's word for it.
+      if ('contactId' in operation) void loadContacts();
+    } finally {
+      sending = null;
     }
   }
 }

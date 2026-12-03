@@ -1,7 +1,8 @@
 import type { SafetyCheckIn } from '@packrat/schemas/safetyCheckIn';
 import { describe, expect, it } from 'vitest';
-import type { EmergencyContact, SafetyLocationFix } from '../../types';
+import type { EmergencyContact, PendingContactOperation, SafetyLocationFix } from '../../types';
 import {
+  applyContactOperation,
   confirmStart,
   dropRefused,
   EMPTY_SAFETY_STATE,
@@ -9,12 +10,15 @@ import {
   extendCheckIn,
   hasTrackingCheckIn,
   isRetryable,
+  overlayContacts,
   pendingCount,
+  queueContactWrite,
   reconcileRemote,
   recordCheckIn,
   recordTrackPoints,
   type SafetyState,
   startCheckIn,
+  waitingContactIds,
 } from '../safetyQueue';
 
 const mom: EmergencyContact = {
@@ -367,5 +371,136 @@ describe('queue helpers', () => {
   it('knows when any check-in is tracking', () => {
     expect(hasTrackingCheckIn(started())).toBe(false);
     expect(hasTrackingCheckIn(started({ tracking: true }))).toBe(true);
+  });
+});
+
+describe('offline emergency contacts', () => {
+  const stamp = '2026-12-03T10:00:00.000Z';
+  const add = (id: string, name: string): PendingContactOperation => ({
+    kind: 'addContact',
+    checkInId: null,
+    contactId: id,
+    request: { id, name, email: `${id}@example.com`, phone: null, isDefault: false },
+  });
+  const update = (id: string, name: string): PendingContactOperation => ({
+    kind: 'updateContact',
+    checkInId: null,
+    contactId: id,
+    request: { name, email: `${id}@example.com`, phone: null, isDefault: false },
+  });
+  const asDefault = (op: PendingContactOperation): PendingContactOperation => {
+    if (op.kind === 'addContact') return { ...op, request: { ...op.request, isDefault: true } };
+    if (op.kind === 'updateContact') return { ...op, request: { ...op.request, isDefault: true } };
+    return op;
+  };
+  const remove = (id: string): PendingContactOperation => ({
+    kind: 'deleteContact',
+    checkInId: null,
+    contactId: id,
+  });
+  const write = (state: SafetyState, operation: PendingContactOperation) =>
+    queueContactWrite({ state, operation, sending: null, now: stamp });
+
+  it('an added contact shows at once, queued and waiting', () => {
+    const state = write(EMPTY_SAFETY_STATE, add('c2', 'Sam'));
+    expect(state.contacts.map((c) => c.name)).toEqual(['Sam']);
+    expect(state.contacts[0]?.createdAt).toBe(stamp);
+    expect(state.queue).toEqual([add('c2', 'Sam')]);
+    expect([...waitingContactIds(state.queue)]).toEqual(['c2']);
+  });
+
+  it('an edit applies locally and a new default clears the old one', () => {
+    const base: SafetyState = { ...EMPTY_SAFETY_STATE, contacts: [mom] };
+    const state = write(write(base, add('c2', 'Sam')), asDefault(update('c2', 'Sam R')));
+    expect(state.contacts.map((c) => [c.name, c.isDefault])).toEqual([
+      ['Mom', false],
+      ['Sam R', true],
+    ]);
+    expect(state.queue.map((op) => op.kind)).toEqual(['addContact', 'updateContact']);
+  });
+
+  it('removing a contact the server never received forgets it and its writes', () => {
+    const state = write(
+      write(write(EMPTY_SAFETY_STATE, add('c2', 'Sam')), update('c2', 'Sammy')),
+      remove('c2'),
+    );
+    expect(state.contacts).toEqual([]);
+    expect(state.queue).toEqual([]);
+  });
+
+  it('removing a contact whose add is being sent queues the delete behind it', () => {
+    const added = write(EMPTY_SAFETY_STATE, add('c2', 'Sam'));
+    const state = queueContactWrite({
+      state: added,
+      operation: remove('c2'),
+      sending: add('c2', 'Sam'),
+      now: stamp,
+    });
+    expect(state.contacts).toEqual([]);
+    expect(state.queue.map((op) => op.kind)).toEqual(['addContact', 'deleteContact']);
+    expect(waitingContactIds(state.queue).size).toBe(0);
+  });
+
+  it('removing a contact the server has queues a delete', () => {
+    const state = write({ ...EMPTY_SAFETY_STATE, contacts: [mom] }, remove('c1'));
+    expect(state.contacts).toEqual([]);
+    expect(state.queue).toEqual([remove('c1')]);
+  });
+
+  it('a trip started with a waiting contact is queued behind it', () => {
+    const state = write(EMPTY_SAFETY_STATE, add('c2', 'Sam'));
+    const sam = state.contacts[0];
+    if (!sam) throw new Error('contact missing');
+    const { state: next } = startCheckIn({
+      state,
+      id: 'ci9',
+      tripId: 't1',
+      tripName: 'Enchantments',
+      contacts: [sam],
+      expectedReturnAt: new Date('2026-12-04T02:00:00.000Z'),
+      graceMinutes: 120,
+      gear: [],
+      trackingEnabled: false,
+      now,
+      timeZone: 'America/Los_Angeles',
+    });
+    expect(next.queue.map((op) => op.kind)).toEqual(['addContact', 'start']);
+    expect(pendingCount({ state: next, tripId: 't1' })).toBe(1);
+  });
+
+  it('waiting writes stay on top of the server list', () => {
+    const sam: EmergencyContact = { ...mom, id: 'c2', name: 'Sam', isDefault: false };
+    const result = overlayContacts({
+      contacts: [mom, sam],
+      queue: [asDefault(add('c3', 'Ana')), update('c2', 'Sam R'), remove('c1'), ...started().queue],
+      now: stamp,
+    });
+    expect(result.map((c) => [c.name, c.isDefault])).toEqual([
+      ['Sam R', false],
+      ['Ana', true],
+    ]);
+  });
+
+  it('an edit to a contact that is gone changes nothing', () => {
+    expect(
+      applyContactOperation({ contacts: [mom], operation: update('zz', 'Ghost'), now: stamp }),
+    ).toEqual([mom]);
+  });
+
+  it('a refused contact write is dropped so later writes can go', () => {
+    const state = write(write(EMPTY_SAFETY_STATE, add('c2', 'Sam')), add('c3', 'Ana'));
+    expect(dropRefused({ state, errorMessage: 'nope' }).queue).toEqual([add('c3', 'Ana')]);
+  });
+
+  it('a queued contact write does not hold back a check-in refresh', () => {
+    const base = started();
+    const confirmed = confirmStart({
+      state: { ...base, queue: [] },
+      tripId: 't1',
+      remote: remote(),
+    });
+    const state = write(confirmed, add('c2', 'Sam'));
+    const result = reconcileRemote({ state, tripId: 't1', tripName: 'Enchantments', remote: null });
+    expect(result.removed?.id).toBe('ci1');
   });
 });

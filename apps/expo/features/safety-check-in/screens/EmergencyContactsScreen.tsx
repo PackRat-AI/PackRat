@@ -15,6 +15,7 @@ import { loadContacts, removeContact } from '../lib/safetyActions';
 import { safetyStore } from '../store/safetyCheckIn';
 import type { EmergencyContact } from '../types';
 import { canBeNotified } from '../utils/safetyCheckIn';
+import { waitingContactIds } from '../utils/safetyQueue';
 
 /** Settings › Emergency contacts: the people told when a trip starts and alerted if it runs late. */
 export function EmergencyContactsScreen() {
@@ -22,6 +23,7 @@ export function EmergencyContactsScreen() {
   const router = useRouter();
   const { colors } = useColorScheme();
   const contacts = use$(safetyStore.contacts);
+  const waiting = use$(() => waitingContactIds(safetyStore.queue.get()));
   const alertRef = useRef<AlertMethods>(null);
   const [loaded, setLoaded] = useState(contacts.length > 0);
   const [refreshing, setRefreshing] = useState(false);
@@ -48,17 +50,7 @@ export function EmergencyContactsScreen() {
         {
           text: t('safetyCheckIn.contacts.remove'),
           style: 'destructive',
-          onPress: async () => {
-            try {
-              await removeContact(contact.id);
-            } catch {
-              alertRef.current?.alert({
-                title: t('safetyCheckIn.contacts.removeFailed'),
-                message: t('safetyCheckIn.contacts.checkConnection'),
-                buttons: [{ text: t('common.ok'), style: 'default' }],
-              });
-            }
-          },
+          onPress: () => removeContact(contact.id),
         },
       ],
     });
@@ -141,6 +133,17 @@ export function EmergencyContactsScreen() {
                     >
                       {contact.email || t('safetyCheckIn.contacts.noEmail')}
                     </Text>
+                    {waiting.has(contact.id) ? (
+                      <View
+                        className="mt-0.5 flex-row items-center gap-1"
+                        testID={testIds.safetyCheckIn.contactWaiting(contact.id)}
+                      >
+                        <Icon name="cloud-off-outline" size={14} color={colors.grey} />
+                        <Text variant="caption1" className="text-muted-foreground">
+                          {t('safetyCheckIn.contacts.waiting')}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                   <DropdownMenu
                     items={[
