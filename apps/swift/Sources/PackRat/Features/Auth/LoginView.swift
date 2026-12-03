@@ -132,9 +132,10 @@ private struct LoginInlineErrorView: View {
 func authContainer<Content: View>(@ViewBuilder content: () -> Content) -> some View {
     #if os(macOS)
     // Centred in a tall window, scrollable in a short one.
+    let card = content()
     GeometryReader { proxy in
         ScrollView {
-            content()
+            card
                 .padding(40)
                 .frame(width: 420)
                 .fixedSize(horizontal: false, vertical: true)
