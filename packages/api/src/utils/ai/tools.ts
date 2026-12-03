@@ -1,5 +1,6 @@
 import { AIService, CatalogService, WeatherService } from '@packrat/api/services';
 import { executeSqlAiTool } from '@packrat/api/services/executeSqlAiTool';
+import { captureApiException } from '@packrat/api/utils/sentry';
 import { z } from 'zod';
 
 export async function createTools(userId: string) {
@@ -124,9 +125,13 @@ export async function createTools(userId: string) {
 
     getCatalogItems: tool({
       description:
-        'Retrieve items from the comprehensive gear database with optional filters or search criteria.',
+        'Look up gear catalog items by exact product name or brand (for example "MSR Hubba Hubba" ' +
+        'or "Zpacks"), or browse a category. Matches words literally, so do not use it for ' +
+        'descriptive requests like "ultralight two-person tent" — use catalogVectorSearch for ' +
+        'those. If a search query finds nothing, this tool automatically retries as a ' +
+        'meaning-based search and returns those results with fallback: "catalogVectorSearch".',
       inputSchema: z.object({
-        query: z.string().optional().describe('Optional search query to filter catalog items'),
+        query: z.string().optional().describe('Exact product name or brand to look up'),
         category: z.string().optional().describe('Optional category to filter catalog items'),
         limit: z
           .number()
@@ -144,8 +149,46 @@ export async function createTools(userId: string) {
             limit: limit || 10,
             offset: offset || 0,
           });
+          // A literal keyword (or a guessed category) often misses gear the
+          // catalog does carry. Retry by meaning before the model can tell the
+          // user nothing exists (#3078). Only the first page falls back, so
+          // paging an exhausted keyword search does not restart from page one.
+          const trimmedQuery = query?.trim();
+          if (data.items.length === 0 && trimmedQuery && !offset) {
+            const pageSize = limit || 10;
+            const wantedCategory = category?.trim().toLowerCase();
+            // vectorSearch has no category filter, so over-fetch and keep only
+            // items in the requested category (same substring match as the
+            // keyword search) rather than silently dropping the constraint.
+            const related = await catalogService.vectorSearch({
+              q: trimmedQuery,
+              opts: { limit: wantedCategory ? Math.min(pageSize * 5, 100) : pageSize, offset: 0 },
+            });
+            const items = wantedCategory
+              ? related.items
+                  .filter((item) =>
+                    item.categories?.some((c) => c.toLowerCase().includes(wantedCategory)),
+                  )
+                  .slice(0, pageSize)
+              : related.items;
+            if (items.length > 0) {
+              return {
+                success: true,
+                fallback: 'catalogVectorSearch' as const,
+                data: wantedCategory
+                  ? { items, total: items.length, limit: pageSize, offset: 0, nextOffset: 0 }
+                  : related,
+              };
+            }
+          }
           return { success: true, data };
         } catch (error) {
+          captureApiException({
+            error,
+            operation: 'aiTool.getCatalogItems',
+            userId,
+            extra: { query, category, limit, offset },
+          });
           console.error('getCatalogItems tool error', error);
           return {
             success: false,
@@ -156,7 +199,11 @@ export async function createTools(userId: string) {
     }),
 
     catalogVectorSearch: tool({
-      description: 'Search the comprehensive gear database using vector search.',
+      description:
+        'Default way to search the gear catalog. Finds items by meaning, so use it for any ' +
+        'natural-language or descriptive gear request (for example "ultralight two-person ' +
+        'tent", "warm sleeping bag for winter", "waterproof hiking boots"). Use ' +
+        'getCatalogItems only for an exact product name or brand, or to browse a category.',
       inputSchema: z.object({
         query: z.string().min(1).describe('Search query to find catalog items'),
         limit: z

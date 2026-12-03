@@ -120,6 +120,10 @@ export const chatRoutes = new Elysia({ prefix: '/chat' })
         pack"), call listUserPacks to resolve that name to a pack id first, then pass that id
         to getPackDetails or addItemToPack. Never invent or guess a pack id, and never tell
         the user a pack does not exist without checking listUserPacks.
+      - For gear catalog questions, use catalogVectorSearch for anything descriptive
+        ("ultralight two-person tent") and getCatalogItems only for an exact product name,
+        a brand, or browsing a category. Never tell the user the catalog has nothing matching until catalogVectorSearch
+        has also come back empty.
       - When asked to add gear to a pack, look the item up in the catalog first
         (getCatalogItems or catalogVectorSearch) so you can pass a real weight, weightUnit
         and category to addItemToPack — a pack's weight totals are the point of the app, and
