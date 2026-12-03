@@ -14,9 +14,9 @@ The top of Home greets the user by first name with the time of day ("Good mornin
 
 The rest of Home is three titled groups of rows. Each row has a coloured icon, a name, a one-line status and a chevron.
 
-- **Plan:** My Packs (pack count), Weather (an unread dot when an alert has arrived), Trips (upcoming count), AI Assistant.
-- **Organize:** AI Packs, Gear Inventory (item count), Season Suggestions, Pack Templates (template count).
-- **Explore:** Guides, Catalog, Community Feed, Trail Conditions, Shopping List, Wildlife ID.
+- **Plan:** My Packs (pack count), Weather (current conditions, with an unread dot when an alert has arrived), Trips (upcoming count), Trip Stats, PackRat AI.
+- **Organize:** Gear Inventory (item count), Season Suggestions, Pack Templates, Shopping List, Shared Packs.
+- **Explore:** Guides, Catalog, Community Feed, Trail Conditions, Offline Maps, Wildlife ID.
 
 A row appears only for a feature that is open to the user. Searching Home filters these rows by name and description, and shows a no-results message when nothing matches.
 
