@@ -255,6 +255,7 @@ struct TripLogEditor: View {
                 Section {
                     ForEach(trails, id: \.self) { trail in
                         TripTrailRow(trail: trail, unit: unit)
+                            .macDeleteMenu("Remove Trail") { trails.removeAll { $0 == trail } }
                     }
                     .onDelete { trails.remove(atOffsets: $0) }
                     Button {
@@ -275,6 +276,7 @@ struct TripLogEditor: View {
                 Section {
                     ForEach(summits, id: \.self) { summit in
                         SummitRow(summit: summit, unit: unit)
+                            .macDeleteMenu("Remove Summit") { summits.removeAll { $0 == summit } }
                     }
                     .onDelete { summits.remove(atOffsets: $0) }
                     Button {

@@ -131,12 +131,16 @@ struct WeatherView: View {
     /// on the location's own screen, where "this location" has a referent.
     private var overflowMenu: some View {
         Menu {
+            // The Mac has no edit mode: rows drag to reorder and delete from
+            // their right-click menu, so Edit List would do nothing there.
+            #if os(iOS)
             Button {
                 withAnimation { isEditing.toggle() }
             } label: {
                 Label(isEditing ? "Done" : "Edit List", systemImage: "pencil")
             }
             .disabled(viewModel.savedLocations.isEmpty)
+            #endif
 
             if WeatherViewModel.isMonitoringEnabled
                 || FeatureFlagStore.shared.isEnabled(TripWeatherSection.flagKey) {
@@ -254,6 +258,7 @@ struct WeatherView: View {
                             Label("Delete", systemImage: "trash")
                         }
                     }
+                    .macDeleteMenu { viewModel.removeLocation(location) }
                 }
                 .onDelete { offsets in
                     for index in offsets {
