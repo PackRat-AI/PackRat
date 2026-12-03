@@ -11,6 +11,7 @@ struct PackTemplatesListView: View {
     var showsGuestLimitInList = true
     @Environment(AuthManager.self) private var authManager
     @State private var showingNewTemplate = false
+    @State private var templatePendingDeletion: PackTemplate?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     private var isCompact: Bool {
@@ -125,6 +126,23 @@ struct PackTemplatesListView: View {
             }
         }
         .listStyle(.plain)
+        #if os(macOS)
+        .onDeleteCommand {
+            templatePendingDeletion = viewModel.myTemplates.first { $0.id == selectedId }
+        }
+        .alert(
+            "Delete \(templatePendingDeletion?.name ?? "Template")?",
+            isPresented: Binding(get: { templatePendingDeletion != nil }, set: { if !$0 { templatePendingDeletion = nil } }),
+            presenting: templatePendingDeletion
+        ) { template in
+            Button("Delete", role: .destructive) {
+                UserAction.start { try? await viewModel.deleteTemplate(template.id) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { template in
+            Text("\"\(template.name)\" will be deleted. This cannot be undone.")
+        }
+        #endif
     }
 
     private var shelfHeader: some View {
