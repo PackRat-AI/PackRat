@@ -83,3 +83,15 @@ describe('buildNewPackItem', () => {
     });
   });
 });
+
+describe('buildNewPackItem gear link', () => {
+  it('carries the gear item id only when one is given', () => {
+    expect(
+      buildNewPackItem({ id: 'i2', packId: 'p1', itemData: { ...baseInput, gearItemId: 'g1' } })
+        .gearItemId,
+    ).toBe('g1');
+    expect('gearItemId' in buildNewPackItem({ id: 'i3', packId: 'p1', itemData: baseInput })).toBe(
+      false,
+    );
+  });
+});

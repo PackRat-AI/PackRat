@@ -3,24 +3,24 @@ import { Alert } from '@packrat/ui/src/alert';
 import { ListItem } from '@packrat/ui/src/list';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
+import { useGearItems } from 'expo-app/features/gear/hooks/useGear';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { Platform, View } from 'react-native';
-import { useUserPackItems } from '../hooks';
 
 export function GearInventoryTile() {
   const { t } = useTranslation();
   const router = useRouter();
   const alertRef = useRef<AlertMethods>(null);
-  const items = useUserPackItems();
+  const { data: gear } = useGearItems();
 
   const handlePress = () => {
     router.push('/gear-inventory');
   };
 
-  const gearInventoryCount = items.length;
+  const gearInventoryCount = (gear ?? []).filter((item) => item.status !== 'retired').length;
 
   return (
     <>

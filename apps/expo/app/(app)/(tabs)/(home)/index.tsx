@@ -213,7 +213,9 @@ export default function DashboardScreen() {
       ...(featureFlags.enableOfflineMaps
         ? [appConfig.dashboard.layout.conditional.offlineMaps]
         : []),
-      ...appConfig.dashboard.layout.gearSection,
+      ...appConfig.dashboard.layout.gearSection.filter(
+        (id) => featureFlags.enableGearInventory || id !== 'gear-inventory',
+      ),
       ...(featureFlags.enableShoppingList
         ? [appConfig.dashboard.layout.conditional.shoppingList]
         : []),
