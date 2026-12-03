@@ -1,12 +1,6 @@
 import SwiftUI
 
 struct FeedView: View {
-    #if os(macOS)
-    private static let pressVerb = "Click"
-    #else
-    private static let pressVerb = "Tap"
-    #endif
-
     let viewModel: FeedViewModel
     @Environment(AuthManager.self) private var authManager
     @State private var showingCompose = false
@@ -134,6 +128,12 @@ private struct FeedLibraryMenu: View {
 /// Saved posts or posts I'm tagged in. Changes made here are mirrored into
 /// the community feed.
 struct ScopedPostListView: View {
+    #if os(macOS)
+    private static let pressVerb = "Click"
+    #else
+    private static let pressVerb = "Tap"
+    #endif
+
     let scope: FeedScope
     @State private var viewModel: FeedViewModel
 
