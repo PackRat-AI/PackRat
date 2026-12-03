@@ -37,6 +37,12 @@ The item screen shows all of this, the packs the item is in (each opens the pack
 
 Gear bought from the Shopping List lands here automatically when the user marks it purchased.
 
+## Adding gear to a pack from the pack
+
+Inside a pack, **Add** offers **From Gear Inventory**, **From Catalog** and **New Item**. From Gear Inventory opens the user's gear grouped by category, with search and the same category filter chips. Gear already in this pack shows as added and cannot be picked twice. The user ticks as many items as they like, and the button shows how many are selected ("Add 4 Items"). Confirming adds them all with quantity one, each sitting under its inventory category. Worn, consumable and quantity are then set per item in the pack. Retired gear is not offered.
+
+On the Mac, gear can also be dragged from the inventory onto a pack in the sidebar.
+
 ## Acting on items
 
 - **Add to pack**: opens the pack picker. The item joins the pack linked to this inventory item.
