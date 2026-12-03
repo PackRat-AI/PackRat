@@ -257,8 +257,10 @@ struct ChatView: View {
                     .fixedSize()
                     .help("Answers from")
             }
-            TextField("Ask about gear, trips, packing…", text: $viewModel.inputText)
+            // Grows to five lines; Return sends and Option-Return starts a new line.
+            TextField("Ask about gear, trips, packing…", text: $viewModel.inputText, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
+                .lineLimit(1...5)
                 .focused($isInputFocused)
                 .onSubmit { send() }
                 .accessibilityIdentifier("chat_input")
