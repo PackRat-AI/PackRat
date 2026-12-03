@@ -1,6 +1,12 @@
 import SwiftUI
 
 struct FeedView: View {
+    #if os(macOS)
+    private static let pressVerb = "Click"
+    #else
+    private static let pressVerb = "Tap"
+    #endif
+
     let viewModel: FeedViewModel
     @Environment(AuthManager.self) private var authManager
     @State private var showingCompose = false
@@ -150,7 +156,7 @@ struct ScopedPostListView: View {
                 if scope == .saved {
                     EmptyStateView(
                         "Nothing Saved Yet",
-                        subtitle: "Tap the bookmark on any post to keep it here. Only you can see what you save.",
+                        subtitle: "\(Self.pressVerb) the bookmark on any post to keep it here. Only you can see what you save.",
                         systemImage: "bookmark",
                         accessibilityIdentifier: "feed_saved_empty"
                     )
