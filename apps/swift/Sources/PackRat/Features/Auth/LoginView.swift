@@ -131,13 +131,16 @@ private struct LoginInlineErrorView: View {
 @ViewBuilder
 func authContainer<Content: View>(@ViewBuilder content: () -> Content) -> some View {
     #if os(macOS)
-    VStack {
-        Spacer(minLength: 32)
-        content()
-            .padding(40)
-            .frame(width: 420)
-            .fixedSize(horizontal: false, vertical: true)
-        Spacer(minLength: 32)
+    // Centred in a tall window, scrollable in a short one.
+    GeometryReader { proxy in
+        ScrollView {
+            content()
+                .padding(40)
+                .frame(width: 420)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 32)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+        }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(.background)
