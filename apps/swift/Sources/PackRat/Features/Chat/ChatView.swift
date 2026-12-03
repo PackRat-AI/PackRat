@@ -104,6 +104,13 @@ struct ChatView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { refreshOnDeviceAvailability() }
         }
+        #if os(macOS)
+        // A Mac window's scene phase stays active while System Settings is in
+        // front, so the return is caught at the app level.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refreshOnDeviceAvailability()
+        }
+        #endif
         .toolbar {
             if authManager.isAuthenticated {
                 ToolbarItem(placement: .automatic) {
