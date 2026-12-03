@@ -2753,9 +2753,6 @@
     "showPurchased": "Show purchased",
     "hidePurchased": "Hide purchased",
     "clearPurchased": "Clear Purchased",
-    "clearPurchasedTitle": "Clear purchased items?",
-    "clearPurchasedMessage": "They leave this list. The gear stays in your Gear Inventory.",
-    "clear": "Clear",
     "add": "Add Item",
     "sort": "Sort",
     "sortBy": {
@@ -2780,7 +2777,7 @@
     "emptyBody": "Keep the gear you still need in one place, with prices and where to get it.",
     "browseCatalog": "Browse the catalog",
     "addItem": "Add an item",
-    "noMatches": "Nothing on your list matches that search.",
+    "noMatches": "No matches",
     "loadErrorTitle": "Your list didn't load",
     "loadErrorBody": "Check your connection and try again.",
     "edit": "Edit",
@@ -2830,6 +2827,7 @@
       "error": "The catalog search didn't load. Check your connection and try again."
     },
     "alreadyOnList": "{{name}} is already on your Shopping List.",
-    "addedToList": "Added {{name}} to your Shopping List."
+    "addedToList": "Added {{name}} to your Shopping List.",
+    "noMatchesBody": "Nothing on your list matches that search. Try a different word."
   }
 }

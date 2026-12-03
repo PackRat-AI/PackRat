@@ -21,6 +21,8 @@ export interface PickedPack {
 }
 
 interface PackPickerSheetProps {
+  /** Sheet heading; defaults to "Add to Pack". */
+  title?: string;
   /** Packs to mark with a checkmark, e.g. those already holding the product. */
   checkedPackIds?: ReadonlySet<string>;
   onSelect: (pack: PickedPack) => void;
@@ -33,7 +35,7 @@ interface PackPickerSheetProps {
  * no packs is never stuck.
  */
 export const PackPickerSheet = forwardRef<BottomSheetModal, PackPickerSheetProps>(
-  function PackPickerSheet({ checkedPackIds, onSelect, onDismiss }, ref) {
+  function PackPickerSheet({ title, checkedPackIds, onSelect, onDismiss }, ref) {
     const { t } = useTranslation();
     const { colors } = useColorScheme();
     const formatGrams = useFormatGrams();
@@ -82,7 +84,7 @@ export const PackPickerSheet = forwardRef<BottomSheetModal, PackPickerSheetProps
       >
         <View testID={testIds.packPicker.sheet} className="px-4 pb-2">
           <Text variant="title3" className="pb-3 pt-1">
-            {t('packPicker.title')}
+            {title ?? t('packPicker.title')}
           </Text>
           <View
             className="h-12 flex-row items-center gap-3 rounded-full px-4"
