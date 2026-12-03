@@ -1,4 +1,4 @@
-import { isEqual, isPresent } from '@packrat/guards';
+import { isPresent } from '@packrat/guards';
 import type { SafetyCheckIn } from '@packrat/schemas/safetyCheckIn';
 import type {
   EmergencyContact,
@@ -24,6 +24,12 @@ export interface SafetyState {
   /** Active check-ins keyed by trip id. */
   active: Record<string, LocalSafetyCheckIn>;
   queue: PendingSafetyOperation[];
+  /**
+   * Contacts whose queued add has been sent at least once. The server may have saved one even
+   * though the reply never arrived, so removing it must send a delete. Optional because state
+   * persisted before this field existed lacks it.
+   */
+  attemptedContactAdds?: string[];
 }
 
 export const EMPTY_SAFETY_STATE: SafetyState = Object.freeze({
@@ -448,29 +454,23 @@ export function overlayContacts({
 
 /**
  * Contacts are local-first like check-ins: the list changes at once and the write waits in the
- * queue. Removing a contact the server never received just forgets it, unless its add is the
- * write being sent right now.
+ * queue. Removing a contact whose add has never been sent just forgets it. Once the add has been
+ * sent, even without a reply, the server may have it, so the delete is queued behind the add.
  */
 export function queueContactWrite({
   state,
   operation,
-  sending,
   now,
 }: {
   state: SafetyState;
   operation: PendingContactOperation;
-  /** The write the queue is sending at this moment, if any. */
-  sending: PendingSafetyOperation | null;
   now: string;
 }): SafetyState {
   const contacts = applyContactOperation({ contacts: state.contacts, operation, now });
   if (operation.kind === 'deleteContact') {
-    const neverSent = state.queue.some(
-      (op) =>
-        op.kind === 'addContact' &&
-        op.contactId === operation.contactId &&
-        !(sending && isEqual(op, sending)),
-    );
+    const neverSent =
+      !state.attemptedContactAdds?.includes(operation.contactId) &&
+      state.queue.some((op) => op.kind === 'addContact' && op.contactId === operation.contactId);
     if (neverSent) {
       return {
         ...state,
@@ -482,6 +482,30 @@ export function queueContactWrite({
     }
   }
   return { ...state, contacts, queue: [...state.queue, operation] };
+}
+
+/** Records that a contact's add is about to be sent, before the request leaves the phone. */
+export function markContactAddAttempted({
+  state,
+  contactId,
+}: {
+  state: SafetyState;
+  contactId: string;
+}): SafetyState {
+  const attempted = state.attemptedContactAdds ?? [];
+  if (attempted.includes(contactId)) return state;
+  return { ...state, attemptedContactAdds: [...attempted, contactId] };
+}
+
+/** Forgets attempts for adds that have left the queue, sent or refused. */
+export function settleContactAdds(state: SafetyState): SafetyState {
+  const attempted = state.attemptedContactAdds;
+  if (!attempted?.length) return state;
+  const queued = new Set(
+    state.queue.flatMap((op) => (op.kind === 'addContact' ? [op.contactId] : [])),
+  );
+  const still = attempted.filter((id) => queued.has(id));
+  return still.length === attempted.length ? state : { ...state, attemptedContactAdds: still };
 }
 
 /** Contacts changed on this phone that the server hasn't received yet, and that still exist. */

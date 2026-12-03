@@ -1,11 +1,6 @@
 import * as Sentry from '@sentry/react-native';
 import { nanoid } from 'nanoid';
-import {
-  flushSafetyQueue,
-  safetyStore,
-  sendingOperation,
-  updateSafety,
-} from '../store/safetyCheckIn';
+import { flushSafetyQueue, safetyStore, updateSafety } from '../store/safetyCheckIn';
 import type {
   EmergencyContact,
   IdentifyingGearItem,
@@ -83,7 +78,6 @@ export function saveContact({
     queueContactWrite({
       state,
       operation,
-      sending: sendingOperation(),
       now: new Date().toISOString(),
     }),
   );
@@ -95,7 +89,6 @@ export function removeContact(id: string): void {
     queueContactWrite({
       state,
       operation: { kind: 'deleteContact', checkInId: null, contactId: id },
-      sending: sendingOperation(),
       now: new Date().toISOString(),
     }),
   );

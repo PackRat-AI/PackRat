@@ -10,6 +10,7 @@ import {
   extendCheckIn,
   hasTrackingCheckIn,
   isRetryable,
+  markContactAddAttempted,
   overlayContacts,
   pendingCount,
   queueContactWrite,
@@ -17,6 +18,7 @@ import {
   recordCheckIn,
   recordTrackPoints,
   type SafetyState,
+  settleContactAdds,
   startCheckIn,
   waitingContactIds,
 } from '../safetyQueue';
@@ -399,7 +401,7 @@ describe('offline emergency contacts', () => {
     contactId: id,
   });
   const write = (state: SafetyState, operation: PendingContactOperation) =>
-    queueContactWrite({ state, operation, sending: null, now: stamp });
+    queueContactWrite({ state, operation, now: stamp });
 
   it('an added contact shows at once, queued and waiting', () => {
     const state = write(EMPTY_SAFETY_STATE, add('c2', 'Sam'));
@@ -428,17 +430,31 @@ describe('offline emergency contacts', () => {
     expect(state.queue).toEqual([]);
   });
 
-  it('removing a contact whose add is being sent queues the delete behind it', () => {
+  it('removing a contact whose add was sent, even unanswered, queues the delete behind it', () => {
     const added = write(EMPTY_SAFETY_STATE, add('c2', 'Sam'));
-    const state = queueContactWrite({
-      state: added,
-      operation: remove('c2'),
-      sending: add('c2', 'Sam'),
-      now: stamp,
-    });
+    const sent = markContactAddAttempted({ state: added, contactId: 'c2' });
+    const state = write(sent, remove('c2'));
     expect(state.contacts).toEqual([]);
     expect(state.queue.map((op) => op.kind)).toEqual(['addContact', 'deleteContact']);
     expect(waitingContactIds(state.queue).size).toBe(0);
+  });
+
+  it('marking an add as sent twice records it once', () => {
+    const sent = markContactAddAttempted({ state: EMPTY_SAFETY_STATE, contactId: 'c2' });
+    expect(markContactAddAttempted({ state: sent, contactId: 'c2' })).toBe(sent);
+    expect(sent.attemptedContactAdds).toEqual(['c2']);
+  });
+
+  it('settling forgets attempts whose add has left the queue', () => {
+    const state: SafetyState = {
+      ...EMPTY_SAFETY_STATE,
+      queue: [add('c3', 'Ana')],
+      attemptedContactAdds: ['c2', 'c3'],
+    };
+    expect(settleContactAdds(state).attemptedContactAdds).toEqual(['c3']);
+    const settled = settleContactAdds(state);
+    expect(settleContactAdds(settled)).toBe(settled);
+    expect(settleContactAdds(EMPTY_SAFETY_STATE)).toBe(EMPTY_SAFETY_STATE);
   });
 
   it('removing a contact the server has queues a delete', () => {

@@ -6,15 +6,17 @@ import { persistPlugin } from 'expo-app/lib/persist-plugin';
 import { nanoid } from 'nanoid';
 import { listContacts, performOperation, SafetyApiError } from '../lib/safetyApi';
 import { scheduleSafetyNotifications } from '../lib/safetyNotifications';
-import type { PendingSafetyOperation, SafetyLocationFix } from '../types';
+import type { SafetyLocationFix } from '../types';
 import {
   confirmStart,
   dropRefused,
   EMPTY_SAFETY_STATE,
   isRetryable,
+  markContactAddAttempted,
   overlayContacts,
   recordTrackPoints,
   type SafetyState,
+  settleContactAdds,
 } from '../utils/safetyQueue';
 
 /**
@@ -47,13 +49,6 @@ export function addTrackPoints(fixes: readonly SafetyLocationFix[]): void {
 }
 
 let flushing: Promise<void> | null = null;
-
-/** The write being sent right now, so removing a contact can tell whether its add left. */
-let sending: PendingSafetyOperation | null = null;
-
-export function sendingOperation(): PendingSafetyOperation | null {
-  return sending;
-}
 
 /**
  * Refreshes the contact list from the server, keeping changes still waiting for signal on top.
@@ -117,7 +112,10 @@ async function drain(): Promise<void> {
       safetySendBlocked.set(false);
       return;
     }
-    sending = operation;
+    if (operation.kind === 'addContact') {
+      const { contactId } = operation;
+      updateSafety((state) => markContactAddAttempted({ state, contactId }));
+    }
     try {
       const remote = await withTimeout(performOperation(operation));
       safetySendBlocked.set(false);
@@ -127,9 +125,11 @@ async function drain(): Promise<void> {
         const index = state.queue.findIndex((op) => isEqual(op, operation));
         const next =
           index === -1 ? state : { ...state, queue: state.queue.filter((_, i) => i !== index) };
-        return operation.kind === 'start' && remote
-          ? confirmStart({ state: next, tripId: operation.tripId, remote })
-          : next;
+        return settleContactAdds(
+          operation.kind === 'start' && remote
+            ? confirmStart({ state: next, tripId: operation.tripId, remote })
+            : next,
+        );
       });
       if (operation.kind === 'start') {
         // The contacts now know, so the "alert sent" notice can be scheduled.
@@ -151,15 +151,15 @@ async function drain(): Promise<void> {
         },
       });
       updateSafety((state) =>
-        dropRefused({
-          state,
-          errorMessage: error instanceof Error ? error.message : String(error),
-        }),
+        settleContactAdds(
+          dropRefused({
+            state,
+            errorMessage: error instanceof Error ? error.message : String(error),
+          }),
+        ),
       );
       // The list showed a contact change the server refused; take the server's word for it.
       if ('contactId' in operation) void loadContacts();
-    } finally {
-      sending = null;
     }
   }
 }
