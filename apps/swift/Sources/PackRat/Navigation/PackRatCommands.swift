@@ -53,7 +53,7 @@ struct PackRatCommands: Commands {
                 .keyboardShortcut("r", modifiers: .command)
                 .disabled(needsRefresh == nil)
 
-            Button("Share Pack…") { triggerShare = true }
+            Button("Copy Pack Link") { triggerShare = true }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
                 .disabled(triggerShare == nil)
         }

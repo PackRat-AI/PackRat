@@ -48,7 +48,10 @@ struct TripsListView: View {
             ToolbarItem(placement: .primaryAction) {
                 Button("Plan Trip", systemImage: "plus") { showingCreateSheet = true }
                     .accessibilityIdentifier("trips_plan_trip_button")
+                    #if os(iOS)
+                    // On Mac the File menu's New Trip owns ⇧⌘N.
                     .keyboardShortcut("n", modifiers: [.command, .shift])
+                    #endif
             }
         }
         .task { await viewModel.load(context: modelContext) }
