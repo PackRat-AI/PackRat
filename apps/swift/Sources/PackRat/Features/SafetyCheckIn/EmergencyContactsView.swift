@@ -12,6 +12,7 @@ struct EmergencyContactsView: View {
 
     private var store = SafetyCheckInStore.shared
     @State private var editing: ContactDraft?
+    @State private var pendingDelete: EmergencyContact?
 
     var body: some View {
         List {
@@ -79,6 +80,17 @@ struct EmergencyContactsView: View {
         .sheet(item: $editing) { draft in
             EmergencyContactForm(draft: draft)
         }
+        .alert(
+            "Remove \(pendingDelete?.name ?? "")?",
+            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+            presenting: pendingDelete
+        ) { contact in
+            Button("Cancel", role: .cancel) {}
+            Button("Remove", role: .destructive) { store.deleteContact(contact.id) }
+                .accessibilityIdentifier("emergency_contact_remove_confirm")
+        } message: { _ in
+            Text("They won't hear about any of your future trips.")
+        }
         .task { await store.loadContacts() }
         .userRefreshable { await store.loadContacts() }
     }
@@ -120,7 +132,7 @@ struct EmergencyContactsView: View {
     }
 
     private func delete(_ contact: EmergencyContact) {
-        store.deleteContact(contact.id)
+        pendingDelete = contact
     }
 }
 
