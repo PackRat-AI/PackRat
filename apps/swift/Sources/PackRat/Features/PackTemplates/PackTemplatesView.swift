@@ -227,7 +227,7 @@ private struct FeaturedTemplatesShelf: View {
     }
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
             LazyHStack(alignment: .top, spacing: 12) {
                 ForEach(Array(columns.enumerated()), id: \.offset) { _, column in
                     VStack(spacing: 0) {

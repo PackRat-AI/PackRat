@@ -148,7 +148,7 @@ private struct ActivityChips: View {
     let activities: [TripActivity]
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
             HStack(spacing: 6) {
                 ForEach(activities) { activity in
                     Label(activity.label, systemImage: activity.symbol)

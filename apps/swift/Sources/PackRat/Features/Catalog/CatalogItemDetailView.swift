@@ -119,7 +119,7 @@ struct CatalogItemDetailView: View {
             }
 
             if let cats = item.categories, !cats.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
+                ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
                     HStack(spacing: 6) {
                         ForEach(cats, id: \.self) { cat in
                             Text(cat)

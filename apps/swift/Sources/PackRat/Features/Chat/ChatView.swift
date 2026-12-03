@@ -213,7 +213,7 @@ struct ChatView: View {
     ]
 
     private var suggestionsBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
             HStack(spacing: 8) {
                 ForEach(activeSuggestions, id: \.0) { label, prompt in
                     Button {

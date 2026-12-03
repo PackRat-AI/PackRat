@@ -429,7 +429,7 @@ struct AddCatalogItemToPackSheet: View {
     }
 
     private var categoryChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
             HStack(spacing: 8) {
                 ForEach(categorySuggestions, id: \.self) { suggestion in
                     let isSelected = CatalogCategorySuggestions.matches(suggestion, category)
