@@ -61,7 +61,16 @@ final class SeasonSuggestionsViewModel {
 struct SeasonSuggestionsView: View {
     @State private var viewModel = SeasonSuggestionsViewModel()
     @Environment(AuthManager.self) private var authManager
+    @Environment(AppState.self) private var appState
+    @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
+    /// Suggestion name → the pack made from it, so its button becomes View Pack.
+    @State private var createdPackIds: [String: String] = [:]
+    @State private var creatingSuggestion: String?
+    @State private var createError: String?
 
     var body: some View {
         NavigationStack {
@@ -99,6 +108,7 @@ struct SeasonSuggestionsView: View {
                         Button("New Search") {
                             viewModel.hasLoaded = false
                             viewModel.suggestions = []
+                            createdPackIds = [:]
                         }
                     }
                 }
@@ -110,7 +120,12 @@ struct SeasonSuggestionsView: View {
     private var locationForm: some View {
         Form {
             Section {
-                TextField("e.g. Yosemite, Pacific Crest Trail…", text: $viewModel.location)
+                TextField(
+                    "Destination",
+                    text: $viewModel.location,
+                    prompt: Text("e.g. Yosemite, Pacific Crest Trail…")
+                )
+                    .formMultilineField()
                     .submitLabel(.go)
                     .onSubmit { UserAction.start { await viewModel.load() } }
                     .accessibilityIdentifier("season_suggestions_location")
@@ -142,37 +157,109 @@ struct SeasonSuggestionsView: View {
         #endif
     }
 
-    private var suggestionsList: some View {
-        List {
+    private var seasonHeader: some View {
+        Group {
             if let season = viewModel.detectedSeason, let loc = viewModel.detectedLocation {
-                Section {
-                    HStack(spacing: 12) {
-                        Image(systemName: seasonSymbol(season))
-                            .font(.title)
-                            .foregroundStyle(seasonColor(season))
-                            .frame(width: 44, height: 44)
-                            .background(seasonColor(season).opacity(0.12), in: Circle())
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(season.capitalized)
-                                .font(.headline)
-                            Text(loc)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
+                HStack(spacing: 12) {
+                    Image(systemName: seasonSymbol(season))
+                        .font(.title)
+                        .foregroundStyle(seasonColor(season))
+                        .frame(width: 44, height: 44)
+                        .background(seasonColor(season).opacity(0.12), in: Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(season.capitalized)
+                            .font(.headline)
+                        Text(loc)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
-                    .padding(.vertical, 4)
+                }
+                .padding(.vertical, 4)
+            }
+        }
+    }
+
+    private var suggestionsTitle: String {
+        "\(viewModel.suggestions.count) pack suggestion\(viewModel.suggestions.count == 1 ? "" : "s")"
+    }
+
+    private func row(_ suggestion: SeasonSuggestion) -> some View {
+        SeasonSuggestionRow(
+            suggestion: suggestion,
+            createdPackId: createdPackIds[suggestion.name],
+            isCreating: creatingSuggestion == suggestion.name,
+            isBusy: creatingSuggestion != nil,
+            onCreate: { UserAction.start { await createPack(from: suggestion) } },
+            onView: { openPack($0) }
+        )
+    }
+
+    @ViewBuilder
+    private var suggestionsList: some View {
+        #if os(macOS)
+        // A Mac List draws a separator under every row and doesn't resize a row
+        // when it expands until the window scrolls, so the results are a plain
+        // stack of cards here.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                seasonHeader
+                if let createError {
+                    InlineErrorView(message: createError)
+                }
+                Text(suggestionsTitle)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                ForEach(viewModel.suggestions) { suggestion in
+                    row(suggestion)
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
             }
-
-            Section("\(viewModel.suggestions.count) pack suggestion\(viewModel.suggestions.count == 1 ? "" : "s")") {
+            .padding(20)
+        }
+        .accessibilityIdentifier("season_suggestions_results")
+        #else
+        List {
+            if viewModel.detectedSeason != nil {
+                Section { seasonHeader }
+            }
+            if let createError {
+                Section { InlineErrorView(message: createError) }
+            }
+            Section(suggestionsTitle) {
                 ForEach(viewModel.suggestions) { suggestion in
-                    SeasonSuggestionRow(suggestion: suggestion)
+                    row(suggestion)
                 }
             }
         }
         .accessibilityIdentifier("season_suggestions_results")
-        #if os(iOS)
         .listStyle(.insetGrouped)
+        #endif
+    }
+
+    private func createPack(from suggestion: SeasonSuggestion) async {
+        createError = nil
+        creatingSuggestion = suggestion.name
+        defer { creatingSuggestion = nil }
+        do {
+            let pack = try await appState.packsVM.createPack(fromSuggestion: suggestion, context: modelContext)
+            createdPackIds[suggestion.name] = pack.id
+        } catch {
+            createError = error.localizedDescription
+        }
+    }
+
+    /// On a Mac the pack opens in its own window so the suggestions stay put;
+    /// on iPhone there's no room for both, so the sheet closes onto the pack.
+    private func openPack(_ id: String) {
+        #if os(macOS)
+        openWindow(id: "pack", value: id)
+        #else
+        appState.navItem = .packs
+        appState.selectedPackId = id
+        dismiss()
         #endif
     }
 
@@ -201,6 +288,11 @@ struct SeasonSuggestionsView: View {
 
 private struct SeasonSuggestionRow: View {
     let suggestion: SeasonSuggestion
+    let createdPackId: String?
+    let isCreating: Bool
+    let isBusy: Bool
+    let onCreate: () -> Void
+    let onView: (String) -> Void
     @State private var expanded = false
     @Environment(\.weightUnit) private var weightUnit
 
@@ -245,7 +337,9 @@ private struct SeasonSuggestionRow: View {
             }
 
             if expanded, let items = suggestion.items, !items.isEmpty {
+                #if os(iOS)
                 Divider()
+                #endif
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(items) { item in
                         HStack(alignment: .top, spacing: 8) {
@@ -276,9 +370,44 @@ private struct SeasonSuggestionRow: View {
                     }
                 }
                 .padding(.top, 2)
+                #if os(macOS)
+                // A slide from the top draws the items over the cards above
+                // while the stack grows; a fade stays inside its own card.
+                .transition(.opacity)
+                #else
                 .transition(.opacity.combined(with: .move(edge: .top)))
+                #endif
             }
+
+            packButton
         }
         .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private var packButton: some View {
+        if let createdPackId {
+            Button {
+                onView(createdPackId)
+            } label: {
+                Label("View Pack", systemImage: "checkmark.circle.fill")
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("season_suggestion_view_pack")
+        } else {
+            Button(action: onCreate) {
+                HStack(spacing: 6) {
+                    if isCreating {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: "plus")
+                    }
+                    Text("Create Pack")
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(isBusy)
+            .accessibilityIdentifier("season_suggestion_create_pack")
+        }
     }
 }

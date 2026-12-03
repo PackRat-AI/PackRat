@@ -28,7 +28,6 @@ struct EarlyAccessGate<Gated: View>: View {
     let featureKey: String
     @ViewBuilder let content: () -> Gated
 
-    @Environment(AppState.self) private var appState
 
     @State private var store = FeatureAccessStore.shared
     @State private var hasAttempted = false
@@ -40,16 +39,11 @@ struct EarlyAccessGate<Gated: View>: View {
                 if store.isAllowed(featureKey) {
                     content()
                 } else {
-                    // Nothing behind the paywall. Blank, not a placeholder
-                    // pretending to be a screen the viewer can use.
-                    // Platform-neutral: systemBackground is UIKit-only, and
-                    // this view builds for macOS too.
-                    Color.clear
-                        .ignoresSafeArea()
-                        // Guests see the paywall too. Value first, account at
-                        // the point of intent — the CTA routes them to sign in
-                        // rather than the screen refusing to open. Bouncing
-                        // someone out with no explanation reads as a bug.
+                    // Gated: an in-place locked screen with a way to the
+                    // paywall, which also opens once on arrival. Closing the
+                    // paywall leaves the viewer here rather than bouncing them
+                    // to another section.
+                    lockedView
                         .onAppear { isPaywallPresented = true }
                 }
             } else if hasAttempted {
@@ -76,12 +70,44 @@ struct EarlyAccessGate<Gated: View>: View {
             featureKey: featureKey,
             onEntitlementChanged: { Task { await store.refresh() } }
         )
-        .onChange(of: isPaywallPresented) { wasPresented, isPresented in
-            // Dismissed without unlocking: leave, rather than stranding the
-            // viewer on a screen they have no access to.
-            guard wasPresented, !isPresented, !store.isAllowed(featureKey) else { return }
-            appState.navItem = .home
+    }
+
+    private var lockedView: some View {
+        VStack(spacing: 20) {
+            ZStack {
+                Circle()
+                    .fill(Color.accentColor.opacity(0.14))
+                    .frame(width: 76, height: 76)
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+            }
+
+            VStack(spacing: 8) {
+                Text("Early access for Pro members")
+                    .font(.title3.weight(.semibold))
+                    .multilineTextAlignment(.center)
+
+                Text("Pro members get this feature first. Upgrade to start using it today.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+
+            Button {
+                isPaywallPresented = true
+            } label: {
+                Text("See Plans")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.borderedProminent)
+            .padding(.top, 4)
+            .accessibilityIdentifier("early_access_see_plans")
         }
+        .padding(28)
+        .frame(maxWidth: 420)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// Cold start with nothing cached and the fetch failed, so Pro status is
@@ -106,7 +132,6 @@ struct EarlyAccessGate<Gated: View>: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Button {

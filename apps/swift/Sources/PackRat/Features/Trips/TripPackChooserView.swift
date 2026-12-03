@@ -30,6 +30,7 @@ struct TripPackChooserView: View {
                     Label("New Pack", systemImage: "plus.circle.fill")
                 }
                 .accessibilityIdentifier("trip_pack_new")
+                .listRowSeparator(.hidden)
             }
 
             Section {
@@ -61,7 +62,11 @@ struct TripPackChooserView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        #if os(macOS)
+        .sheetSearchField(text: $query, prompt: "Search packs")
+        #else
         .searchable(text: $query, prompt: "Search packs")
+        #endif
         .sheet(isPresented: $showingNewPack) {
             PackFormView(viewModel: packsViewModel)
         }

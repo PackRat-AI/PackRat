@@ -163,11 +163,8 @@ struct TripDetailView: View {
                 }
                 #endif
 
-                if remindersEnabled {
+                if remindersEnabled, !isFinished {
                     TripChecklistSection(trip: trip, viewModel: viewModel)
-                }
-
-                if remindersEnabled {
                     TripRemindersRow(trip: trip)
                 }
             }
@@ -266,6 +263,8 @@ struct TripDetailView: View {
                     }
                     .buttonStyle(.plain)
 
+                    // Packing and pre-trip prep are over once the trip is.
+                    if !isFinished {
                     Button {
                         pushedPack = PackRoute(packId: pack.id, packing: true)
                     } label: {
@@ -276,6 +275,7 @@ struct TripDetailView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.large)
                     .accessibilityIdentifier("trip_detail_start_packing")
+                    }
                 }
             } else {
                 Button {
