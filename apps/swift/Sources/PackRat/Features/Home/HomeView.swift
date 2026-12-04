@@ -65,19 +65,23 @@ struct HomeView: View {
 
     private var compactBody: some View {
         List {
-            Section {
-                headerSection
-                    .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
-            }
-            .listRowBackground(Color.clear)
+            // Searching shows only matches, the way Settings does; leaving the
+            // dashboard up put the no-results message on top of its cards.
+            if !isSearching {
+                Section {
+                    headerSection
+                        .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+                }
+                .listRowBackground(Color.clear)
 
-            Section {
-                summarySection
-                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                Section {
+                    summarySection
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                }
+                .listRowBackground(Color.clear)
             }
-            .listRowBackground(Color.clear)
 
-            if let tripStats {
+            if !isSearching, let tripStats {
                 Section {
                     Button { appState.navItem = .tripStats } label: {
                         TripStatsTeaser(stats: tripStats)
@@ -100,15 +104,17 @@ struct HomeView: View {
         .navigationTitle("Home")
         .searchable(text: $homeSearchText, prompt: "Search PackRat")
         .overlay {
-            if !homeSearchText.isEmpty && filteredActionGroups.allSatisfy(\.actions.isEmpty) {
+            if isSearching && filteredActionGroups.isEmpty {
                 ContentUnavailableView.search(text: homeSearchText)
             }
         }
         .homeSheets(
-            showingSeasonSuggestions: $showingSeasonSuggestions,
             showingShoppingList: $showingShoppingList,
             showingOfflineMaps: .constant(false)
         )
+        .navigationDestination(isPresented: $showingSeasonSuggestions) {
+            SeasonSuggestionsView()
+        }
         #if os(iOS)
         // Pushed like the rest of Home's rows on iPhone, so it gets a Back
         // button and its own sheets present normally.
@@ -121,9 +127,11 @@ struct HomeView: View {
     private var regularBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                headerSection
-                summarySection
-                if let tripStats {
+                if !isSearching {
+                    headerSection
+                    summarySection
+                }
+                if !isSearching, let tripStats {
                     Button { appState.navItem = .tripStats } label: {
                         TripStatsTeaser(stats: tripStats)
                             .padding(14)
@@ -141,11 +149,19 @@ struct HomeView: View {
         }
         .navigationTitle("Home")
         .searchable(text: $homeSearchText, prompt: "Search PackRat")
+        .overlay {
+            if isSearching && filteredActionGroups.isEmpty {
+                ContentUnavailableView.search(text: homeSearchText)
+            }
+        }
         .homeSheets(
-            showingSeasonSuggestions: $showingSeasonSuggestions,
             showingShoppingList: $showingShoppingList,
             showingOfflineMaps: $showingOfflineMaps
         )
+        // Pushed, not a sheet: its results drill into each suggestion.
+        .navigationDestination(isPresented: $showingSeasonSuggestions) {
+            SeasonSuggestionsView()
+        }
     }
 
     /// Trip Stats teaser, shown once the feature is on and a trip has
@@ -367,6 +383,10 @@ struct HomeView: View {
             HomeActionGroup(title: "Organize", actions: Array(homeActions.dropFirst(4).prefix(4))),
             HomeActionGroup(title: "Explore", actions: Array(homeActions.dropFirst(8))),
         ]
+    }
+
+    private var isSearching: Bool {
+        !homeSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private var filteredActionGroups: [HomeActionGroup] {
@@ -626,14 +646,10 @@ private extension View {
     }
 
     func homeSheets(
-        showingSeasonSuggestions: Binding<Bool>,
         showingShoppingList: Binding<Bool>,
         showingOfflineMaps: Binding<Bool>
     ) -> some View {
         self
-            .sheet(isPresented: showingSeasonSuggestions) {
-                SeasonSuggestionsView()
-            }
             .sheet(isPresented: showingShoppingList) {
                 NavigationStack {
                     ShoppingListView()
