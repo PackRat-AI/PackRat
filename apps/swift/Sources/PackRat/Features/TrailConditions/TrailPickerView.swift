@@ -53,7 +53,7 @@ struct ReportTrailPickerView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         #if os(macOS)
-        .sheetSearchField(text: $query, prompt: "Search trails")
+        .pushedSheetSearchField(text: $query, prompt: "Search trails")
         #else
         .searchable(text: $query, prompt: "Search trails")
         #endif
