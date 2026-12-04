@@ -107,7 +107,7 @@ struct ShoppingListView: View {
         let count = ShoppingListLogic.remainingCount(of: vm.items)
         let total = ShoppingListLogic.estimatedTotal(of: vm.items)
         let items = count == 1 ? "1 item to buy" : "\(count) items to buy"
-        return total > 0 ? "\(items) · about \(ShoppingListItem.priceText(total))" : items
+        return total > 0 ? "\(items) (est. \(ShoppingListItem.priceText(total)))" : items
     }
 
     private var list: some View {
@@ -173,13 +173,6 @@ struct ShoppingListView: View {
         }
         #if os(iOS)
         .listStyle(.insetGrouped)
-        .navigationDestination(for: ShoppingRoute.self) { route in
-            ShoppingItemDetailView(
-                itemId: route.id,
-                onTogglePurchased: { toggle($0) },
-                onDelete: { delete([$0.id]) }
-            )
-        }
         #else
         .onDeleteCommand { delete(selection) }
         .contextMenu(forSelectionType: String.self) { ids in
@@ -225,7 +218,15 @@ struct ShoppingListView: View {
     @ViewBuilder
     private func row(_ item: ShoppingListItem) -> some View {
         #if os(iOS)
-        NavigationLink(value: ShoppingRoute(id: item.id)) {
+        // A view link, not a value link: the Home stack's path only carries
+        // its own routes and drops anything else.
+        NavigationLink {
+            ShoppingItemDetailView(
+                itemId: item.id,
+                onTogglePurchased: { toggle($0) },
+                onDelete: { delete([$0.id]) }
+            )
+        } label: {
             ShoppingRowView(item: item) { toggle(item) }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -360,10 +361,6 @@ struct ShoppingListView: View {
             undoManager?.registerAction("Clear Purchased", undo: undo)
         }
     }
-}
-
-struct ShoppingRoute: Hashable {
-    let id: String
 }
 
 /// A list row with a round checkbox, like Reminders.

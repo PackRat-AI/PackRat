@@ -22,6 +22,7 @@ final class GearInventoryViewModel {
     private let outbox: OutboxService
     private let cache: RecordCache<GearItem>
     private var loadedOwner: String?
+    private let lane = SyncLane()
 
     init(service: (any GearSyncing)? = nil, outbox: OutboxService? = nil,
          cache: RecordCache<GearItem> = RecordCache(name: "gear")) {
@@ -98,40 +99,41 @@ final class GearInventoryViewModel {
 
     // MARK: Writing
 
-    /// Adds gear and returns the stored copy.
+    /// Adds gear and returns the stored copy. The send to the server runs
+    /// behind, so the caller can confirm at once.
     @discardableResult
     func add(_ item: GearItem, context: ModelContext? = nil) async -> GearItem {
         var local = item
         local.deleted = false
         items.append(local)
         persist()
-        guard canReachServer else {
-            enqueue(.create, local, context: context)
-            return local
+        lane.run { [self] in
+            guard canReachServer else { return enqueue(.create, local, context: context) }
+            do {
+                let saved = try await service.createGear(id: local.id, fields: local.payload)
+                if self.item(withId: local.id) != nil { replace(saved, keepingPacksFrom: local) }
+            } catch {
+                enqueue(.create, local, context: context)
+            }
         }
-        do {
-            let saved = try await service.createGear(id: local.id, fields: local.payload)
-            replace(saved, keepingPacksFrom: local)
-            return saved
-        } catch {
-            enqueue(.create, local, context: context)
-            return local
-        }
+        return local
     }
 
     func update(_ item: GearItem, context: ModelContext? = nil) async {
         var local = item
         local.updatedAt = Date.iso8601Now()
         replace(local, keepingPacksFrom: nil)
-        guard canReachServer else {
-            enqueue(.update, local, context: context)
-            return
-        }
-        do {
-            let saved = try await service.updateGear(id: local.id, fields: local.payload)
-            replace(saved, keepingPacksFrom: local)
-        } catch {
-            enqueue(.update, local, context: context)
+        lane.run { [self] in
+            guard canReachServer else { return enqueue(.update, local, context: context) }
+            do {
+                let saved = try await service.updateGear(id: local.id, fields: local.payload)
+                // A newer edit made while this one was in flight wins.
+                if self.item(withId: local.id)?.updatedAt == local.updatedAt {
+                    replace(saved, keepingPacksFrom: local)
+                }
+            } catch {
+                enqueue(.update, local, context: context)
+            }
         }
     }
 
@@ -149,14 +151,16 @@ final class GearInventoryViewModel {
         let removed = items.filter { ids.contains($0.id) }
         items.removeAll { ids.contains($0.id) }
         persist()
-        for item in removed {
-            if canReachServer {
-                do {
-                    try await service.deleteGear(id: item.id)
-                    continue
-                } catch {}
+        lane.run { [self] in
+            for item in removed {
+                if canReachServer {
+                    do {
+                        try await service.deleteGear(id: item.id)
+                        continue
+                    } catch {}
+                }
+                outbox.enqueue(entityType: .gearItem, entityId: item.id, operation: .delete, context: context)
             }
-            outbox.enqueue(entityType: .gearItem, entityId: item.id, operation: .delete, context: context)
         }
         return removed
     }
@@ -167,21 +171,23 @@ final class GearInventoryViewModel {
             items.append(item)
         }
         persist()
-        for item in removed {
-            // Still queued: dropping the delete is the whole restore.
-            if OutboxPending.cancelDelete(of: item.id, context: context, outbox: outbox) { continue }
-            var payload = item.payload
-            payload.deleted = false
-            if canReachServer {
-                do {
-                    _ = try await service.upsertGear(id: item.id, fields: payload)
-                    continue
-                } catch {}
+        lane.run { [self] in
+            for item in removed {
+                // Still queued: dropping the delete is the whole restore.
+                if OutboxPending.cancelDelete(of: item.id, context: context, outbox: outbox) { continue }
+                var payload = item.payload
+                payload.deleted = false
+                if canReachServer {
+                    do {
+                        _ = try await service.upsertGear(id: item.id, fields: payload)
+                        continue
+                    } catch {}
+                }
+                outbox.enqueue(
+                    entityType: .gearItem, entityId: item.id, operation: .update,
+                    payload: OutboxService.encode(payload), context: context
+                )
             }
-            outbox.enqueue(
-                entityType: .gearItem, entityId: item.id, operation: .update,
-                payload: OutboxService.encode(payload), context: context
-            )
         }
     }
 

@@ -109,7 +109,9 @@ struct ShoppingListItem: Codable, Identifiable, Hashable, Sendable {
     }
 
     static func priceText(_ value: Double) -> String {
-        value.formatted(.currency(code: Locale.current.currency?.identifier ?? "USD"))
+        // Estimates come from catalog prices, which are in US dollars, so the
+        // device's own currency would relabel them without converting.
+        value.formatted(.currency(code: "USD"))
     }
 
     var payload: ShoppingListItemPayload {

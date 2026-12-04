@@ -36,6 +36,8 @@ final class AppState {
     var shoppingBanner: ActionBanner?
     /// The Gear Catalog's confirmation banner ("Added to <pack>").
     var catalogBanner: ActionBanner?
+    /// A pack the catalog list pushed from its banner's View Pack.
+    var catalogShownPackId: String?
 
     // Active nav item
     var navItem: NavItem = .home

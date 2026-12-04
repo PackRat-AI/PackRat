@@ -60,7 +60,10 @@ struct GearItemFormView: View {
     /// The owned item this add duplicates, if any.
     private var alreadyOwned: GearItem? {
         guard !isEditing else { return nil }
-        return viewModel.owned(catalogItemId: draft.catalogItemId, name: draft.name)
+        // The item this form just saved is not a duplicate of itself.
+        guard let owned = viewModel.owned(catalogItemId: draft.catalogItemId, name: draft.name),
+              owned.id != draft.id else { return nil }
+        return owned
     }
 
     private var isValid: Bool {
@@ -250,6 +253,7 @@ struct GearItemFormView: View {
                 }
             }
             .frame(width: 72, height: 72)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(draft.image == nil ? "Add Photo" : "Change Photo")

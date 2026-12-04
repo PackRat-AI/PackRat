@@ -36,8 +36,10 @@ enum CatalogAddToPack {
         }
     }
 
+    /// `onViewPack` pushes the pack onto the caller's stack, so backing out
+    /// returns to the product.
     static func banner(for result: CatalogAddResult, appState: AppState, context: ModelContext?,
-                       undoManager: UndoManager?) -> ActionBanner {
+                       undoManager: UndoManager?, onViewPack: @escaping @MainActor (String) -> Void) -> ActionBanner {
         let takeBack: @MainActor () -> Void = {
             UserAction.start { await CatalogAddToPack.undo(result, appState: appState, context: context) }
         }
@@ -46,10 +48,7 @@ enum CatalogAddToPack {
             message: "Added to \(result.packName).",
             systemImage: "backpack.fill",
             actions: [
-                .init(title: "View Pack") {
-                    appState.selectedPackId = result.packId
-                    appState.navItem = .packs
-                },
+                .init(title: "View Pack") { onViewPack(result.packId) },
                 .init(title: "Undo", perform: takeBack),
             ]
         )
@@ -119,6 +118,9 @@ struct CatalogAddDetailsView: View {
     @State private var addsToInventory = true
     @State private var isSaving = false
     @State private var error: String?
+    /// What the pack and inventory held before Add, kept while the sheet
+    /// closes so the add itself never shows as "already there".
+    @State private var before: (entry: PackItem?, gear: GearItem?)?
     @FocusState private var focused: Field?
 
     private enum Field: Hashable { case quantity, category, notes }
@@ -133,11 +135,13 @@ struct CatalogAddDetailsView: View {
     private var pack: Pack? { appState.packsVM.pack(withId: packId) }
 
     private var existingEntry: PackItem? {
-        pack?.activeItems.first { $0.catalogItemId == item.id }
+        if let before { return before.entry }
+        return pack?.activeItems.first { $0.catalogItemId == item.id }
     }
 
     private var ownedGear: GearItem? {
-        appState.gearVM.owned(catalogItemId: item.id, name: item.name)
+        if let before { return before.gear }
+        return appState.gearVM.owned(catalogItemId: item.id, name: item.name)
     }
 
     private var inventoryEnabled: Bool {
@@ -317,6 +321,7 @@ struct CatalogAddDetailsView: View {
 
     private func add() {
         guard let pack else { return }
+        before = (existingEntry, ownedGear)
         isSaving = true
         error = nil
         UserAction.start {
@@ -351,6 +356,7 @@ struct CatalogAddDetailsView: View {
                 if let created = result.createdGearId {
                     await appState.gearVM.delete(ids: [created], context: modelContext)
                 }
+                before = nil
                 self.error = error.localizedDescription
             }
         }
@@ -358,6 +364,7 @@ struct CatalogAddDetailsView: View {
 
     private func bump(_ existing: PackItem) {
         guard let pack else { return }
+        before = (existingEntry, ownedGear)
         isSaving = true
         UserAction.start {
             defer { isSaving = false }
@@ -372,6 +379,7 @@ struct CatalogAddDetailsView: View {
                 result.bumped = (existing.id, existing.quantity)
                 onAdded(result)
             } catch {
+                before = nil
                 self.error = error.localizedDescription
             }
         }

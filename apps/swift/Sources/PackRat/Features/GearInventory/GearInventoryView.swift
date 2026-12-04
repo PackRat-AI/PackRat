@@ -24,6 +24,10 @@ struct GearInventoryView: View {
     @State private var packTarget: PackTarget?
     @State private var showingCategoryPrompt = false
     @State private var bulkCategory = ""
+    @State private var shownPackId: String?
+    @AppStorage("gearInventory.sort") private var savedSort = GearSort.name.rawValue
+    @AppStorage("gearInventory.ascending") private var savedAscending = true
+    @AppStorage("gearInventory.groupByCategory") private var savedGrouping = true
     #if os(iOS)
     @State private var editMode: EditMode = .inactive
     #else
@@ -87,6 +91,15 @@ struct GearInventoryView: View {
             Text(selection.count == 1 ? "Move this item to another category." : "Move these \(selection.count) items to another category.")
         }
         .actionBanner($state.gearBanner)
+        .packDestination($shownPackId, packs: packsVM)
+        .onAppear {
+            query.sort = GearSort(rawValue: savedSort) ?? .name
+            query.ascending = savedAscending
+            query.groupByCategory = savedGrouping
+        }
+        .onChange(of: query.sort) { _, sort in savedSort = sort.rawValue }
+        .onChange(of: query.ascending) { _, ascending in savedAscending = ascending }
+        .onChange(of: query.groupByCategory) { _, grouping in savedGrouping = grouping }
     }
 
     // MARK: Empty
@@ -114,7 +127,7 @@ struct GearInventoryView: View {
     private var summaryText: String {
         let summary = GearInventoryLogic.summary(of: vm.items)
         let items = summary.count == 1 ? "1 item" : "\(summary.count) items"
-        return "\(items) · \(weightUnit.display(grams: summary.totalGrams))"
+        return "\(items) (\(weightUnit.display(grams: summary.totalGrams)))"
     }
 
     private var categories: [String] {
@@ -144,6 +157,7 @@ struct GearInventoryView: View {
                 .accessibilityIdentifier("gear_filter_retired")
             }
             .padding(.vertical, 4)
+            .padding(.trailing, 16)
         }
     }
 
@@ -214,10 +228,7 @@ struct GearInventoryView: View {
                 }
             })
         }
-        actions.append(.init(title: "View Pack") {
-            appState.selectedPackId = pack.id
-            appState.navItem = .packs
-        })
+        actions.append(.init(title: "View Pack") { shownPackId = pack.id })
         appState.gearBanner = ActionBanner(
             message: GearPacking.message(for: result, packName: pack.name),
             systemImage: result.added.isEmpty ? "info.circle.fill" : "checkmark.circle.fill",
@@ -347,7 +358,11 @@ struct GearInventoryView: View {
                 Section {
                     if !collapsed.contains(section.category) {
                         ForEach(section.items) { item in
-                            NavigationLink(value: GearRoute(id: item.id)) {
+                            // A view link, not a value link: the Home stack's path
+                            // only carries its own routes and drops anything else.
+                            NavigationLink {
+                                detail(for: item.id)
+                            } label: {
                                 GearRowView(item: item, packCount: packCount(item))
                             }
                             .tag(item.id)
@@ -378,15 +393,6 @@ struct GearInventoryView: View {
         .environment(\.editMode, $editMode)
         .searchable(text: $query.searchText, prompt: "Search gear")
         .refreshable { await vm.load(context: modelContext) }
-        .navigationDestination(for: GearRoute.self) { route in
-            GearItemDetailView(
-                gearId: route.id,
-                viewModel: vm,
-                packsViewModel: packsVM,
-                onAddToPack: { addToPack([$0]) },
-                onDelete: { delete([$0.id]) }
-            )
-        }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if editMode == .inactive {
@@ -435,6 +441,16 @@ struct GearInventoryView: View {
         }
     }
 
+    private func detail(for id: String) -> some View {
+        GearItemDetailView(
+            gearId: id,
+            viewModel: vm,
+            packsViewModel: packsVM,
+            onAddToPack: { addToPack([$0]) },
+            onDelete: { delete([$0.id]) }
+        )
+    }
+
     private func sectionHeader(_ section: GearSection) -> some View {
         Button {
             withAnimation(.snappy) {
@@ -448,7 +464,7 @@ struct GearInventoryView: View {
             HStack(spacing: 6) {
                 Text(section.category)
                 Spacer()
-                Text("\(section.count) · \(weightUnit.display(grams: section.totalGrams))")
+                Text("\(section.count == 1 ? "1 item" : "\(section.count) items") (\(weightUnit.display(grams: section.totalGrams)))")
                     .monospacedDigit()
                     .textCase(nil)
                 Image(systemName: "chevron.right")
@@ -599,10 +615,6 @@ struct GearInventoryView: View {
         }
     }
     #endif
-}
-
-struct GearRoute: Hashable {
-    let id: String
 }
 
 /// A table row for the Mac, with every sortable column as a stored value.

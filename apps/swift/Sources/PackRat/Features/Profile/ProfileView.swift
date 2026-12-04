@@ -30,7 +30,6 @@ struct ProfileView: View {
         }
         .navigationTitle("Profile")
         .onAppear { prefill() }
-        .signOutConfirmation(isPresented: $showingSignOutAlert)
         .alert("Delete Account", isPresented: $showingDeleteAccountAlert) {
             Button("Delete Account", role: .destructive) {
                 UserAction.start { await deleteAccount() }
@@ -181,6 +180,8 @@ struct ProfileView: View {
                 Button("Sign Out", role: .destructive) {
                     showingSignOutAlert = true
                 }
+                // On the button, so the confirmation points at what was tapped.
+                .signOutConfirmation(isPresented: $showingSignOutAlert)
                 Button("Delete Account", role: .destructive) {
                     showingDeleteAccountAlert = true
                 }

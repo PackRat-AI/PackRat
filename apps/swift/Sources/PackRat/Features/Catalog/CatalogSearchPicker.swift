@@ -16,37 +16,16 @@ struct CatalogSearchPicker: View {
     @State private var results: [CatalogItem] = []
     @State private var isLoading = false
     @State private var error: String?
+    @State private var page = 1
+    @State private var hasMore = false
+    @State private var isLoadingMore = false
+    private let pageSize = 30
 
     private let service: any CatalogBrowsing = CatalogService.shared
 
     var body: some View {
         List {
-            if let error, results.isEmpty {
-                Section { InlineErrorView(message: error) }
-            }
-            if !results.isEmpty {
-                Section(query.isEmpty ? "Popular Gear" : "Results") {
-                    ForEach(results) { item in
-                        Button { onPick(item) } label: { row(item) }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("catalog_picker_row_\(item.id)")
-                    }
-                }
-            } else if isLoading {
-                Section {
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                        Spacer()
-                    }
-                }
-            } else if !query.isEmpty {
-                Section {
-                    Text("Nothing in the catalog matched “\(query)”.")
-                        .foregroundStyle(.secondary)
-                }
-            }
-
+            // First, so it stays in reach however long the results run.
             Section {
                 Button {
                     onManual(query.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -69,6 +48,42 @@ struct CatalogSearchPicker: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("catalog_picker_manual")
+            }
+
+            if let error, results.isEmpty {
+                Section { InlineErrorView(message: error) }
+            }
+            if !results.isEmpty {
+                Section(query.isEmpty ? "Catalog" : "Results") {
+                    ForEach(results) { item in
+                        Button { onPick(item) } label: { row(item) }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("catalog_picker_row_\(item.id)")
+                            .onAppear {
+                                if item.id == results.last?.id { Task { await loadMore() } }
+                            }
+                    }
+                    if isLoadingMore {
+                        HStack {
+                            Spacer()
+                            ProgressView()
+                            Spacer()
+                        }
+                    }
+                }
+            } else if isLoading {
+                Section {
+                    HStack {
+                        Spacer()
+                        ProgressView()
+                        Spacer()
+                    }
+                }
+            } else if !query.isEmpty {
+                Section {
+                    Text("Nothing in the catalog matched “\(query)”.")
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         #if os(iOS)
@@ -107,25 +122,53 @@ struct CatalogSearchPicker: View {
         .contentShape(Rectangle())
     }
 
+    private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func fetch(page: Int) async throws -> [CatalogItem] {
+        let trimmed = trimmedQuery
+        return trimmed.isEmpty
+            ? try await service.browse(query: nil, category: nil, page: page, limit: pageSize)
+            : try await service.search(query: trimmed, page: page, limit: pageSize)
+    }
+
     private func search() async {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = trimmedQuery
         if !trimmed.isEmpty {
             do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
         }
         isLoading = true
         defer { isLoading = false }
         do {
-            let found = trimmed.isEmpty
-                ? try await service.browse(query: nil, category: nil, page: 1, limit: 20)
-                : try await service.search(query: trimmed, page: 1, limit: 25)
+            let found = try await fetch(page: 1)
             guard !Task.isCancelled else { return }
             results = found
+            page = 1
+            hasMore = found.count >= pageSize
             error = nil
         } catch {
             guard !Task.isCancelled else { return }
             results = []
+            hasMore = false
             // Typing a name and adding it by hand still works without the catalog.
             self.error = trimmed.isEmpty ? nil : error.localizedDescription
+        }
+    }
+
+    /// The next page, when the last row scrolls into view.
+    private func loadMore() async {
+        guard hasMore, !isLoading, !isLoadingMore else { return }
+        isLoadingMore = true
+        defer { isLoadingMore = false }
+        let requested = query
+        do {
+            let next = try await fetch(page: page + 1)
+            guard requested == query else { return }
+            let known = Set(results.map(\.id))
+            results += next.filter { !known.contains($0.id) }
+            page += 1
+            hasMore = next.count >= pageSize
+        } catch {
+            hasMore = false
         }
     }
 }

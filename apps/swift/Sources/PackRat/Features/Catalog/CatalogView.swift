@@ -45,6 +45,10 @@ struct CatalogView: View {
         // The active category becomes the title, the way Mail titles a mailbox.
         .navigationTitle(vm.selectedCategory?.catalogCategoryDisplayName ?? "Gear Catalog")
         .actionBanner(Binding(get: { appState.catalogBanner }, set: { appState.catalogBanner = $0 }))
+        .packDestination(
+            Binding(get: { appState.catalogShownPackId }, set: { appState.catalogShownPackId = $0 }),
+            packs: appState.packsVM
+        )
         // Guests get no search field at all: catalog search is server-backed, so
         // an editable field above "Catalog Requires an Account" is a dead input
         // that accepts a query it can never answer.
@@ -211,7 +215,8 @@ struct CatalogItemRow: View {
         .sheet(isPresented: $showingAddToPack) {
             AddCatalogItemToPackSheet(item: item) { result in
                 appState.catalogBanner = CatalogAddToPack.banner(
-                    for: result, appState: appState, context: modelContext, undoManager: undoManager
+                    for: result, appState: appState, context: modelContext, undoManager: undoManager,
+                    onViewPack: { appState.catalogShownPackId = $0 }
                 )
             }
         }

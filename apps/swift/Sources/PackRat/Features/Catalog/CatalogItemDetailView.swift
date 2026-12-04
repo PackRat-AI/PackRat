@@ -26,6 +26,7 @@ struct CatalogItemDetailView: View {
     @State private var showingAddToPack = false
     @State private var gearDraft: GearItem?
     @State private var showingOwnedGear = false
+    @State private var shownPackId: String?
     @State private var showingListedItem = false
     @State private var gearPackTarget: GearItem?
     @State private var viewerIndex: Int?
@@ -102,7 +103,8 @@ struct CatalogItemDetailView: View {
         .sheet(isPresented: $showingAddToPack) {
             AddCatalogItemToPackSheet(item: product) { result in
                 appState.catalogBanner = CatalogAddToPack.banner(
-                    for: result, appState: appState, context: modelContext, undoManager: undoManager
+                    for: result, appState: appState, context: modelContext, undoManager: undoManager,
+                    onViewPack: { shownPackId = $0 }
                 )
             }
         }
@@ -156,6 +158,7 @@ struct CatalogItemDetailView: View {
             }
         }
         .actionBanner(Binding(get: { appState.catalogBanner }, set: { appState.catalogBanner = $0 }))
+        .packDestination($shownPackId, packs: packsViewModel)
         #if os(iOS)
         .fullScreenCover(item: Binding(
             get: { viewerIndex.map(CatalogPhotoViewerItem.init) },
@@ -423,10 +426,7 @@ struct CatalogItemDetailView: View {
                     } else if packs.count > 1 {
                         Menu {
                             ForEach(packs) { pack in
-                                Button(pack.name) {
-                                    appState.selectedPackId = pack.id
-                                    appState.navItem = .packs
-                                }
+                                Button(pack.name) { shownPackId = pack.id }
                             }
                         } label: {
                             YoursChip(title: "In \(packs.count) packs", systemImage: "backpack.fill")
@@ -468,9 +468,16 @@ struct CatalogItemDetailView: View {
                                 }
                                 Spacer()
                                 if let price = details?.displayPrice ?? product.displayPrice {
-                                    Text(price).font(.headline).foregroundStyle(.green)
+                                    Text(price).font(.headline).monospacedDigit()
                                 }
-                                Image(systemName: "arrow.up.right").foregroundStyle(.tint)
+                                // A labelled button rather than a bare arrow, which
+                                // next to a price reads as "price going up".
+                                Text("Visit")
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(.tint.opacity(0.12), in: Capsule())
+                                    .foregroundStyle(.tint)
                             }
                             .padding(14)
                             .contentShape(Rectangle())
@@ -485,7 +492,7 @@ struct CatalogItemDetailView: View {
                                 HStack {
                                     Text(link.title.trimmedNonEmpty ?? url.host() ?? "Link")
                                     Spacer()
-                                    Image(systemName: "arrow.up.right")
+                                    Image(systemName: "safari").foregroundStyle(.tint)
                                 }
                                 .padding(14)
                                 .contentShape(Rectangle())

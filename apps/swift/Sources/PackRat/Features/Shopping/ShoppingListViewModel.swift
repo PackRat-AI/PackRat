@@ -17,6 +17,7 @@ final class ShoppingListViewModel {
     private let outbox: OutboxService
     private let cache: RecordCache<ShoppingListItem>
     private var loadedOwner: String?
+    private let lane = SyncLane()
 
     init(service: (any GearSyncing)? = nil, outbox: OutboxService? = nil,
          cache: RecordCache<ShoppingListItem> = RecordCache(name: "shopping-list")) {
@@ -108,25 +109,23 @@ final class ShoppingListViewModel {
     func add(_ item: ShoppingListItem, context: ModelContext? = nil) async -> ShoppingListItem {
         items.append(item)
         persist()
-        guard canReachServer else {
-            enqueue(.create, item.payload, id: item.id, context: context)
-            return item
+        lane.run { [self] in
+            guard canReachServer else { return enqueue(.create, item.payload, id: item.id, context: context) }
+            do {
+                let saved = try await service.createShopping(id: item.id, fields: item.payload)
+                if self.item(withId: item.id)?.updatedAt == item.updatedAt { replace(saved) }
+            } catch {
+                enqueue(.create, item.payload, id: item.id, context: context)
+            }
         }
-        do {
-            let saved = try await service.createShopping(id: item.id, fields: item.payload)
-            replace(saved)
-            return saved
-        } catch {
-            enqueue(.create, item.payload, id: item.id, context: context)
-            return item
-        }
+        return item
     }
 
     func update(_ item: ShoppingListItem, context: ModelContext? = nil) async {
         var local = item
         local.updatedAt = Date.iso8601Now()
         replace(local)
-        await send(local, context: context)
+        send(local, context: context)
     }
 
     /// Ticks an item off. The server adds it to Gear Inventory under the
@@ -157,14 +156,16 @@ final class ShoppingListViewModel {
         let removed = items.filter { ids.contains($0.id) }
         items.removeAll { ids.contains($0.id) }
         persist()
-        for item in removed {
-            if canReachServer {
-                do {
-                    try await service.deleteShopping(id: item.id)
-                    continue
-                } catch {}
+        lane.run { [self] in
+            for item in removed {
+                if canReachServer {
+                    do {
+                        try await service.deleteShopping(id: item.id)
+                        continue
+                    } catch {}
+                }
+                outbox.enqueue(entityType: .shoppingListItem, entityId: item.id, operation: .delete, context: context)
             }
-            outbox.enqueue(entityType: .shoppingListItem, entityId: item.id, operation: .delete, context: context)
         }
         return removed
     }
@@ -180,32 +181,34 @@ final class ShoppingListViewModel {
             items.append(item)
         }
         persist()
-        for item in removed {
-            if OutboxPending.cancelDelete(of: item.id, context: context, outbox: outbox) { continue }
-            var payload = item.payload
-            payload.deleted = false
-            if canReachServer {
-                do {
-                    _ = try await service.upsertShopping(id: item.id, fields: payload)
-                    continue
-                } catch {}
+        lane.run { [self] in
+            for item in removed {
+                if OutboxPending.cancelDelete(of: item.id, context: context, outbox: outbox) { continue }
+                var payload = item.payload
+                payload.deleted = false
+                if canReachServer {
+                    do {
+                        _ = try await service.upsertShopping(id: item.id, fields: payload)
+                        continue
+                    } catch {}
+                }
+                enqueue(.update, payload, id: item.id, context: context)
             }
-            enqueue(.update, payload, id: item.id, context: context)
         }
     }
 
     // MARK: Helpers
 
-    private func send(_ item: ShoppingListItem, context: ModelContext?) async {
-        guard canReachServer else {
-            enqueue(.update, item.payload, id: item.id, context: context)
-            return
-        }
-        do {
-            let saved = try await service.updateShopping(id: item.id, fields: item.payload)
-            replace(saved)
-        } catch {
-            enqueue(.update, item.payload, id: item.id, context: context)
+    private func send(_ item: ShoppingListItem, context: ModelContext?) {
+        lane.run { [self] in
+            guard canReachServer else { return enqueue(.update, item.payload, id: item.id, context: context) }
+            do {
+                let saved = try await service.updateShopping(id: item.id, fields: item.payload)
+                // A newer change made while this one was in flight wins.
+                if self.item(withId: item.id)?.updatedAt == item.updatedAt { replace(saved) }
+            } catch {
+                enqueue(.update, item.payload, id: item.id, context: context)
+            }
         }
     }
 

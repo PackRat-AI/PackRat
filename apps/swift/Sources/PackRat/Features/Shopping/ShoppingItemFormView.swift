@@ -47,7 +47,9 @@ struct ShoppingItemFormView: View {
     /// The entry already on the list for this product, when adding it again.
     private var alreadyListed: ShoppingListItem? {
         guard !isEditing, let catalogId = draft.catalogItemId else { return nil }
-        return viewModel.existing(catalogItemId: catalogId)
+        // The entry this form just saved is not a duplicate of itself.
+        guard let existing = viewModel.existing(catalogItemId: catalogId), existing.id != draft.id else { return nil }
+        return existing
     }
 
     var body: some View {
