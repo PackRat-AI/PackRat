@@ -476,7 +476,7 @@ struct CatalogItemDetailView: View {
                                     .font(.subheadline.weight(.semibold))
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 6)
-                                    .background(.tint.opacity(0.12), in: Capsule())
+                                    .background(.background, in: Capsule())
                                     .foregroundStyle(.tint)
                             }
                             .padding(14)

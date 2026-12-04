@@ -19,6 +19,8 @@ struct CatalogSearchPicker: View {
     @State private var page = 1
     @State private var hasMore = false
     @State private var isLoadingMore = false
+    @State private var categories: [String] = []
+    @State private var category: String?
     private let pageSize = 30
 
     private let service: any CatalogBrowsing = CatalogService.shared
@@ -50,11 +52,20 @@ struct CatalogSearchPicker: View {
                 .accessibilityIdentifier("catalog_picker_manual")
             }
 
+            if !categories.isEmpty {
+                Section {
+                    CatalogCategoryChips(categories: categories, selected: category) { category = $0 }
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("catalog_picker_categories")
+                }
+            }
+
             if let error, results.isEmpty {
                 Section { InlineErrorView(message: error) }
             }
             if !results.isEmpty {
-                Section(query.isEmpty ? "Catalog" : "Results") {
+                Section(query.isEmpty && category == nil ? "Catalog" : "Results") {
                     ForEach(results) { item in
                         Button { onPick(item) } label: { row(item) }
                             .buttonStyle(.plain)
@@ -84,6 +95,11 @@ struct CatalogSearchPicker: View {
                     Text("Nothing in the catalog matched “\(query)”.")
                         .foregroundStyle(.secondary)
                 }
+            } else if category != nil {
+                Section {
+                    Text("Nothing in this category yet.")
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         #if os(iOS)
@@ -92,7 +108,8 @@ struct CatalogSearchPicker: View {
         .sheetSearchField(text: $query, prompt: prompt)
         #endif
         .autocorrectionDisabled()
-        .task(id: query) { await search() }
+        .task(id: SearchKey(query: query, category: category)) { await search() }
+        .task { categories = (try? await service.categories(limit: 20)) ?? [] }
     }
 
     private func row(_ item: CatalogItem) -> some View {
@@ -126,9 +143,12 @@ struct CatalogSearchPicker: View {
 
     private func fetch(page: Int) async throws -> [CatalogItem] {
         let trimmed = trimmedQuery
-        return trimmed.isEmpty
-            ? try await service.browse(query: nil, category: nil, page: page, limit: pageSize)
-            : try await service.search(query: trimmed, page: page, limit: pageSize)
+        // Meaning-based search has no category filter, so a chosen category browses instead.
+        if trimmed.isEmpty || category != nil {
+            return try await service.browse(
+                query: trimmed.isEmpty ? nil : trimmed, category: category, page: page, limit: pageSize)
+        }
+        return try await service.search(query: trimmed, page: page, limit: pageSize)
     }
 
     private func search() async {
@@ -159,10 +179,10 @@ struct CatalogSearchPicker: View {
         guard hasMore, !isLoading, !isLoadingMore else { return }
         isLoadingMore = true
         defer { isLoadingMore = false }
-        let requested = query
+        let requested = SearchKey(query: query, category: category)
         do {
             let next = try await fetch(page: page + 1)
-            guard requested == query else { return }
+            guard requested == SearchKey(query: query, category: category) else { return }
             let known = Set(results.map(\.id))
             results += next.filter { !known.contains($0.id) }
             page += 1
@@ -171,4 +191,9 @@ struct CatalogSearchPicker: View {
             hasMore = false
         }
     }
+}
+
+private struct SearchKey: Equatable {
+    let query: String
+    let category: String?
 }

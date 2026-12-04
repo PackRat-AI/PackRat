@@ -115,10 +115,11 @@ struct ShoppingListView: View {
         let purchased = query.purchased(vm.items)
         return List(selection: $selection) {
             Section {
+                // Plain summary under the title, not a card row.
                 Text(totalText)
-                    .font(.headline)
-                    .foregroundStyle(.secondary)
+                    .font(.title3.weight(.semibold))
                     .accessibilityIdentifier("shopping_list_total")
+                    .listRowBackground(Color.clear)
                     .selectionDisabled()
             }
 
