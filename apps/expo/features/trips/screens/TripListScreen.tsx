@@ -5,6 +5,7 @@ import { SegmentedControl } from '@packrat/ui/src/segmented-control';
 import { AndroidTabBarInsetFix } from 'expo-app/components/AndroidTabBarInsetFix';
 import { Icon } from 'expo-app/components/Icon';
 import { useUnreadTripIds } from 'expo-app/features/trail-conditions/hooks/useTrailReportAlerts';
+import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
@@ -17,44 +18,52 @@ import { useTrips, useUnreadTripWeatherAlerts } from '../hooks';
 import type { Trip } from '../types';
 import { splitTripsByTiming } from '../utils/tripDateUtils';
 
-function TrailConditionsBanner() {
+/** The Trips app bar: Trip Stats and Trail Conditions when they are open, then New Trip. */
+function TripsHeaderActions() {
   const { colors } = useColorScheme();
   const { t } = useTranslation();
+  const enableTripStats = useFeatureFlag('enableTripStats');
+  const enableTrailConditions = useFeatureFlag('enableTrailConditions');
   return (
-    <Link href="/trail-conditions" asChild>
-      <Pressable>
-        <View className="mx-4 mb-2 mt-3 flex-row items-center justify-between rounded-xl bg-violet-500/10 px-4 py-3">
-          <View className="flex-1 flex-row items-center">
-            <View className="h-8 w-8 items-center justify-center rounded-full bg-violet-500">
-              <Icon name="map" size={18} color="white" />
-            </View>
-            <View className="ml-3 flex-1">
-              <Text className="font-semibold text-foreground">{t('trips.trailConditions')}</Text>
-              <Text className="text-xs text-muted-foreground">{t('trailConditions.subtitle')}</Text>
-            </View>
-          </View>
-          <View className="ml-2">
-            <Icon name="chevron-right" size={18} color={colors.grey} />
-          </View>
-        </View>
-      </Pressable>
-    </Link>
-  );
-}
-
-function CreateTripIconButton() {
-  const { colors } = useColorScheme();
-  const { t } = useTranslation();
-  return (
-    <Link href="/trip/new" asChild>
-      <Pressable
-        testID={testIds.trips.createBtn}
-        accessibilityLabel={t('trips.createNewTrip')}
-        className="mx-2"
-      >
-        <Icon name="plus" color={colors.foreground} />
-      </Pressable>
-    </Link>
+    <View className="flex-row items-center">
+      {enableTripStats ? (
+        <Link href="/trip-stats" asChild>
+          <Pressable
+            testID={testIds.trips.statsBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t('tripStats.title')}
+            hitSlop={8}
+            className="mx-2"
+          >
+            <Icon name="chart-bar" color={colors.foreground} />
+          </Pressable>
+        </Link>
+      ) : null}
+      {enableTrailConditions ? (
+        <Link href="/trail-conditions" asChild>
+          <Pressable
+            testID={testIds.trips.trailConditionsBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t('trips.trailConditions')}
+            hitSlop={8}
+            className="mx-2"
+          >
+            <Icon name="hiking" color={colors.foreground} />
+          </Pressable>
+        </Link>
+      ) : null}
+      <Link href="/trip/new" asChild>
+        <Pressable
+          testID={testIds.trips.createBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t('trips.createNewTrip')}
+          hitSlop={8}
+          className="mx-2"
+        >
+          <Icon name="plus" color={colors.foreground} />
+        </Pressable>
+      </Link>
+    </View>
   );
 }
 
@@ -186,14 +195,14 @@ export function TripsListScreen() {
           ...getAppBarOptions(),
           title: t('trips.trips'),
           headerBackVisible: false,
-          headerRight: () => <CreateTripIconButton />,
+          headerRight: () => <TripsHeaderActions />,
         }}
       />
       <SearchOverlay
         placeholder={t('trips.searchPlaceholder')}
         value={searchValue}
         onChangeText={setSearchValue}
-        androidHeaderRightActions={<CreateTripIconButton />}
+        androidHeaderRightActions={<TripsHeaderActions />}
       >
         {renderSearchContent()}
       </SearchOverlay>
@@ -202,19 +211,16 @@ export function TripsListScreen() {
         data={visibleTrips}
         keyExtractor={(trip) => trip.id}
         ListHeaderComponent={
-          <>
-            <TrailConditionsBanner />
-            {trips.length > 0 ? (
-              <View className="px-4 pt-3">
-                <SegmentedControl
-                  testID={testIds.trips.timingSegments}
-                  values={[t('trips.upcoming'), t('trips.past')]}
-                  selectedIndex={timing === 'upcoming' ? 0 : 1}
-                  onIndexChange={(index) => setTiming(index === 0 ? 'upcoming' : 'past')}
-                />
-              </View>
-            ) : null}
-          </>
+          trips.length > 0 ? (
+            <View className="px-4 pt-3">
+              <SegmentedControl
+                testID={testIds.trips.timingSegments}
+                values={[t('trips.upcoming'), t('trips.past')]}
+                selectedIndex={timing === 'upcoming' ? 0 : 1}
+                onIndexChange={(index) => setTiming(index === 0 ? 'upcoming' : 'past')}
+              />
+            </View>
+          ) : undefined
         }
         contentInsetAdjustmentBehavior="automatic"
         renderItem={({ item: trip }) => (

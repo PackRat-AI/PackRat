@@ -25,8 +25,6 @@ import { SeasonSuggestionsUnlockSheet } from 'expo-app/features/packs/components
 import { SharedPacksTile } from 'expo-app/features/packs/components/SharedPacksTile';
 import { ShoppingListTile } from 'expo-app/features/packs/components/ShoppingListTile';
 import { useHasMinimumInventory } from 'expo-app/features/packs/hooks/useHasMinimumInventory';
-import { TripStatsTile } from 'expo-app/features/trip-stats/components/TripStatsTile';
-import { TrailConditionsTile } from 'expo-app/features/trips/components/TrailConditionsTile';
 import { WeatherTile } from 'expo-app/features/weather/components/WeatherTile';
 import { WildlifeTile } from 'expo-app/features/wildlife/components/WildlifeTile';
 import { useFeatureFlags } from 'expo-app/hooks/useFeatureFlags';
@@ -41,7 +39,6 @@ const ROW_COMPONENTS: Readonly<Record<HomeRowId, ComponentType>> = Object.freeze
   [HomeRowId.MyPacks]: MyPacksRow,
   [HomeRowId.Weather]: WeatherTile,
   [HomeRowId.Trips]: TripsRow,
-  [HomeRowId.TripStats]: TripStatsTile,
   [HomeRowId.AskPackRatAi]: AIChatTile,
   [HomeRowId.GearInventory]: GearInventoryTile,
   [HomeRowId.SeasonSuggestions]: SeasonSuggestionsTile,
@@ -51,7 +48,6 @@ const ROW_COMPONENTS: Readonly<Record<HomeRowId, ComponentType>> = Object.freeze
   [HomeRowId.Guides]: GuidesTile,
   [HomeRowId.Catalog]: CatalogRow,
   [HomeRowId.Feed]: FeedTile,
-  [HomeRowId.TrailConditions]: TrailConditionsTile,
   [HomeRowId.OfflineMaps]: OfflineMapsTile,
   [HomeRowId.Wildlife]: WildlifeTile,
 });
@@ -61,7 +57,6 @@ const ROW_KEYWORDS: Readonly<Record<HomeRowId, readonly string[]>> = Object.free
   [HomeRowId.MyPacks]: ['packs', 'packing list', 'gear'],
   [HomeRowId.Weather]: ['weather', 'forecast', 'temperature', 'alerts'],
   [HomeRowId.Trips]: ['trips', 'upcoming', 'planned', 'past'],
-  [HomeRowId.TripStats]: ['stats', 'distance', 'elevation', 'goals'],
   [HomeRowId.AskPackRatAi]: ['ai', 'chat', 'assistant', 'help'],
   [HomeRowId.GearInventory]: ['gear', 'inventory', 'equipment', 'items'],
   [HomeRowId.SeasonSuggestions]: ['season', 'suggestions', 'seasonal', 'recommendations'],
@@ -71,7 +66,6 @@ const ROW_KEYWORDS: Readonly<Record<HomeRowId, readonly string[]>> = Object.free
   [HomeRowId.Guides]: ['guides', 'articles', 'learn'],
   [HomeRowId.Catalog]: ['catalog', 'gear', 'browse', 'products'],
   [HomeRowId.Feed]: ['feed', 'community', 'photos', 'posts'],
-  [HomeRowId.TrailConditions]: ['trail', 'conditions', 'reports'],
   [HomeRowId.OfflineMaps]: ['offline', 'maps', 'download'],
   [HomeRowId.Wildlife]: ['wildlife', 'identify', 'plant', 'bird', 'animal', 'species'],
 });
@@ -103,7 +97,6 @@ export default function HomeScreen() {
       [HomeRowId.MyPacks]: t('home.myPacks'),
       [HomeRowId.Weather]: t('weather.weather'),
       [HomeRowId.Trips]: t('navigation.trips'),
-      [HomeRowId.TripStats]: t('tripStats.title'),
       [HomeRowId.AskPackRatAi]: t('ai.packratAI'),
       [HomeRowId.GearInventory]: t('packs.gearInventory'),
       [HomeRowId.SeasonSuggestions]: t('home.seasonSuggestions'),
@@ -113,7 +106,6 @@ export default function HomeScreen() {
       [HomeRowId.Guides]: t('home.guides'),
       [HomeRowId.Catalog]: t('navigation.catalog'),
       [HomeRowId.Feed]: t('navigation.feed'),
-      [HomeRowId.TrailConditions]: t('trips.trailConditions'),
       [HomeRowId.OfflineMaps]: t('home.offlineMaps'),
       [HomeRowId.Wildlife]: t('wildlife.wildlife'),
     }),

@@ -2,7 +2,6 @@ export const HomeRowId = Object.freeze({
   MyPacks: 'my-packs',
   Weather: 'weather',
   Trips: 'trips',
-  TripStats: 'trip-stats',
   AskPackRatAi: 'ask-packrat-ai',
   GearInventory: 'gear-inventory',
   SeasonSuggestions: 'season-suggestions',
@@ -12,7 +11,6 @@ export const HomeRowId = Object.freeze({
   Guides: 'guides',
   Catalog: 'catalog',
   Feed: 'feed',
-  TrailConditions: 'trail-conditions',
   OfflineMaps: 'offline-maps',
   Wildlife: 'wildlife',
 } as const);
@@ -23,12 +21,10 @@ export type HomeSection = { id: HomeSectionId; rows: HomeRowId[] };
 
 export type HomeFeatureFlags = {
   enableTrips: boolean;
-  enableTripStats: boolean;
   enablePackTemplates: boolean;
   enableShoppingList: boolean;
   enableSharedPacks: boolean;
   enableFeed: boolean;
-  enableTrailConditions: boolean;
   enableOfflineMaps: boolean;
   enableWildlifeIdentification: boolean;
 };
@@ -42,7 +38,6 @@ export function buildHomeSections(flags: HomeFeatureFlags): HomeSection[] {
         HomeRowId.MyPacks,
         HomeRowId.Weather,
         ...(flags.enableTrips ? [HomeRowId.Trips] : []),
-        ...(flags.enableTrips && flags.enableTripStats ? [HomeRowId.TripStats] : []),
         HomeRowId.AskPackRatAi,
       ],
     },
@@ -62,7 +57,6 @@ export function buildHomeSections(flags: HomeFeatureFlags): HomeSection[] {
         HomeRowId.Guides,
         HomeRowId.Catalog,
         ...(flags.enableFeed ? [HomeRowId.Feed] : []),
-        ...(flags.enableTrailConditions ? [HomeRowId.TrailConditions] : []),
         ...(flags.enableOfflineMaps ? [HomeRowId.OfflineMaps] : []),
         ...(flags.enableWildlifeIdentification ? [HomeRowId.Wildlife] : []),
       ],

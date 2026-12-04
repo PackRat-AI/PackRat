@@ -298,7 +298,6 @@
       "sharedPacks": "Packs shared with you",
       "guides": "Gear and packing articles",
       "feed": "Posts and trip reports",
-      "trailConditions": "Community reports",
       "offlineMaps": "Maps for no signal",
       "wildlife": "Identify plants and animals"
     },
@@ -527,8 +526,6 @@
     "emptyBody": "Once a trip's end date passes, it counts here: nights out, days outdoors, the places you've been and the gear that came along.",
     "planTrip": "Plan a Trip",
     "addGoal": "Add goal",
-    "tileThisYear": "{{trips}} this year",
-    "tileAllTime": "{{trips}}",
     "countTrips_one": "{{count}} trip",
     "countTrips_other": "{{count}} trips",
     "countNights_one": "{{count}} night",
@@ -1822,7 +1819,6 @@
   "trailConditions": {
     "title": "Trail Conditions",
     "newTrailReport": "New trail report",
-    "subtitle": "Current trail conditions from recent hiker reports",
     "report": "Report",
     "reportCondition": "Report Condition",
     "reportButton": "+ Report",

@@ -202,7 +202,6 @@ export const testIds = Object.freeze({
   tripStats: Object.freeze({
     screen: 'trip-stats:screen',
     profileRow: 'trip-stats:profile-row',
-    dashboardTile: 'trip-stats:dashboard-tile',
     emptyPlanTripBtn: 'trip-stats:empty-plan-trip',
     addGoalBtn: 'trip-stats:add-goal',
     setGoalBtn: 'trip-stats:set-goal',
@@ -310,6 +309,8 @@ export const testIds = Object.freeze({
   trips: Object.freeze({
     createBtn: 'create-trip-button', // keep Maestro value
     emptyCreateBtn: 'create-trip-empty-button',
+    statsBtn: 'trips:stats-button',
+    trailConditionsBtn: 'trips:trail-conditions-button',
     cancelBtn: 'cancel-trip-form-button', // keep Maestro value
     trailButton: 'trip-trail-button',
     nameInput: 'trips:name-input',

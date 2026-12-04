@@ -5,17 +5,14 @@ import {
   greetingName,
   greetingPeriod,
   type HomeFeatureFlags,
-  HomeRowId,
 } from '../homeSections';
 
 const allOff: HomeFeatureFlags = {
   enableTrips: false,
-  enableTripStats: false,
   enablePackTemplates: false,
   enableShoppingList: false,
   enableSharedPacks: false,
   enableFeed: false,
-  enableTrailConditions: false,
   enableOfflineMaps: false,
   enableWildlifeIdentification: false,
 };
@@ -38,15 +35,10 @@ describe('buildHomeSections', () => {
 
   it('adds every gated row when every flag is on', () => {
     expect(buildHomeSections(allOn).map((s) => s.rows)).toEqual([
-      ['my-packs', 'weather', 'trips', 'trip-stats', 'ask-packrat-ai'],
+      ['my-packs', 'weather', 'trips', 'ask-packrat-ai'],
       ['gear-inventory', 'season-suggestions', 'pack-templates', 'shopping-list', 'shared-packs'],
-      ['guides', 'catalog', 'feed', 'trail-conditions', 'offline-maps', 'wildlife'],
+      ['guides', 'catalog', 'feed', 'offline-maps', 'wildlife'],
     ]);
-  });
-
-  it('hides Trip Stats when trips are off even if stats are on', () => {
-    const rows = buildHomeSections({ ...allOff, enableTripStats: true }).flatMap((s) => s.rows);
-    expect(rows).not.toContain(HomeRowId.TripStats);
   });
 });
 
