@@ -15,7 +15,7 @@ export function MyPacksRow() {
     <HomeRow
       testID={testIds.home.row('my-packs')}
       title={t('home.myPacks')}
-      status={
+      subtitle={
         packs.length === 0 ? t('home.noPacksYet') : t('home.packCount', { count: packs.length })
       }
       icon="bag-personal"
@@ -34,7 +34,7 @@ export function TripsRow() {
     <HomeRow
       testID={testIds.home.row('trips')}
       title={t('navigation.trips')}
-      status={
+      subtitle={
         upcomingCount === 0
           ? t('home.noUpcomingTrips')
           : t('home.upcomingCount', { count: upcomingCount })
@@ -53,7 +53,7 @@ export function CatalogRow() {
     <HomeRow
       testID={testIds.home.row('catalog')}
       title={t('navigation.catalog')}
-      status={t('home.catalogStatus')}
+      subtitle={t('home.catalogStatus')}
       icon="store-search"
       iconClassName="bg-gray-500"
       onPress={() => router.navigate('/catalog')}

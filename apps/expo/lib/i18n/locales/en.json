@@ -289,7 +289,23 @@
     "searchPlaceholder": "Search PackRat",
     "searchHint": "Type to find a feature.",
     "noResults": "Nothing matches that search.",
-    "tryDifferent": "Try a different word."
+    "tryDifferent": "Try a different word.",
+    "rowSubtitles": {
+      "weather": "Forecasts and alerts",
+      "ai": "Ask about gear and trips",
+      "seasonSuggestions": "Packing ideas for the season",
+      "shoppingList": "Gear to buy",
+      "sharedPacks": "Packs shared with you",
+      "guides": "Gear and packing articles",
+      "feed": "Posts and trip reports",
+      "trailConditions": "Community reports",
+      "offlineMaps": "Maps for no signal",
+      "wildlife": "Identify plants and animals"
+    },
+    "templateCount_one": "{{count}} template",
+    "templateCount_other": "{{count}} templates",
+    "itemCount_one": "{{count}} item",
+    "itemCount_other": "{{count}} items"
   },
   "packs": {
     "currentPack": "Current Pack",
