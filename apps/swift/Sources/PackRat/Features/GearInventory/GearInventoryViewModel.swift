@@ -79,7 +79,7 @@ final class GearInventoryViewModel {
 
     /// The server list, plus local items whose create or restore is still
     /// queued, minus items whose delete is still queued.
-    static func reconcile(server: [GearItem], local: [GearItem], pending: OutboxPending) -> [GearItem] {
+    nonisolated static func reconcile(server: [GearItem], local: [GearItem], pending: OutboxPending) -> [GearItem] {
         var result = server.filter { !$0.deleted && !pending.deletes.contains($0.id) }
         let serverIds = Set(server.map(\.id))
         for item in local where !serverIds.contains(item.id) && pending.upserts.contains(item.id) {
