@@ -33,10 +33,6 @@ export type HomeFeatureFlags = {
   enableWildlifeIdentification: boolean;
 };
 
-function when(condition: boolean, row: HomeRowId): HomeRowId[] {
-  return condition ? [row] : [];
-}
-
 /** Home's three groups, holding only the rows for features that are open to the user. */
 export function buildHomeSections(flags: HomeFeatureFlags): HomeSection[] {
   return [
@@ -45,8 +41,8 @@ export function buildHomeSections(flags: HomeFeatureFlags): HomeSection[] {
       rows: [
         HomeRowId.MyPacks,
         HomeRowId.Weather,
-        ...when(flags.enableTrips, HomeRowId.Trips),
-        ...when(flags.enableTrips && flags.enableTripStats, HomeRowId.TripStats),
+        ...(flags.enableTrips ? [HomeRowId.Trips] : []),
+        ...(flags.enableTrips && flags.enableTripStats ? [HomeRowId.TripStats] : []),
         HomeRowId.AskPackRatAi,
       ],
     },
@@ -55,9 +51,9 @@ export function buildHomeSections(flags: HomeFeatureFlags): HomeSection[] {
       rows: [
         HomeRowId.GearInventory,
         HomeRowId.SeasonSuggestions,
-        ...when(flags.enablePackTemplates, HomeRowId.PackTemplates),
-        ...when(flags.enableShoppingList, HomeRowId.ShoppingList),
-        ...when(flags.enableSharedPacks, HomeRowId.SharedPacks),
+        ...(flags.enablePackTemplates ? [HomeRowId.PackTemplates] : []),
+        ...(flags.enableShoppingList ? [HomeRowId.ShoppingList] : []),
+        ...(flags.enableSharedPacks ? [HomeRowId.SharedPacks] : []),
       ],
     },
     {
@@ -65,10 +61,10 @@ export function buildHomeSections(flags: HomeFeatureFlags): HomeSection[] {
       rows: [
         HomeRowId.Guides,
         HomeRowId.Catalog,
-        ...when(flags.enableFeed, HomeRowId.Feed),
-        ...when(flags.enableTrailConditions, HomeRowId.TrailConditions),
-        ...when(flags.enableOfflineMaps, HomeRowId.OfflineMaps),
-        ...when(flags.enableWildlifeIdentification, HomeRowId.Wildlife),
+        ...(flags.enableFeed ? [HomeRowId.Feed] : []),
+        ...(flags.enableTrailConditions ? [HomeRowId.TrailConditions] : []),
+        ...(flags.enableOfflineMaps ? [HomeRowId.OfflineMaps] : []),
+        ...(flags.enableWildlifeIdentification ? [HomeRowId.Wildlife] : []),
       ],
     },
   ];

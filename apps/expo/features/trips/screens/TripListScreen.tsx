@@ -66,7 +66,7 @@ export function TripsListScreen() {
   const unreadWeatherTripIds = useUnreadTripWeatherAlerts();
   const [searchValue, setSearchValue] = useState('');
   const [timing, setTiming] = useState<'upcoming' | 'past'>('upcoming');
-  const { upcoming, past } = useMemo(() => splitTripsByTiming(trips), [trips]);
+  const { upcoming, past } = useMemo(() => splitTripsByTiming({ trips }), [trips]);
   const visibleTrips = timing === 'upcoming' ? upcoming : past;
 
   const filteredTrips = useMemo(() => {

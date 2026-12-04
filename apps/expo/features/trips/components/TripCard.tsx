@@ -238,7 +238,7 @@ function UpcomingStatus({ trip }: { trip: Trip }) {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
   const progress = usePackingProgress(trip.packId);
-  const timing = isTripUnderway(trip)
+  const timing = isTripUnderway({ trip })
     ? t('trips.underway')
     : trip.startDate
       ? countdownLabel({ dateString: trip.startDate, t })

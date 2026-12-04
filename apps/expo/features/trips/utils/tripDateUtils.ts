@@ -46,7 +46,13 @@ function lastTripDay(trip: DatedTrip): Date | null {
  * A trip is underway from its start date through its end date, inclusive. A trip with no end
  * date is underway only on its start date.
  */
-export function isTripUnderway(trip: DatedTrip, now: Date = new Date()): boolean {
+export function isTripUnderway({
+  trip,
+  now = new Date(),
+}: {
+  trip: DatedTrip;
+  now?: Date;
+}): boolean {
   const parsedStart = parseLocalDate(trip.startDate ?? '');
   const start = parsedStart ? startOfToday(parsedStart) : null;
   const last = lastTripDay(trip);
@@ -60,10 +66,13 @@ export function isTripUnderway(trip: DatedTrip, now: Date = new Date()): boolean
  * until its last day has passed, so one in progress is still upcoming. An undated trip has not
  * happened yet, so it is upcoming, after every dated one.
  */
-export function splitTripsByTiming<T extends DatedTrip>(
-  trips: readonly T[],
-  now: Date = new Date(),
-): { upcoming: T[]; past: T[] } {
+export function splitTripsByTiming<T extends DatedTrip>({
+  trips,
+  now = new Date(),
+}: {
+  trips: readonly T[];
+  now?: Date;
+}): { upcoming: T[]; past: T[] } {
   const today = startOfToday(now);
   const upcoming: T[] = [];
   const past: T[] = [];

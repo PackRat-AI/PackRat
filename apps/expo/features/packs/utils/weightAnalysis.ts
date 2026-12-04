@@ -69,7 +69,7 @@ export function classifyBaseWeight(baseGrams: number): BaseWeightClass {
   return 'traditional';
 }
 
-function share(part: number, whole: number): number {
+function share({ part, whole }: { part: number; whole: number }): number {
   return whole > 0 ? part / whole : 0;
 }
 
@@ -116,13 +116,13 @@ export function computeWeightAnalysis<T extends AnalysisItem>({
       return {
         name,
         grams,
-        share: share(grams, analysedGrams),
+        share: share({ part: grams, whole: analysedGrams }),
         items: entries
           .map((entry) => ({
             item: entry.item,
             grams: entry.grams,
-            shareOfCategory: share(entry.grams, grams),
-            shareOfTotal: share(entry.grams, analysedGrams),
+            shareOfCategory: share({ part: entry.grams, whole: grams }),
+            shareOfTotal: share({ part: entry.grams, whole: analysedGrams }),
           }))
           .sort((a, b) => b.grams - a.grams || a.item.name.localeCompare(b.item.name)),
       };
@@ -139,7 +139,12 @@ export function computeWeightAnalysis<T extends AnalysisItem>({
   const rest = categories.slice(named);
   if (rest.length > 0) {
     const grams = rest.reduce((sum, category) => sum + category.grams, 0);
-    slices.push({ name: OTHER_SLICE, grams, share: share(grams, analysedGrams), isOther: true });
+    slices.push({
+      name: OTHER_SLICE,
+      grams,
+      share: share({ part: grams, whole: analysedGrams }),
+      isOther: true,
+    });
   }
 
   const heaviestItems = categories

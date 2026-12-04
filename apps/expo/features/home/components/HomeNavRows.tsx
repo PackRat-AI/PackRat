@@ -29,7 +29,7 @@ export function TripsRow() {
   const { t } = useTranslation();
   const router = useRouter();
   const trips = useTrips();
-  const upcomingCount = useMemo(() => splitTripsByTiming(trips).upcoming.length, [trips]);
+  const upcomingCount = useMemo(() => splitTripsByTiming({ trips }).upcoming.length, [trips]);
   return (
     <HomeRow
       testID={testIds.home.row('trips')}
