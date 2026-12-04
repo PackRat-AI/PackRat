@@ -141,6 +141,11 @@ final class FeedViewModel {
         do {
             let saved = try await service.setSaved(post.id, saved: !wasSaved)
             mutate(post.id) { $0.savedByMe = saved }
+            // An unsaved post no longer belongs in Saved, as a removed tag
+            // leaves Tagged.
+            if scope == .saved && !saved {
+                posts.removeAll { $0.id == post.id }
+            }
         } catch {
             mutate(post.id) { $0.savedByMe = wasSaved }
             alert = .failure("Couldn't Update Saved Posts", error)

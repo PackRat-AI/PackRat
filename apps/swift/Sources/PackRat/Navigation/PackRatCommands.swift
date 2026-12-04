@@ -48,7 +48,11 @@ struct PackRatCommands: Commands {
                 .keyboardShortcut("f", modifiers: .command)
         }
 
-        CommandGroup(replacing: .saveItem) {
+        // After New Trip rather than in place of Save: an app with no
+        // documents draws no Save group, so items replacing it never appear.
+        CommandGroup(after: .newItem) {
+            Divider()
+
             Button("Refresh") { needsRefresh = true }
                 .keyboardShortcut("r", modifiers: .command)
                 .disabled(needsRefresh == nil)
