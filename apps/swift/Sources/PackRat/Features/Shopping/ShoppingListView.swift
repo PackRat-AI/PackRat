@@ -13,6 +13,7 @@ struct ShoppingListView: View {
     @Environment(\.undoManager) private var undoManager
 
     @State private var query = ShoppingListQuery()
+    @AppStorage("shoppingList.sort") private var savedSort = ShoppingSort.category.rawValue
     @State private var showsPurchased = false
     @State private var showingAddFlow = false
     @State private var manualDraft: ShoppingListItem?
@@ -46,6 +47,8 @@ struct ShoppingListView: View {
             }
         }
         .navigationTitle("Shopping List")
+        .onAppear { query.sort = ShoppingSort(rawValue: savedSort) ?? .category }
+        .onChange(of: query.sort) { _, sort in savedSort = sort.rawValue }
         .task {
             guard authManager.isAuthenticated else { return }
             await vm.load(context: modelContext)

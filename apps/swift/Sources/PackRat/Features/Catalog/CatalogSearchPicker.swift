@@ -65,7 +65,7 @@ struct CatalogSearchPicker: View {
                 Section { InlineErrorView(message: error) }
             }
             if !results.isEmpty {
-                Section(query.isEmpty && category == nil ? "Catalog" : "Results") {
+                Section(category?.catalogCategoryDisplayName ?? "All") {
                     ForEach(results) { item in
                         Button { onPick(item) } label: { row(item) }
                             .buttonStyle(.plain)
