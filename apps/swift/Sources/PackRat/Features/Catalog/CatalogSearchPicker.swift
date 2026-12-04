@@ -153,10 +153,14 @@ struct CatalogSearchPicker: View {
 
     private func search() async {
         let trimmed = trimmedQuery
+        // Drop the previous results at once so they never pass for the new ones.
+        results = []
+        hasMore = false
+        error = nil
+        isLoading = true
         if !trimmed.isEmpty {
             do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
         }
-        isLoading = true
         defer { isLoading = false }
         do {
             let found = try await fetch(page: 1)
