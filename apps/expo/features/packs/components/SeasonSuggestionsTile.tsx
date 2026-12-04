@@ -15,7 +15,7 @@ export function SeasonSuggestionsTile() {
     <HomeRow
       title={t('packs.seasonSuggestions')}
       subtitle={t('home.rowSubtitles.seasonSuggestions')}
-      icon={
+      iconElement={
         <Icon
           name="leaf"
           namingScheme="sfSymbol"

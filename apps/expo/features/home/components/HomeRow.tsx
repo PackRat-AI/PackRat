@@ -8,8 +8,10 @@ type HomeRowProps = {
   title: string;
   /** One short line under the title: a live count or what the feature is for. */
   subtitle?: string;
-  /** A Material icon name, or a ready-made glyph for icons that change (weather). */
-  icon: MaterialIconName | ReactNode;
+  /** A Material icon name for the icon tile. */
+  icon?: MaterialIconName;
+  /** A ready-made glyph instead of `icon`, for icons that change (weather) or use another set. */
+  iconElement?: ReactNode;
   /** Tailwind background class for the icon tile, e.g. `bg-blue-500`. */
   iconClassName: string;
   /** Shows a red dot on the icon tile, for something new the user has not opened yet. */
@@ -30,6 +32,7 @@ export function HomeRow({
   title,
   subtitle,
   icon,
+  iconElement,
   iconClassName,
   iconDot,
   accessory,
@@ -50,11 +53,7 @@ export function HomeRow({
         <View className="px-3">
           <View className="relative">
             <View className={`h-8 w-8 items-center justify-center rounded-lg ${iconClassName}`}>
-              {typeof icon === 'string' ? (
-                <Icon name={icon as MaterialIconName} size={18} color="white" />
-              ) : (
-                icon
-              )}
+              {iconElement ?? (icon ? <Icon name={icon} size={18} color="white" /> : null)}
             </View>
             {iconDot ? (
               <View className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-background bg-red-500" />

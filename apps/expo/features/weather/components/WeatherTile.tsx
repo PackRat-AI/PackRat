@@ -31,7 +31,7 @@ export function WeatherTile() {
           ? `${displayTemperature(activeLocation.temperature)} · ${activeLocation.name}`
           : t('home.rowSubtitles.weather')
       }
-      icon={
+      iconElement={
         <WeatherIcon
           condition={activeLocation?.condition || 'partly cloudy'}
           code={activeLocation?.details?.weatherCode}

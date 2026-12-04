@@ -11,7 +11,7 @@ export function GearInventoryTile() {
     <HomeRow
       title={t('packs.gearInventory')}
       subtitle={t('home.itemCount', { count: items.length })}
-      icon="backpack"
+      icon="package-variant-closed"
       iconClassName="bg-orange-500"
       onPress={() => router.push('/gear-inventory')}
     />
