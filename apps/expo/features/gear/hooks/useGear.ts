@@ -96,7 +96,7 @@ export function useGearMutations() {
     mutationFn: async (ids: readonly string[]) => {
       await Promise.all(ids.map((id) => deleteGear(id)));
     },
-    onMutate: async (ids) => {
+    onMutate: async (ids: readonly string[]) => {
       const context = await snapshot();
       setGear((items) => removeGear(items, ids));
       return context;
@@ -110,7 +110,7 @@ export function useGearMutations() {
     mutationFn: async (items: readonly GearItem[]) => {
       await Promise.all(items.map((item) => updateGear(item.id, { deleted: false })));
     },
-    onMutate: async (restored) => {
+    onMutate: async (restored: readonly GearItem[]) => {
       const context = await snapshot();
       setGear((items) => restored.reduce((list, item) => upsertGear(list, item), items ?? []));
       return context;

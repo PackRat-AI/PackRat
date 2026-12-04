@@ -137,7 +137,7 @@ export function useShoppingListMutations() {
     mutationFn: async (ids: readonly string[]) => {
       await Promise.all(ids.map((id) => deleteShoppingItem(id)));
     },
-    onMutate: async (ids) => {
+    onMutate: async (ids: readonly string[]) => {
       const context = await snapshot();
       setItems((items) => removeShoppingItems(items, ids));
       return context;
@@ -150,7 +150,7 @@ export function useShoppingListMutations() {
     mutationFn: async (items: readonly ShoppingListItem[]) => {
       await Promise.all(items.map((item) => updateShoppingItem(item.id, { deleted: false })));
     },
-    onMutate: async (restored) => {
+    onMutate: async (restored: readonly ShoppingListItem[]) => {
       const context = await snapshot();
       setItems((items) =>
         restored.reduce((list, item) => upsertShoppingItem(list, item), items ?? []),
