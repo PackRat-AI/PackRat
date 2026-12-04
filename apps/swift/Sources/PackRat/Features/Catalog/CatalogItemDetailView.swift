@@ -468,7 +468,7 @@ struct CatalogItemDetailView: View {
                                 }
                                 Spacer()
                                 if let price = details?.displayPrice ?? product.displayPrice {
-                                    Text(price).font(.headline).monospacedDigit()
+                                    Text(price).font(.headline).monospacedDigit().fixedSize()
                                 }
                                 // A labelled button rather than a bare arrow, which
                                 // next to a price reads as "price going up".
@@ -476,6 +476,8 @@ struct CatalogItemDetailView: View {
                                     Text("Visit Site")
                                     Image(systemName: "arrow.up.right.square")
                                 }
+                                .lineLimit(1)
+                                .fixedSize()
                                 .font(.subheadline.weight(.semibold))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)

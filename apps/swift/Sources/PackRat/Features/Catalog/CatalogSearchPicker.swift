@@ -19,6 +19,8 @@ struct CatalogSearchPicker: View {
     @State private var page = 1
     @State private var hasMore = false
     @State private var isLoadingMore = false
+    /// A List reuses its spinner cell, and a reused ProgressView stops drawing, so each load gets a fresh one.
+    @State private var loadToken = 0
     @State private var categories: [String] = []
     @State private var category: String?
     private let pageSize = 30
@@ -87,8 +89,11 @@ struct CatalogSearchPicker: View {
                     HStack {
                         Spacer()
                         ProgressView()
+                            .controlSize(.regular)
+                            .id(loadToken)
                         Spacer()
                     }
+                    .frame(minHeight: 44)
                 }
             } else if !query.isEmpty {
                 Section {
@@ -157,6 +162,7 @@ struct CatalogSearchPicker: View {
         results = []
         hasMore = false
         error = nil
+        loadToken += 1
         isLoading = true
         if !trimmed.isEmpty {
             do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
