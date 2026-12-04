@@ -94,7 +94,7 @@ struct PackDetailView: View {
     }
 
     private var packShareURL: URL? {
-        URL(string: "https://packrat.world/packs/\(currentPack.id)")
+        URL(string: "\(Post.shareBaseURL)/packs/\(currentPack.id)")
     }
 
     /// The ways to add gear, shared by the toolbar's Add Item menu and the
