@@ -138,21 +138,18 @@ export function GearInventoryScreen() {
     }
   };
 
-  const run = async (action: string, task: () => Promise<unknown>) => {
-    try {
-      await task();
-      return true;
-    } catch (error) {
+  /** Starts a write without waiting on it; the cache already shows the change. */
+  const run = (action: string, task: Promise<unknown>) => {
+    task.catch((error) => {
       Sentry.captureException(error, { tags: { feature: 'gearInventory', action } });
       void snackbarRef.current?.show({ message: t('gear.actionFailed') });
-      return false;
-    }
+    });
   };
 
   const deleteSelection = async () => {
     const items = selectedItems;
     clearSelection();
-    if (!(await run('delete', () => mutations.remove(items.map((item) => item.id))))) return;
+    run('delete', mutations.remove(items.map((item) => item.id)));
     await confirmWithUndo(t('gear.deleted', nameOrCount(items)), () => mutations.restore(items));
   };
 
@@ -161,7 +158,7 @@ export function GearInventoryScreen() {
     const status = retired ? 'active' : 'retired';
     const ids = items.map((item) => item.id);
     clearSelection();
-    if (!(await run('status', () => mutations.updateMany({ ids, body: { status } })))) return;
+    run('status', mutations.updateMany({ ids, body: { status } }));
     await confirmWithUndo(
       t(retired ? 'gear.restoredDone' : 'gear.retiredDone', nameOrCount(items)),
       () =>
@@ -173,10 +170,10 @@ export function GearInventoryScreen() {
     categorySheetRef.current?.dismiss();
     const items = selectedItems;
     clearSelection();
-    const ok = await run('category', () =>
+    run(
+      'category',
       mutations.updateMany({ ids: items.map((item) => item.id), body: { category } }),
     );
-    if (!ok) return;
     await confirmWithUndo(t('gear.categoryChanged', { ...nameOrCount(items), category }), () =>
       Promise.all(
         items.map((item) => mutations.update({ id: item.id, body: { category: item.category } })),

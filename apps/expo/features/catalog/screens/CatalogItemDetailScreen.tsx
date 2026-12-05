@@ -1,6 +1,7 @@
 import type { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
 import { Ionicons } from '@expo/vector-icons';
 import { use$ } from '@legendapp/state/react';
+import { Button } from '@packrat/ui/src/button';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { Snackbar, type SnackbarHandle } from '@packrat/ui/src/snackbar';
 import { Text } from '@packrat/ui/src/text';
@@ -177,8 +178,8 @@ export function CatalogItemDetailScreen() {
       return;
     }
     const gearId = newGearId();
-    try {
-      await gearMutations.create({
+    gearMutations
+      .create({
         id: gearId,
         name: product.name,
         brand: product.brand,
@@ -187,11 +188,8 @@ export function CatalogItemDetailScreen() {
         weightUnit: product.weightUnit ?? 'g',
         image: product.images?.[0] ?? null,
         catalogItemId: product.id,
-      });
-    } catch (error) {
-      failed('addToGear', error);
-      return;
-    }
+      })
+      .catch((error) => failed('addToGear', error));
     const result = await snackbarRef.current?.show({
       message: t('catalog.addedToGear', { name: product.name }),
       actionLabel: t('catalog.undo'),
@@ -207,8 +205,8 @@ export function CatalogItemDetailScreen() {
       return;
     }
     const itemId = newShoppingItemId();
-    try {
-      await shoppingMutations.create({
+    shoppingMutations
+      .create({
         id: itemId,
         name: product.name,
         brand: product.brand,
@@ -218,11 +216,8 @@ export function CatalogItemDetailScreen() {
         image: product.images?.[0] ?? null,
         estimatedPrice: product.price,
         catalogItemId: product.id,
-      });
-    } catch (error) {
-      failed('addToShoppingList', error);
-      return;
-    }
+      })
+      .catch((error) => failed('addToShoppingList', error));
     const result = await snackbarRef.current?.show({
       message: t('shoppingList.addedToList', { name: product.name }),
       actionLabel: t('catalog.undo'),
@@ -558,21 +553,38 @@ export function CatalogItemDetailScreen() {
                 inset={false}
                 icon="storefront-outline"
                 title={item.seller || item.brand || t('catalog.sellerFallback')}
-                subtitle={[
-                  item.price != null ? formatPrice(item.price, item.currency) : null,
+                subtitle={
                   item.availability === 'in_stock'
                     ? t('catalog.inStock')
                     : item.availability === 'out_of_stock'
                       ? t('catalog.outOfStock')
                       : item.availability === 'preorder'
                         ? t('catalog.preorder')
-                        : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                trailing={<Icon name="open-in-new" size={20} color={colors.grey} />}
-                onPress={() => void Linking.openURL(item.productUrl)}
-                testID={testIds.catalog.viewRetailerBtn}
+                        : null
+                }
+                trailing={
+                  <View className="flex-row items-center gap-3">
+                    {item.price != null ? (
+                      <Text
+                        variant="body"
+                        numberOfLines={1}
+                        className="font-semibold"
+                        style={{ fontVariant: ['tabular-nums'] }}
+                      >
+                        {formatPrice(item.price, item.currency)}
+                      </Text>
+                    ) : null}
+                    <Button
+                      variant="tonal"
+                      className="gap-2 pl-6 pr-4"
+                      onPress={() => void Linking.openURL(item.productUrl)}
+                      testID={testIds.catalog.viewRetailerBtn}
+                    >
+                      <Text numberOfLines={1}>{t('catalog.visitSite')}</Text>
+                      <Icon name="open-in-new" size={18} color={colors.secondaryForeground} />
+                    </Button>
+                  </View>
+                }
               />
             </View>
           ) : null}
