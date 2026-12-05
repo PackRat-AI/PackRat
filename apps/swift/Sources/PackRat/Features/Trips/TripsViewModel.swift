@@ -41,17 +41,11 @@ final class TripsViewModel {
         }
     }
 
-    var upcomingTrips: [Trip] {
-        let today = Calendar.current.startOfDay(for: Date())
-        return trips
-            .filter { ($0.startDate?.toDate() ?? .distantPast) >= today }
-            .sorted { ($0.startDate ?? "") < ($1.startDate ?? "") }
-    }
+    /// Soonest first; a trip in progress stays upcoming until its end date passes.
+    var upcomingTrips: [Trip] { TripTiming.split(trips, now: Date()).upcoming }
 
-    var pastTrips: [Trip] {
-        let today = Calendar.current.startOfDay(for: Date())
-        return trips.filter { ($0.startDate?.toDate() ?? .distantPast) < today }
-    }
+    /// Most recent first.
+    var pastTrips: [Trip] { TripTiming.split(trips, now: Date()).past }
 
     func load(context: ModelContext? = nil) async {
         if VisualSampleData.isEnabled && !trips.isEmpty {
