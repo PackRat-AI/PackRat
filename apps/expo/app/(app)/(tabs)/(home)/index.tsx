@@ -25,6 +25,7 @@ import { SeasonSuggestionsUnlockSheet } from 'expo-app/features/packs/components
 import { SharedPacksTile } from 'expo-app/features/packs/components/SharedPacksTile';
 import { ShoppingListTile } from 'expo-app/features/packs/components/ShoppingListTile';
 import { useHasMinimumInventory } from 'expo-app/features/packs/hooks/useHasMinimumInventory';
+import { TrailConditionsTile } from 'expo-app/features/trips/components/TrailConditionsTile';
 import { WeatherTile } from 'expo-app/features/weather/components/WeatherTile';
 import { WildlifeTile } from 'expo-app/features/wildlife/components/WildlifeTile';
 import { useFeatureFlags } from 'expo-app/hooks/useFeatureFlags';
@@ -39,6 +40,7 @@ const ROW_COMPONENTS: Readonly<Record<HomeRowId, ComponentType>> = Object.freeze
   [HomeRowId.MyPacks]: MyPacksRow,
   [HomeRowId.Weather]: WeatherTile,
   [HomeRowId.Trips]: TripsRow,
+  [HomeRowId.TrailConditions]: TrailConditionsTile,
   [HomeRowId.AskPackRatAi]: AIChatTile,
   [HomeRowId.GearInventory]: GearInventoryTile,
   [HomeRowId.SeasonSuggestions]: SeasonSuggestionsTile,
@@ -57,6 +59,7 @@ const ROW_KEYWORDS: Readonly<Record<HomeRowId, readonly string[]>> = Object.free
   [HomeRowId.MyPacks]: ['packs', 'packing list', 'gear'],
   [HomeRowId.Weather]: ['weather', 'forecast', 'temperature', 'alerts'],
   [HomeRowId.Trips]: ['trips', 'upcoming', 'planned', 'past'],
+  [HomeRowId.TrailConditions]: ['trail', 'conditions', 'reports'],
   [HomeRowId.AskPackRatAi]: ['ai', 'chat', 'assistant', 'help'],
   [HomeRowId.GearInventory]: ['gear', 'inventory', 'equipment', 'items'],
   [HomeRowId.SeasonSuggestions]: ['season', 'suggestions', 'seasonal', 'recommendations'],
@@ -97,6 +100,7 @@ export default function HomeScreen() {
       [HomeRowId.MyPacks]: t('home.myPacks'),
       [HomeRowId.Weather]: t('weather.weather'),
       [HomeRowId.Trips]: t('navigation.trips'),
+      [HomeRowId.TrailConditions]: t('trips.trailConditions'),
       [HomeRowId.AskPackRatAi]: t('ai.packratAI'),
       [HomeRowId.GearInventory]: t('packs.gearInventory'),
       [HomeRowId.SeasonSuggestions]: t('home.seasonSuggestions'),

@@ -16,7 +16,7 @@ Beneath the greeting, a stats line counts this year's trips and distance ("4 tri
 
 The rest of Home is three titled groups of rows. Each row has a coloured icon, a name, a one-line status and a chevron.
 
-- **Plan:** Trips (upcoming count), Weather (current conditions, with an unread dot when an alert has arrived), Season Suggestions, Offline Maps, PackRat AI.
+- **Plan:** Trips (upcoming count), Weather (current conditions, with an unread dot when an alert has arrived), Trail Conditions, Season Suggestions, Offline Maps, PackRat AI.
 - **Organize:** My Packs (pack count), Shared Packs, Pack Templates, Gear Inventory (item count), Shopping List.
 - **Explore:** Guides, Catalog, Community Feed, Wildlife ID.
 
@@ -42,7 +42,7 @@ All weights use the user's chosen unit.
 
 The Trips list opens on Upcoming, with segmented buttons for Upcoming and Past. Upcoming trips run soonest first and show a countdown ("In 6 days", "Tomorrow", "Today") and, when the trip has a pack, how much of it is packed ("18 of 24 packed"). Past trips run most recent first. A trip in progress stays in Upcoming, marked "Underway", until its end date passes.
 
-The Trips app bar holds Trip Stats and Trail Conditions as icon buttons before New Trip, each shown only when the feature is open to the user. Both belong to trips as a whole rather than to Upcoming or Past, so they sit above the segments instead of inside either list, and neither has a row on Home.
+The Trips app bar holds Trip Stats and Trail Conditions as icon buttons before New Trip, each shown only when the feature is open to the user. Both belong to trips as a whole rather than to Upcoming or Past, so they sit above the segments instead of inside either list, and Trip Stats has no row on Home (the greeting's stats line opens it). Trail Conditions also has a row in Home's Plan group.
 
 ## What the user controls
 

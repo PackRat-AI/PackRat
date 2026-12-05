@@ -2,6 +2,7 @@ export const HomeRowId = Object.freeze({
   MyPacks: 'my-packs',
   Weather: 'weather',
   Trips: 'trips',
+  TrailConditions: 'trail-conditions',
   AskPackRatAi: 'ask-packrat-ai',
   GearInventory: 'gear-inventory',
   SeasonSuggestions: 'season-suggestions',
@@ -25,6 +26,7 @@ export type HomeFeatureFlags = {
   enableShoppingList: boolean;
   enableSharedPacks: boolean;
   enableFeed: boolean;
+  enableTrailConditions: boolean;
   enableOfflineMaps: boolean;
   enableWildlifeIdentification: boolean;
 };
@@ -37,6 +39,7 @@ export function buildHomeSections(flags: HomeFeatureFlags): HomeSection[] {
       rows: [
         ...(flags.enableTrips ? [HomeRowId.Trips] : []),
         HomeRowId.Weather,
+        ...(flags.enableTrailConditions ? [HomeRowId.TrailConditions] : []),
         HomeRowId.SeasonSuggestions,
         ...(flags.enableOfflineMaps ? [HomeRowId.OfflineMaps] : []),
         HomeRowId.AskPackRatAi,

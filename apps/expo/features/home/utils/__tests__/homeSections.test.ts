@@ -14,6 +14,7 @@ const allOff: HomeFeatureFlags = {
   enableShoppingList: false,
   enableSharedPacks: false,
   enableFeed: false,
+  enableTrailConditions: false,
   enableOfflineMaps: false,
   enableWildlifeIdentification: false,
 };
@@ -36,7 +37,14 @@ describe('buildHomeSections', () => {
 
   it('adds every gated row when every flag is on', () => {
     expect(buildHomeSections(allOn).map((s) => s.rows)).toEqual([
-      ['trips', 'weather', 'season-suggestions', 'offline-maps', 'ask-packrat-ai'],
+      [
+        'trips',
+        'weather',
+        'trail-conditions',
+        'season-suggestions',
+        'offline-maps',
+        'ask-packrat-ai',
+      ],
       ['my-packs', 'shared-packs', 'pack-templates', 'gear-inventory', 'shopping-list'],
       ['guides', 'catalog', 'feed', 'wildlife'],
     ]);

@@ -305,7 +305,8 @@
       "guides": "Gear and packing articles",
       "feed": "Posts and trip reports",
       "offlineMaps": "Maps for no signal",
-      "wildlife": "Identify plants and animals"
+      "wildlife": "Identify plants and animals",
+      "trailConditions": "Community reports"
     },
     "templateCount_one": "{{count}} template",
     "templateCount_other": "{{count}} templates",
