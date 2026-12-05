@@ -123,8 +123,12 @@ struct ShoppingListView: View {
                     .font(.title3.weight(.semibold))
                     .accessibilityIdentifier("shopping_list_total")
                     .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                     .selectionDisabled()
             }
+            #if os(macOS)
+            .listSectionSeparator(.hidden)
+            #endif
 
             if sections.isEmpty && ShoppingListLogic.remainingCount(of: vm.items) == 0 {
                 Section {
@@ -142,6 +146,9 @@ struct ShoppingListView: View {
                 } header: {
                     if !section.title.isEmpty { Text(section.title) }
                 }
+                #if os(macOS)
+                .listSectionSeparator(.hidden)
+                #endif
             }
 
             if !purchased.isEmpty {
@@ -173,6 +180,9 @@ struct ShoppingListView: View {
                             .accessibilityIdentifier("shopping_clear_purchased")
                     }
                 }
+                #if os(macOS)
+                .listSectionSeparator(.hidden)
+                #endif
             }
         }
         #if os(iOS)
@@ -183,10 +193,6 @@ struct ShoppingListView: View {
             menu(for: ids)
         } primaryAction: { ids in
             if ids.count == 1, let id = ids.first, let item = vm.item(withId: id) { editing = item }
-        }
-        .inspector(isPresented: $showingInspector) {
-            NavigationStack { inspector }
-                .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
         }
         #endif
         .searchable(text: $query.searchText, prompt: "Search your list")
@@ -214,9 +220,18 @@ struct ShoppingListView: View {
                 Button { showingInspector.toggle() } label: {
                     Label("Inspector", systemImage: "sidebar.trailing")
                 }
+                .help(showingInspector ? "Hide inspector" : "Show inspector")
             }
             #endif
         }
+        #if os(macOS)
+        // After the toolbar, so the actions sit over the list they act on
+        // rather than over the inspector.
+        .inspector(isPresented: $showingInspector) {
+            NavigationStack { inspector }
+                .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
+        }
+        #endif
     }
 
     @ViewBuilder
@@ -249,6 +264,7 @@ struct ShoppingListView: View {
         #else
         ShoppingRowView(item: item) { toggle(item) }
             .tag(item.id)
+            .listRowSeparator(.hidden)
         #endif
     }
 
@@ -310,7 +326,7 @@ struct ShoppingListView: View {
                     }
                 }
                 appState.shoppingBanner = ActionBanner(
-                    message: "\(item.name) is back on your list.",
+                    message: "Removed \(item.name) from Purchased.",
                     systemImage: "arrow.uturn.backward.circle.fill",
                     actions: [.init(title: "Undo", perform: undo)]
                 )

@@ -10,9 +10,13 @@ struct SidebarPackDropSection: View {
     @Environment(\.undoManager) private var undoManager
     @State private var targetedPackId: String?
 
+    /// Newest-created first. Creation date never changes, so dropping gear
+    /// on a pack (which bumps its modified date) does not reshuffle the list.
     private var packs: [Pack] {
         appState.packsVM.packs.activePacks.sorted {
-            ($0.updatedAt?.toDate() ?? .distantPast) > ($1.updatedAt?.toDate() ?? .distantPast)
+            let lhs = $0.createdAt?.toDate() ?? .distantPast
+            let rhs = $1.createdAt?.toDate() ?? .distantPast
+            return lhs == rhs ? $0.id < $1.id : lhs > rhs
         }
     }
 
@@ -58,6 +62,7 @@ struct SidebarPackDropSection: View {
                     await GearPacking.undo(
                         result, packId: pack.id, packs: appState.packsVM, inventory: appState.gearVM, context: modelContext
                     )
+                    appState.gearBanner = GearPacking.undoneBanner(for: result, packName: pack.name)
                 }
             }
             var actions: [ActionBanner.Action] = []

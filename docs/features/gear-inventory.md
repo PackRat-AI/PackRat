@@ -33,7 +33,7 @@ The item screen shows all of this, the packs the item is in (each opens the pack
 
 ## Adding gear
 
-**Add** opens a catalog search first. Picking a result opens a short form with everything prefilled from the catalog. The user confirms quantity and anything they want to change, then saves. If the product is already in the inventory, the form says so and offers to increase the quantity instead. A **Add it manually** row at the end of the search results opens the same form empty, carrying over whatever the user had typed as the name.
+**Add** opens a catalog search first. Picking a result opens a short form with everything prefilled from the catalog. The user confirms quantity and anything they want to change, then saves. If the product is already in the inventory, the form says so and offers to increase the quantity instead. An **Add manually** row at the top of the search results opens the same form empty, carrying over whatever the user had typed as the name.
 
 Gear bought from the Shopping List lands here automatically when the user marks it purchased.
 
@@ -61,7 +61,7 @@ Several items can be selected at once to add them to a pack, change their catego
 
 ## Empty state
 
-With no gear in the inventory or in any pack, the screen says what it is for and offers **Search the catalog** and **Add it manually**.
+With no gear in the inventory or in any pack, the screen says what it is for and offers **Search the catalog** and **Add manually**.
 
 ## What this feature does not do
 

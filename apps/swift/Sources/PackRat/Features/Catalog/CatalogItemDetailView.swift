@@ -231,10 +231,22 @@ struct CatalogItemDetailView: View {
     }
     #endif
 
+    /// iPhone pushes the gear's detail; the Mac switches to Gear Inventory
+    /// with the gear selected, where its inspector already shows it.
+    private func openOwnedGear() {
+        #if os(macOS)
+        guard let owned = ownedGear else { return }
+        appState.selectedGearId = owned.id
+        appState.navItem = .gearInventory
+        #else
+        showingOwnedGear = true
+        #endif
+    }
+
     @ViewBuilder
     private func gearButton(compact: Bool) -> some View {
         if ownedGear != nil {
-            Button { showingOwnedGear = true } label: {
+            Button { openOwnedGear() } label: {
                 Label(compact ? "In Gear Inventory" : "In Inventory", systemImage: "checkmark.seal.fill")
                     .lineLimit(1)
             }
@@ -414,7 +426,7 @@ struct CatalogItemDetailView: View {
                 sectionTitle("Yours")
                 HStack(spacing: 8) {
                     if ownedGear != nil {
-                        Button { showingOwnedGear = true } label: {
+                        Button { openOwnedGear() } label: {
                             YoursChip(title: "In your gear", systemImage: "checkmark.seal.fill")
                         }
                         .buttonStyle(.plain)
@@ -780,11 +792,19 @@ private struct ExpandableText: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(text)
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .lineLimit(expanded ? nil : 5)
-                .textSelection(.enabled)
+            // Selectable text ignores lineLimit on the Mac and draws past its
+            // frame, so only the expanded text is selectable.
+            if expanded {
+                Text(text)
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            } else {
+                Text(text)
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(5)
+            }
             if text.count > 280 {
                 Button(expanded ? "Show Less" : "Show More") {
                     withAnimation(.snappy) { expanded.toggle() }

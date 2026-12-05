@@ -36,6 +36,7 @@ struct GearItemDetailView: View {
             Section {
                 header(item)
                     .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+                    .listRowSeparator(.hidden)
             }
 
             Section("Details") {
@@ -76,19 +77,7 @@ struct GearItemDetailView: View {
                 }
             }
 
-            Section {
-                Button("Add to Pack", systemImage: "backpack") { onAddToPack(item) }
-                    .disabled(item.isRetired)
-                Button("Duplicate", systemImage: "plus.square.on.square") { duplicate(item) }
-                Button(item.isRetired ? "Restore" : "Retire",
-                       systemImage: item.isRetired ? "arrow.uturn.backward" : "archivebox") {
-                    toggleRetired(item)
-                }
-                Button("Delete", systemImage: "trash", role: .destructive) {
-                    onDelete(item)
-                    if !isInspector { dismiss() }
-                }
-            }
+            actions(item)
         }
         #if os(iOS)
         .listStyle(.insetGrouped)
@@ -114,6 +103,38 @@ struct GearItemDetailView: View {
         .task(id: item.catalogItemId) {
             catalogItem = nil
             await loadCatalogItem(item)
+        }
+    }
+
+    /// Item actions. On the Mac they stack as plain buttons with no row
+    /// separators between them; iPhone keeps the grouped action rows.
+    @ViewBuilder
+    private func actions(_ item: GearItem) -> some View {
+        #if os(macOS)
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                actionButtons(item)
+            }
+            .padding(.vertical, 4)
+            .listRowSeparator(.hidden)
+        }
+        #else
+        Section { actionButtons(item) }
+        #endif
+    }
+
+    @ViewBuilder
+    private func actionButtons(_ item: GearItem) -> some View {
+        Button("Add to Pack", systemImage: "backpack") { onAddToPack(item) }
+            .disabled(item.isRetired)
+        Button("Duplicate", systemImage: "plus.square.on.square") { duplicate(item) }
+        Button(item.isRetired ? "Restore" : "Retire",
+               systemImage: item.isRetired ? "arrow.uturn.backward" : "archivebox") {
+            toggleRetired(item)
+        }
+        Button("Delete", systemImage: "trash", role: .destructive) {
+            onDelete(item)
+            if !isInspector { dismiss() }
         }
     }
 

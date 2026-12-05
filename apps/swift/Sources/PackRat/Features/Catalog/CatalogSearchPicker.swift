@@ -1,11 +1,11 @@
 import SwiftUI
 
 /// Catalog search as the first step of adding gear by hand: pick a product to
-/// fill the details in, or keep the typed name with **Add it manually**.
+/// fill the details in, or keep the typed name with **Add manually**.
 /// Used by Gear Inventory's Add and the Shopping List's Add.
 struct CatalogSearchPicker: View {
     var prompt = "Search tents, packs, sleeping bags…"
-    var manualTitle = "Add it manually"
+    var manualTitle = "Add manually"
     /// Marks products the caller already has (owned, or on the list).
     var badge: (CatalogItem) -> String? = { _ in nil }
     let onPick: (CatalogItem) -> Void

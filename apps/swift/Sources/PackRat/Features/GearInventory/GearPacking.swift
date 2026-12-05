@@ -60,6 +60,15 @@ enum GearPacking {
         }
     }
 
+    /// Confirms an undone add, so ⌘Z shows what it took back.
+    static func undoneBanner(for result: Result, packName: String) -> ActionBanner {
+        let noun = result.added.count == 1 ? (result.added.first?.name ?? "1 item") : "\(result.added.count) items"
+        return ActionBanner(
+            message: "Removed \(noun) from \(packName).",
+            systemImage: "arrow.uturn.backward.circle.fill"
+        )
+    }
+
     static func message(for result: Result, packName: String) -> String {
         let count = result.added.count
         if count == 0 {

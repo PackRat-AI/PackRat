@@ -22,6 +22,9 @@ final class AppState {
     var selectedTripId: String?
     var selectedTemplateId: String?
     var selectedReportId: String?
+    /// Gear to select when Gear Inventory opens on the Mac, from a catalog
+    /// page's In Inventory. `GearInventoryView` consumes and clears it.
+    var selectedGearId: String?
     /// A feed post to open over whatever is on screen, from a notification
     /// tap or a shared link. `PostLinkPresenter` resolves and clears it.
     var pendingPostLink: PostLink?

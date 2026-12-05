@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useGearItems } from '../hooks/useGear';
 import { findGearForCatalogItem } from '../utils/gearInventory';
 
-/** Add starts with a catalog search; a result or "Add it manually" opens the gear form. */
+/** Add starts with a catalog search; a result or "Add manually" opens the gear form. */
 export function GearCatalogSearchScreen() {
   const { t } = useTranslation();
   const router = useRouter();

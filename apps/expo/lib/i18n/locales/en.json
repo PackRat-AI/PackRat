@@ -2624,7 +2624,7 @@
     "emptyTitle": "Keep track of the gear you own",
     "emptyBody": "Add your gear once, with its weight and category, and it's ready to pack for any trip.",
     "searchCatalog": "Search the catalog",
-    "addManually": "Add it manually",
+    "addManually": "Add manually",
     "noMatchesTitle": "No gear matches",
     "noMatchesBody": "Try a different search or clear the filters.",
     "clearFilters": "Clear filters",
@@ -2711,7 +2711,7 @@
     "search": {
       "title": "Add Gear",
       "placeholder": "Search the gear catalog",
-      "addManually": "Add it manually",
+      "addManually": "Add manually",
       "addManuallyNamed": "Add “{{name}}” manually",
       "owned": "In your gear",
       "noResults": "Nothing in the catalog matches that.",
@@ -2817,7 +2817,7 @@
       "title": "Add Item",
       "placeholder": "Search the gear catalog",
       "keepName": "Add “{{name}}” as typed",
-      "addManually": "Add it manually",
+      "addManually": "Add manually",
       "onList": "On your list",
       "noResults": "Nothing in the catalog matches that.",
       "error": "The catalog search didn't load. Check your connection and try again."

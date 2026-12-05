@@ -32,6 +32,8 @@ struct GearInventoryView: View {
     @State private var editMode: EditMode = .inactive
     #else
     @State private var tableSort = [KeyPathComparator(\GearRow.name)]
+    @AppStorage("gearInventory.macSortColumn") private var savedColumn = GearRow.Column.name.rawValue
+    @AppStorage("gearInventory.macSortAscending") private var savedColumnAscending = true
     @State private var showingInspector = true
     #endif
 
@@ -96,7 +98,28 @@ struct GearInventoryView: View {
             query.sort = GearSort(rawValue: savedSort) ?? .name
             query.ascending = savedAscending
             query.groupByCategory = savedGrouping
+            #if os(macOS)
+            let column = GearRow.Column(rawValue: savedColumn) ?? .name
+            tableSort = [column.comparator(ascending: savedColumnAscending)]
+            #endif
         }
+        #if os(macOS)
+        .onChange(of: appState.selectedGearId, initial: true) { _, id in
+            guard let id, let item = vm.item(withId: id) else { return }
+            appState.selectedGearId = nil
+            reveal(item)
+        }
+        .onChange(of: vm.hasLoaded) { _, _ in
+            guard let id = appState.selectedGearId, let item = vm.item(withId: id) else { return }
+            appState.selectedGearId = nil
+            reveal(item)
+        }
+        .onChange(of: tableSort) { _, sort in
+            guard let first = sort.first, let column = GearRow.Column(first) else { return }
+            savedColumn = column.rawValue
+            savedColumnAscending = first.order == .forward
+        }
+        #endif
         .onChange(of: query.sort) { _, sort in savedSort = sort.rawValue }
         .onChange(of: query.ascending) { _, ascending in savedAscending = ascending }
         .onChange(of: query.groupByCategory) { _, grouping in savedGrouping = grouping }
@@ -115,7 +138,7 @@ struct GearInventoryView: View {
                 Button("Search the catalog") { showingAddFlow = true }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("gear_empty_search_catalog")
-                Button("Add it manually") { manualDraft = GearItem(name: "") }
+                Button("Add manually") { manualDraft = GearItem(name: "") }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("gear_empty_add_manually")
             }
@@ -225,6 +248,7 @@ struct GearInventoryView: View {
             actions.append(.init(title: "Undo") {
                 UserAction.start {
                     await GearPacking.undo(result, packId: pack.id, packs: packsVM, inventory: vm, context: modelContext)
+                    appState.gearBanner = GearPacking.undoneBanner(for: result, packName: pack.name)
                 }
             })
         }
@@ -238,6 +262,7 @@ struct GearInventoryView: View {
             undoManager?.registerAction("Add to Pack") {
                 UserAction.start {
                     await GearPacking.undo(result, packId: pack.id, packs: packsVM, inventory: vm, context: modelContext)
+                    appState.gearBanner = GearPacking.undoneBanner(for: result, packName: pack.name)
                 }
             }
         }
@@ -562,11 +587,9 @@ struct GearInventoryView: View {
                 }
             }
         }
-        .searchable(text: $query.searchText, prompt: "Search gear")
-        .inspector(isPresented: $showingInspector) {
-            NavigationStack { inspector }
-                .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
-        }
+        // Search and actions sit before .inspector so they stay over the
+        // table they act on rather than drifting over the inspector.
+        .searchable(text: $query.searchText, placement: .toolbar, prompt: "Search gear")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { showingAddFlow = true } label: {
@@ -582,6 +605,10 @@ struct GearInventoryView: View {
                 }
                 .help(showingInspector ? "Hide inspector" : "Show inspector")
             }
+        }
+        .inspector(isPresented: $showingInspector) {
+            NavigationStack { inspector }
+                .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
         }
     }
 
@@ -627,6 +654,34 @@ struct GearRow: Identifiable {
     var brand: String { gear.brand ?? "" }
     var grams: Double { gear.totalWeightInGrams }
     var quantity: Int { gear.quantity }
+
+    #if os(macOS)
+    /// The sortable table columns, so the chosen column survives leaving the screen.
+    enum Column: String {
+        case name, category, brand, weight, quantity, packs
+
+        init?(_ comparator: KeyPathComparator<GearRow>) {
+            let path = comparator.keyPath
+            let match = Self.all.first { $0.comparator(ascending: true).keyPath == path }
+            guard let match else { return nil }
+            self = match
+        }
+
+        static let all: [Column] = [.name, .category, .brand, .weight, .quantity, .packs]
+
+        func comparator(ascending: Bool) -> KeyPathComparator<GearRow> {
+            let order: SortOrder = ascending ? .forward : .reverse
+            switch self {
+            case .name: return KeyPathComparator(\GearRow.name, order: order)
+            case .category: return KeyPathComparator(\GearRow.category, order: order)
+            case .brand: return KeyPathComparator(\GearRow.brand, order: order)
+            case .weight: return KeyPathComparator(\GearRow.grams, order: order)
+            case .quantity: return KeyPathComparator(\GearRow.quantity, order: order)
+            case .packs: return KeyPathComparator(\GearRow.packCount, order: order)
+            }
+        }
+    }
+    #endif
 }
 
 /// What a gear row carries when dragged onto a pack: the dragged ids behind
