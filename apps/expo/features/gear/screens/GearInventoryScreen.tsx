@@ -7,6 +7,7 @@ import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Snackbar, type SnackbarHandle } from '@packrat/ui/src/snackbar';
 import { Text } from '@packrat/ui/src/text';
 import * as Sentry from '@sentry/react-native';
+import { gearGroupedAtom, gearSortAtom } from 'expo-app/atoms/listPreferencesAtoms';
 import { ContextualAppBar } from 'expo-app/components/ContextualAppBar';
 import { FilterChipRow } from 'expo-app/components/FilterChipRow';
 import { Icon } from 'expo-app/components/Icon';
@@ -24,6 +25,7 @@ import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { usePendingSnackbar } from 'expo-app/lib/pendingSnackbar';
 import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useRouter } from 'expo-router';
+import { useAtom } from 'jotai';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, SectionList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -35,7 +37,6 @@ import { useFormatGrams } from '../lib/format';
 import {
   filterGear,
   GEAR_SORTS,
-  type GearSort,
   gearCategories,
   gearTotals,
   groupGearByCategory,
@@ -56,8 +57,8 @@ export function GearInventoryScreen() {
   const [query, setQuery] = useState('');
   const [categories, setCategories] = useState<string[]>([]);
   const [retired, setRetired] = useState(false);
-  const [sort, setSort] = useState<GearSort>('name');
-  const [grouped, setGrouped] = useState(true);
+  const [sort, setSort] = useAtom(gearSortAtom);
+  const [grouped, setGrouped] = useAtom(gearGroupedAtom);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 
@@ -213,7 +214,7 @@ export function GearInventoryScreen() {
       ]}
       onItemPress={(item) => {
         if (item.actionKey === 'group') {
-          setGrouped((value) => !value);
+          setGrouped(!grouped);
           return;
         }
         const next = GEAR_SORTS.find((key) => item.actionKey === `sort:${key}`);

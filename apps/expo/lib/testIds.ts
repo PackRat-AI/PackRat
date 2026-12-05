@@ -526,6 +526,7 @@ export const testIds = Object.freeze({
 
   // ── Shopping List ─────────────────────────────────────────────────────────
   shoppingList: Object.freeze({
+    total: 'shopping:total',
     screen: 'shopping:screen',
     search: 'shopping:search',
     addFab: 'shopping:add-fab',

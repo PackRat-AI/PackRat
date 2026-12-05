@@ -6,6 +6,7 @@ import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Snackbar, type SnackbarHandle } from '@packrat/ui/src/snackbar';
 import { Text } from '@packrat/ui/src/text';
 import * as Sentry from '@sentry/react-native';
+import { shoppingSortAtom } from 'expo-app/atoms/listPreferencesAtoms';
 import { Icon } from 'expo-app/components/Icon';
 import { formatPrice } from 'expo-app/features/gear/lib/format';
 import { MessageState } from 'expo-app/features/gear/screens/GearInventoryScreen';
@@ -20,6 +21,7 @@ import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { usePendingSnackbar } from 'expo-app/lib/pendingSnackbar';
 import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useRouter } from 'expo-router';
+import { useAtom } from 'jotai';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, SectionList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -30,7 +32,6 @@ import {
   groupShoppingByCategory,
   matchesShoppingQuery,
   SHOPPING_SORTS,
-  type ShoppingSort,
   sortShoppingItems,
   splitShoppingList,
 } from '../utils/shoppingList';
@@ -50,7 +51,7 @@ export function ShoppingListScreen() {
   usePendingSnackbar('shoppingList', snackbarRef);
 
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<ShoppingSort>('category');
+  const [sort, setSort] = useAtom(shoppingSortAtom);
   const [showPurchased, setShowPurchased] = useState(false);
 
   const { toBuy, purchased } = useMemo(() => splitShoppingList(data), [data]);
@@ -213,18 +214,18 @@ export function ShoppingListScreen() {
             placeholder={t('shoppingList.searchPlaceholder')}
             testID={testIds.shoppingList.search}
           />
-          <View className="px-4 pb-2">
-            <Text variant="heading" className="font-medium">
-              {total > 0
-                ? t('shoppingList.total', { total: formatPrice(total) })
-                : t('shoppingList.toBuy', { count: toBuy.length })}
-            </Text>
-            <Text variant="subhead" className="text-muted-foreground">
-              {total > 0
-                ? t('shoppingList.toBuy', { count: toBuy.length })
-                : t('shoppingList.totalNone')}
-            </Text>
-          </View>
+          <Text
+            variant="title3"
+            className="px-4 pb-2 font-semibold"
+            testID={testIds.shoppingList.total}
+          >
+            {total > 0
+              ? t('shoppingList.toBuyWithTotal', {
+                  count: toBuy.length,
+                  total: formatPrice(total),
+                })
+              : t('shoppingList.toBuy', { count: toBuy.length })}
+          </Text>
           <SectionList
             sections={sections}
             keyExtractor={(item) => item.id}
