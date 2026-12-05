@@ -198,6 +198,9 @@ enum AppWeightUnit: String, CaseIterable {
     /// every consuming `@AppStorage` spells it the same way.
     static let storageKey = "defaultAppWeightUnit"
 
+    /// Grams and kilograms read as metric; ounces and pounds as imperial.
+    var isMetric: Bool { self == .grams || self == .kg }
+
     /// Grams per one of this unit — the single source of truth for conversion in
     /// both directions.
     var gramsPerUnit: Double {

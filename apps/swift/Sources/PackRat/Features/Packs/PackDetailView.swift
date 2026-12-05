@@ -129,7 +129,10 @@ struct PackDetailView: View {
                             .padding(.horizontal)
                     }
                 } else {
-                    weightSummary
+                    Button { showingWeightAnalysis = true } label: { weightSummary }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens Weight Analysis.")
+                        .accessibilityIdentifier("pack_detail_weight_summary")
                         .padding(.horizontal)
 
                     PackWeightChart(pack: currentPack)
@@ -266,7 +269,6 @@ struct PackDetailView: View {
                         Button("Weight Analysis", systemImage: "chart.bar.fill") {
                             showingWeightAnalysis = true
                         }
-                        .disabled(items.isEmpty)
 
                         Button("Gap Analysis", systemImage: "sparkle.magnifyingglass") {
                             showingGapAnalysis = true
@@ -368,7 +370,7 @@ struct PackDetailView: View {
             )
         }
         .navigationDestination(isPresented: $showingWeightAnalysis) {
-            PackWeightAnalysisView(pack: currentPack)
+            PackWeightAnalysisView(pack: currentPack, viewModel: viewModel)
         }
         // ⌘I opens the manual add form directly. It can't live on the Add Item
         // toolbar Menu — the shortcut would merely open the menu — and a
