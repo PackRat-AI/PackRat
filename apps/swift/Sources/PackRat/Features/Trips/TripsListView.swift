@@ -97,27 +97,34 @@ struct TripsListView: View {
     private var tripList: some View {
         let trips = visibleTrips
         List(selection: $selectedId) {
-            ForEach(trips) { trip in
-                tripRow(trip, isLast: trip.id == trips.last?.id)
-            }
-        }
-        .accessibilityIdentifier("trips_list")
-        .overlay {
-            if trips.isEmpty { emptyListState }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
+            // Inside the list rather than pinned above it, so it scrolls with
+            // the rows and the large title stays clear of it.
             if !isSearching {
                 Picker("Trips", selection: $segment) {
                     ForEach(TripTiming.Segment.allCases) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                .background(.bar)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
                 .accessibilityIdentifier("trips_timing_segments")
             }
+            if trips.isEmpty {
+                emptyListState
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 40)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            } else {
+                Section {
+                    ForEach(trips) { trip in
+                        tripRow(trip, isLast: trip.id == trips.last?.id)
+                    }
+                }
+            }
         }
+        .accessibilityIdentifier("trips_list")
     }
 
     @ViewBuilder
