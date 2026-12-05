@@ -19,7 +19,7 @@ struct CatalogSearchPicker: View {
     @State private var page = 1
     @State private var hasMore = false
     @State private var isLoadingMore = false
-    /// A List reuses its spinner cell, and a reused ProgressView stops drawing, so each load gets a fresh one.
+    /// Bumped per load, so a superseded load never clears the newer one's spinner.
     @State private var loadToken = 0
     @State private var categories: [String] = []
     @State private var category: String?
@@ -85,16 +85,8 @@ struct CatalogSearchPicker: View {
                     }
                 }
             } else if isLoading {
-                Section {
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                            .controlSize(.regular)
-                            .id(loadToken)
-                        Spacer()
-                    }
-                    .frame(minHeight: 44)
-                }
+                // Kept out of the list rows: a List recycles its cells and a
+                // recycled ProgressView draws nothing. See the overlay below.
             } else if !query.isEmpty {
                 Section {
                     Text("Nothing in the catalog matched “\(query)”.")
@@ -112,6 +104,13 @@ struct CatalogSearchPicker: View {
         #else
         .sheetSearchField(text: $query, prompt: prompt)
         #endif
+        .overlay {
+            if isLoading && results.isEmpty {
+                ProgressView()
+                    .controlSize(.large)
+                    .accessibilityIdentifier("catalog_picker_loading")
+            }
+        }
         .autocorrectionDisabled()
         .task(id: SearchKey(query: query, category: category)) { await search() }
         .task { categories = (try? await service.categories(limit: 20)) ?? [] }
@@ -163,11 +162,12 @@ struct CatalogSearchPicker: View {
         hasMore = false
         error = nil
         loadToken += 1
+        let token = loadToken
         isLoading = true
         if !trimmed.isEmpty {
             do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
         }
-        defer { isLoading = false }
+        defer { if token == loadToken { isLoading = false } }
         do {
             let found = try await fetch(page: 1)
             guard !Task.isCancelled else { return }

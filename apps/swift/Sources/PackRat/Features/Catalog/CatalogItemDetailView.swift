@@ -235,14 +235,17 @@ struct CatalogItemDetailView: View {
     private func gearButton(compact: Bool) -> some View {
         if ownedGear != nil {
             Button { showingOwnedGear = true } label: {
-                Label("In Your Gear", systemImage: "checkmark.seal.fill")
+                Label(compact ? "In Gear Inventory" : "In Inventory", systemImage: "checkmark.seal.fill")
+                    .lineLimit(1)
             }
             .keyboardShortcut("g", modifiers: [.command, .shift])
             .help("Open it in Gear Inventory")
             .accessibilityIdentifier("catalog_detail_in_your_gear")
         } else {
             Button { gearDraft = GearItem.from(catalog: product) } label: {
-                Label(compact ? "Add to Gear Inventory" : "Add to Gear", systemImage: "shippingbox")
+                Label(compact ? "Add to Gear Inventory" : "Add to Inventory", systemImage: "shippingbox")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
             .keyboardShortcut("g", modifiers: [.command, .shift])
             .help("Add to Gear Inventory (⇧⌘G)")
@@ -460,6 +463,7 @@ struct CatalogItemDetailView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(product.seller?.trimmedNonEmpty ?? productURL.host() ?? "Retailer")
                                         .font(.body.weight(.medium))
+                                        .lineLimit(2)
                                     if let availability = availabilityText {
                                         Text(availability)
                                             .font(.caption)
@@ -468,7 +472,10 @@ struct CatalogItemDetailView: View {
                                 }
                                 Spacer()
                                 if let price = details?.displayPrice ?? product.displayPrice {
-                                    Text(price).font(.headline).monospacedDigit().fixedSize()
+                                    Text(price).font(.headline).monospacedDigit()
+                                        .lineLimit(1)
+                                        .fixedSize()
+                                        .layoutPriority(1)
                                 }
                                 // A labelled button rather than a bare arrow, which
                                 // next to a price reads as "price going up".
@@ -476,9 +483,10 @@ struct CatalogItemDetailView: View {
                                     Text("Visit Site")
                                     Image(systemName: "arrow.up.right.square")
                                 }
+                                .font(.subheadline.weight(.semibold))
                                 .lineLimit(1)
                                 .fixedSize()
-                                .font(.subheadline.weight(.semibold))
+                                .layoutPriority(1)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
                                 .background(.tint.opacity(0.12), in: Capsule())
