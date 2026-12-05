@@ -209,6 +209,7 @@ struct CatalogAddDetailsView: View {
                     .disabled(quantity <= 1)
                     .accessibilityLabel("Decrease quantity")
                     TextField("Quantity", value: $quantity, format: .number)
+                        .labelsHidden()
                         .multilineTextAlignment(.center)
                         .frame(width: 56)
                         .focused($focused, equals: .quantity)

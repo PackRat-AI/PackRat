@@ -50,6 +50,7 @@ struct ShoppingItemDetailView: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.vertical, 4)
+                .listRowSeparator(.hidden)
             }
 
             Section("Details") {
@@ -85,20 +86,11 @@ struct ShoppingItemDetailView: View {
                     } label: {
                         Label("View in Gear Catalog", systemImage: "magnifyingglass")
                     }
+                    .listRowSeparator(.hidden)
                 }
             }
 
-            Section {
-                Button(item.isPurchased ? "Mark as Not Purchased" : "Mark Purchased",
-                       systemImage: item.isPurchased ? "arrow.uturn.backward.circle" : "checkmark.circle") {
-                    onTogglePurchased(item)
-                }
-                .accessibilityIdentifier("shopping_detail_toggle_purchased")
-                Button("Delete", systemImage: "trash", role: .destructive) {
-                    onDelete(item)
-                    if !isInspector { dismiss() }
-                }
-            }
+            actions(item)
         }
         #if os(iOS)
         .listStyle(.insetGrouped)
@@ -118,6 +110,36 @@ struct ShoppingItemDetailView: View {
             details = nil
             guard let id = item.catalogItemId else { return }
             details = try? await CatalogService.shared.details(id: id)
+        }
+    }
+
+    /// Item actions. On the Mac they stack as plain buttons with no row
+    /// separators between them; iPhone keeps the grouped action rows.
+    @ViewBuilder
+    private func actions(_ item: ShoppingListItem) -> some View {
+        #if os(macOS)
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                actionButtons(item)
+            }
+            .padding(.vertical, 4)
+            .listRowSeparator(.hidden)
+        }
+        #else
+        Section { actionButtons(item) }
+        #endif
+    }
+
+    @ViewBuilder
+    private func actionButtons(_ item: ShoppingListItem) -> some View {
+        Button(item.isPurchased ? "Mark as Not Purchased" : "Mark Purchased",
+               systemImage: item.isPurchased ? "arrow.uturn.backward.circle" : "checkmark.circle") {
+            onTogglePurchased(item)
+        }
+        .accessibilityIdentifier("shopping_detail_toggle_purchased")
+        Button("Delete", systemImage: "trash", role: .destructive) {
+            onDelete(item)
+            if !isInspector { dismiss() }
         }
     }
 

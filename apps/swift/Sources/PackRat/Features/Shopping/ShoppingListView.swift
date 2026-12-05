@@ -326,7 +326,7 @@ struct ShoppingListView: View {
                     }
                 }
                 appState.shoppingBanner = ActionBanner(
-                    message: "Removed \(item.name) from Purchased.",
+                    message: "Moved \(item.name) back to your list and removed it from Gear Inventory.",
                     systemImage: "arrow.uturn.backward.circle.fill",
                     actions: [.init(title: "Undo", perform: undo)]
                 )

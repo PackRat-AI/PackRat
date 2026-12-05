@@ -74,6 +74,7 @@ struct GearItemDetailView: View {
             if item.catalogItemId != nil {
                 Section {
                     catalogLink(item)
+                        .listRowSeparator(.hidden)
                 }
             }
 
