@@ -194,22 +194,22 @@ struct ShoppingListView: View {
         } primaryAction: { ids in
             if ids.count == 1, let id = ids.first, let item = vm.item(withId: id) { editing = item }
         }
+        .inspector(isPresented: $showingInspector) {
+            NavigationStack { inspector }
+                .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
+        }
         #endif
-        #if os(macOS)
-        .searchable(text: $query.searchText, placement: .toolbar, prompt: "Search your list")
-        #else
         .searchable(text: $query.searchText, prompt: "Search your list")
-        #endif
         .refreshable { await vm.load(context: modelContext) }
         .toolbar {
-            ToolbarItem {
+            ToolbarItem(placement: .primaryAction) {
                 Button { showingAddFlow = true } label: {
                     Label("Add Item", systemImage: "plus")
                 }
                 .keyboardShortcut("n", modifiers: .command)
                 .accessibilityIdentifier("shopping_list_add")
             }
-            ToolbarItem {
+            ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Picker("Sort By", selection: $query.sort) {
                         ForEach(ShoppingSort.allCases) { Text($0.label).tag($0) }
@@ -220,33 +220,13 @@ struct ShoppingListView: View {
                 .accessibilityIdentifier("shopping_list_sort")
             }
             #if os(macOS)
-            if !showingInspector {
-                ToolbarItem {
-                    Button { showingInspector = true } label: {
-                        Label("Inspector", systemImage: "sidebar.trailing")
-                    }
-                    .help("Show inspector")
+            ToolbarItem(placement: .primaryAction) {
+                Button { showingInspector.toggle() } label: {
+                    Label("Inspector", systemImage: "sidebar.trailing")
                 }
             }
             #endif
         }
-        #if os(macOS)
-        // Add, Sort and Search sit over the list they act on; the toggle is
-        // declared inside the inspector so it sits in the section above it.
-        .inspector(isPresented: $showingInspector) {
-            NavigationStack { inspector }
-                .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
-                .toolbar {
-                    ToolbarItem { Spacer() }
-                    ToolbarItem {
-                        Button { showingInspector.toggle() } label: {
-                            Label("Inspector", systemImage: "sidebar.trailing")
-                        }
-                        .help("Hide inspector")
-                    }
-                }
-        }
-        #endif
     }
 
     @ViewBuilder
