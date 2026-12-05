@@ -433,6 +433,8 @@ export const testIds = Object.freeze({
   catalog: Object.freeze({
     searchBtn: 'catalog:search-btn',
     searchInput: 'catalog:search-input',
+    pickerCategory: (category: string) => `catalog:picker-category-${category}`,
+    pickerLoading: 'catalog:picker-loading',
     totalItemsCount: 'catalog:total-items-count',
     addToPackBtn: 'add-to-pack-button', // keep Maestro value
     packSelectionScreen: 'catalog:pack-selection-screen',

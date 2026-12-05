@@ -1128,6 +1128,10 @@
     "searchItems": "Search Items",
     "categories": "Categories",
     "allCategories": "All Categories",
+    "picker": {
+      "all": "All",
+      "emptyCategory": "Nothing in this category yet."
+    },
     "failedToLoad": "Failed to load categories",
     "title": "Catalog",
     "searchPlaceholder": "Search catalog items...",
@@ -2707,7 +2711,6 @@
     "search": {
       "title": "Add Gear",
       "placeholder": "Search the gear catalog",
-      "hint": "Search for a product to fill in its details.",
       "addManually": "Add it manually",
       "addManuallyNamed": "Add “{{name}}” manually",
       "owned": "In your gear",
@@ -2813,7 +2816,6 @@
     "search": {
       "title": "Add Item",
       "placeholder": "Search the gear catalog",
-      "hint": "Search for a product to fill in its price and details.",
       "keepName": "Add “{{name}}” as typed",
       "addManually": "Add it manually",
       "onList": "On your list",

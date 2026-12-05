@@ -17,7 +17,6 @@ export function ShoppingCatalogSearchScreen() {
       <Stack.Screen options={{ title: t('shoppingList.search.title') }} />
       <CatalogSearchPicker
         placeholder={t('shoppingList.search.placeholder')}
-        hint={t('shoppingList.search.hint')}
         noResults={t('shoppingList.search.noResults')}
         errorMessage={t('shoppingList.search.error')}
         manualLabel={(query) =>

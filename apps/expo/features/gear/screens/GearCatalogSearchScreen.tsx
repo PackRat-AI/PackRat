@@ -17,7 +17,6 @@ export function GearCatalogSearchScreen() {
       <Stack.Screen options={{ title: t('gear.search.title') }} />
       <CatalogSearchPicker
         placeholder={t('gear.search.placeholder')}
-        hint={t('gear.search.hint')}
         noResults={t('gear.search.noResults')}
         errorMessage={t('gear.search.error')}
         manualLabel={(query) =>
