@@ -8,7 +8,9 @@ Home is a starting point, not a report. It greets the user and lists every part 
 
 ## Greeting
 
-The top of Home greets the user by first name with the time of day ("Good morning, Sam") above a short line, "Here's your outdoor dashboard." Their avatar sits beside it and opens their profile.
+The top of Home greets the user by first name with the time of day ("Good morning, Sam"). Their avatar sits beside it and opens their profile.
+
+Beneath the greeting, a stats line counts this year's trips and distance ("4 trips this year · 61 mi"), or every trip so far before the year has one. Tapping it opens Trip Stats. Before any trip has finished, or when Trip Stats is not open to the user, the line reads "Here's your outdoor dashboard." instead. This line is the one way into Trip Stats from Home; it is not a card or a summary block.
 
 ## Plan, Organize, Explore
 
@@ -40,7 +42,7 @@ All weights use the user's chosen unit.
 
 The Trips list opens on Upcoming, with segmented buttons for Upcoming and Past. Upcoming trips run soonest first and show a countdown ("In 6 days", "Tomorrow", "Today") and, when the trip has a pack, how much of it is packed ("18 of 24 packed"). Past trips run most recent first. A trip in progress stays in Upcoming, marked "Underway", until its end date passes.
 
-The Trips app bar holds Trip Stats and Trail Conditions as icon buttons before New Trip, each shown only when the feature is open to the user. Both belong to trips as a whole rather than to Upcoming or Past, so they sit above the segments instead of inside either list, and neither appears on Home.
+The Trips app bar holds Trip Stats and Trail Conditions as icon buttons before New Trip, each shown only when the feature is open to the user. Both belong to trips as a whole rather than to Upcoming or Past, so they sit above the segments instead of inside either list, and neither has a row on Home.
 
 ## What the user controls
 

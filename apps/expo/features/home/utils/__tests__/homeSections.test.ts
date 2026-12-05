@@ -5,6 +5,7 @@ import {
   greetingName,
   greetingPeriod,
   type HomeFeatureFlags,
+  homeStatsLine,
 } from '../homeSections';
 
 const allOff: HomeFeatureFlags = {
@@ -85,5 +86,29 @@ describe('greetingName', () => {
     expect(greetingName('sam@example.com')).toBe('');
     expect(greetingName(null)).toBe('');
     expect(greetingName(undefined)).toBe('');
+  });
+});
+
+describe('homeStatsLine', () => {
+  const none = { trips: 0, distance: null };
+
+  it('is null before any trip has finished', () => {
+    expect(homeStatsLine({ hasTrips: false, thisYear: none, totals: none })).toBeNull();
+  });
+
+  it("counts this year's trips once the year has one", () => {
+    expect(
+      homeStatsLine({
+        hasTrips: true,
+        thisYear: { trips: 4, distance: 61_000 },
+        totals: { trips: 9, distance: 140_000 },
+      }),
+    ).toEqual({ scope: 'thisYear', trips: 4, distance: 61_000 });
+  });
+
+  it('falls back to every trip so far, dropping a zero distance', () => {
+    expect(
+      homeStatsLine({ hasTrips: true, thisYear: none, totals: { trips: 3, distance: 0 } }),
+    ).toEqual({ scope: 'allTime', trips: 3, distance: null });
   });
 });

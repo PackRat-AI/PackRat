@@ -2,12 +2,62 @@ import { Avatar, AvatarFallback, AvatarImage } from '@packrat/ui/src/avatar';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
 import { useUser } from 'expo-app/features/auth/hooks/useUser';
+import { useDistanceUnit } from 'expo-app/features/trip-stats/hooks/useDistanceUnit';
+import { useTripStatsRecord } from 'expo-app/features/trip-stats/hooks/useTripStats';
+import { formatDistance } from 'expo-app/features/trip-stats/utils/units';
+import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
-import { greetingName, greetingPeriod } from '../utils/homeSections';
+import { greetingName, greetingPeriod, homeStatsLine } from '../utils/homeSections';
+
+/** "4 trips this year · 61 mi", opening Trip Stats. The plain subtitle until a trip has finished. */
+function GreetingSubtitle() {
+  const { t } = useTranslation();
+  const { colors } = useColorScheme();
+  const router = useRouter();
+  const unit = useDistanceUnit();
+  const enableTrips = useFeatureFlag('enableTrips');
+  const enableTripStats = useFeatureFlag('enableTripStats');
+  const record = useTripStatsRecord();
+  const line = enableTrips && enableTripStats ? homeStatsLine(record) : null;
+
+  if (!line) {
+    return (
+      <Text variant="subhead" className="text-muted-foreground">
+        {t('home.subtitle')}
+      </Text>
+    );
+  }
+
+  const trips = t('tripStats.countTrips', { count: line.trips });
+  const summary = t(`home.statsLine.${line.scope}`, { trips });
+  const label =
+    line.distance == null
+      ? summary
+      : t('home.statsLine.withDistance', {
+          summary,
+          distance: formatDistance({ metres: line.distance, unit }),
+        });
+
+  return (
+    <Pressable
+      onPress={() => router.push('/trip-stats')}
+      accessibilityRole="button"
+      accessibilityLabel={t('home.statsLine.a11y', { label })}
+      hitSlop={8}
+      testID={testIds.home.statsLine}
+      className="flex-row items-center self-start"
+    >
+      <Text variant="subhead" className="text-primary" numberOfLines={1}>
+        {label}
+      </Text>
+      <Icon name="chevron-right" size={16} color={colors.primary} />
+    </Pressable>
+  );
+}
 
 /** Time-of-day greeting by first name, with the avatar opening the profile. */
 export function HomeGreeting() {
@@ -53,9 +103,7 @@ export function HomeGreeting() {
         >
           {name ? t('home.greetingWithName', { greeting, name }) : greeting}
         </Text>
-        <Text variant="subhead" className="text-muted-foreground">
-          {t('home.subtitle')}
-        </Text>
+        <GreetingSubtitle />
       </View>
     </View>
   );

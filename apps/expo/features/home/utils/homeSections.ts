@@ -101,3 +101,24 @@ export function greetingName(firstName: string | null | undefined): string {
   const name = firstName?.trim() ?? '';
   return name.includes('@') ? '' : name;
 }
+
+type StatsTotals = { trips: number; distance: number | null };
+
+/**
+ * What the greeting's stats line counts: this year's trips once the year has one, otherwise
+ * every trip so far. Null before any trip has finished, when the plain subtitle shows instead.
+ */
+export function homeStatsLine({
+  hasTrips,
+  thisYear,
+  totals,
+}: {
+  hasTrips: boolean;
+  thisYear: StatsTotals;
+  totals: StatsTotals;
+}): { scope: 'thisYear' | 'allTime'; trips: number; distance: number | null } | null {
+  if (!hasTrips) return null;
+  const scope = thisYear.trips > 0 ? 'thisYear' : 'allTime';
+  const picked = scope === 'thisYear' ? thisYear : totals;
+  return { scope, trips: picked.trips, distance: picked.distance ? picked.distance : null };
+}

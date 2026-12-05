@@ -33,6 +33,7 @@ export const testIds = Object.freeze({
   }),
   home: Object.freeze({
     greeting: 'home:greeting',
+    statsLine: 'home:stats-line',
     section: (id: string) => `home:section-${id}`,
     row: (id: string) => `home:row-${id}`,
   }),

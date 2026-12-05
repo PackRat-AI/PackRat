@@ -266,6 +266,12 @@
     },
     "greetingWithName": "{{greeting}}, {{name}}",
     "subtitle": "Here's your outdoor dashboard.",
+    "statsLine": {
+      "thisYear": "{{trips}} this year",
+      "allTime": "{{trips}} so far",
+      "withDistance": "{{summary}} · {{distance}}",
+      "a11y": "Trip Stats: {{label}}"
+    },
     "openProfile": "Open your profile",
     "sections": {
       "plan": "Plan",
