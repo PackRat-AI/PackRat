@@ -54,9 +54,14 @@ struct GlobalSearchView: View {
         .accessibilityIdentifier("global_search_view")
     }
 
-    @ViewBuilder
+    /// One stable container whatever the results are: the search field sits
+    /// on it, so swapping between prompt, no results and the list keeps the
+    /// field (and its focus) in place and the sheet's header where it is.
     private var content: some View {
-        resultsContent
+        ZStack {
+            resultsContent
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder

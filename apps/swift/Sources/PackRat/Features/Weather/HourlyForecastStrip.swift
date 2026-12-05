@@ -40,7 +40,7 @@ struct HourlyForecastStrip: View {
                     Divider().overlay(Color.white.opacity(0.25))
                 }
 
-                ScrollView(.horizontal, showsIndicators: false) {
+                ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
                     HStack(spacing: 20) {
                         ForEach(Array(upcomingHours.enumerated()), id: \.element.id) { index, hour in
                             hourColumn(hour, isNow: index == 0)

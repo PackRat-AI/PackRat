@@ -628,6 +628,7 @@ private struct ParkSelectionView: View {
             .accessibilityAddTraits(selection.contains(park.code) ? .isSelected : [])
             .accessibilityIdentifier("park_select_\(park.code)")
         }
+        .macReadableList()
         #if os(macOS)
         .sheetSearchField(text: $query, prompt: "Park or state")
         #else

@@ -207,6 +207,8 @@ struct CatalogItemRow: View {
                 CatalogArtwork(item: item)
             }
             .frame(width: 56, height: 56)
+            // A wide photo filled to the square spills past it without a clip.
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.displayName)
@@ -429,7 +431,7 @@ struct AddCatalogItemToPackSheet: View {
     }
 
     private var categoryChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
             HStack(spacing: 8) {
                 ForEach(categorySuggestions, id: \.self) { suggestion in
                     let isSelected = CatalogCategorySuggestions.matches(suggestion, category)

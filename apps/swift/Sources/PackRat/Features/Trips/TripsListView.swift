@@ -6,6 +6,7 @@ struct TripsListView: View {
     @Binding var selectedId: String?
     @State private var showingCreateSheet = false
     @State private var needsRefresh = false
+    @State private var tripPendingDeletion: Trip?
     /// A trip opened from outside the list (deep link, reminder tap) on compact
     /// iOS, where rows push through their own `NavigationLink` and the list
     /// keeps no selection — so an outside selection has to push by itself.
@@ -48,7 +49,10 @@ struct TripsListView: View {
             ToolbarItem(placement: .primaryAction) {
                 Button("Plan Trip", systemImage: "plus") { showingCreateSheet = true }
                     .accessibilityIdentifier("trips_plan_trip_button")
+                    #if os(iOS)
+                    // On Mac the File menu's New Trip owns ⇧⌘N.
                     .keyboardShortcut("n", modifiers: [.command, .shift])
+                    #endif
             }
         }
         .task { await viewModel.load(context: modelContext) }
@@ -101,6 +105,23 @@ struct TripsListView: View {
             }
         }
         .accessibilityIdentifier("trips_list")
+        #if os(macOS)
+        .onDeleteCommand {
+            tripPendingDeletion = viewModel.trips.first { $0.id == selectedId }
+        }
+        .alert(
+            "Delete \(tripPendingDeletion?.name ?? "Trip")?",
+            isPresented: Binding(get: { tripPendingDeletion != nil }, set: { if !$0 { tripPendingDeletion = nil } }),
+            presenting: tripPendingDeletion
+        ) { trip in
+            Button("Delete", role: .destructive) {
+                UserAction.start { await viewModel.deleteTrip(trip.id, context: modelContext) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { trip in
+            Text("\"\(trip.name)\" will be deleted. This cannot be undone.")
+        }
+        #endif
     }
 
     private var upcomingTrips: [Trip] {

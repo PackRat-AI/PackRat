@@ -243,7 +243,11 @@ private struct WatchListAddLocationView: View {
                     }
                 }
             }
+            #if os(macOS)
+            .sheetSearchField(text: $viewModel.searchText, prompt: "Search for a location")
+            #else
             .searchable(text: $viewModel.searchText, prompt: "Search for a location")
+            #endif
             .onChange(of: viewModel.searchText) { _, _ in
                 viewModel.onSearchTextChanged()
             }
@@ -257,5 +261,6 @@ private struct WatchListAddLocationView: View {
                 }
             }
         }
+        .formSheetSize(minHeight: 480)
     }
 }
