@@ -523,6 +523,21 @@ export function PackDetailScreen() {
             </View>
           </View>
 
+          {(pack.items?.length ?? 0) > 0 ? (
+            <TouchableOpacity
+              onPress={() =>
+                router.push({ pathname: '/weight-analysis/[id]', params: { id: pack.id } })
+              }
+              className="mb-4 flex-row items-center gap-3 rounded-xl border border-border bg-card px-4 py-3"
+              accessibilityRole="button"
+              testID={testIds.weightAnalysis.packLink}
+            >
+              <Icon name="chart-bar" size={20} color={colors.primary} />
+              <Text className="flex-1 font-medium">{t('weightAnalysis.seeBreakdown')}</Text>
+              <Icon name="chevron-right" size={17} color={colors.grey} />
+            </TouchableOpacity>
+          ) : null}
+
           {pack.tags && pack.tags.length > 0 && (
             <View className="flex-row flex-wrap">
               {pack.tags.map((tag) => (

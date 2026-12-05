@@ -145,7 +145,7 @@ struct CatalogItemDetailView: View {
 
             if !item.productUrl.isEmpty, let url = URL(string: item.productUrl) {
                 Link(destination: url) {
-                    Label("View Product Page", systemImage: "arrow.up.right.square")
+                    Label("Visit Site", systemImage: "arrow.up.right.square")
                         .font(.callout)
                 }
             }
