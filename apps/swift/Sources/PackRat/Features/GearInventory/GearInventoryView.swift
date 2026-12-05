@@ -591,7 +591,7 @@ struct GearInventoryView: View {
         // table they act on rather than drifting over the inspector.
         .searchable(text: $query.searchText, placement: .toolbar, prompt: "Search gear")
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItem {
                 Button { showingAddFlow = true } label: {
                     Label("Add Gear", systemImage: "plus")
                 }
@@ -599,16 +599,29 @@ struct GearInventoryView: View {
                 .help("Add gear (⌘N)")
                 .accessibilityIdentifier("gear_inventory_add")
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button { showingInspector.toggle() } label: {
-                    Label("Inspector", systemImage: "sidebar.trailing")
+            if !showingInspector {
+                ToolbarItem {
+                    Button { showingInspector = true } label: {
+                        Label("Inspector", systemImage: "sidebar.trailing")
+                    }
+                    .help("Show inspector")
                 }
-                .help(showingInspector ? "Hide inspector" : "Show inspector")
             }
         }
+        // The toggle is declared inside the inspector so it sits in the
+        // toolbar section above the inspector (WWDC23 "Inspectors in SwiftUI").
         .inspector(isPresented: $showingInspector) {
             NavigationStack { inspector }
                 .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
+                .toolbar {
+                    ToolbarItem { Spacer() }
+                    ToolbarItem {
+                        Button { showingInspector.toggle() } label: {
+                            Label("Inspector", systemImage: "sidebar.trailing")
+                        }
+                        .help("Hide inspector")
+                    }
+                }
         }
     }
 
