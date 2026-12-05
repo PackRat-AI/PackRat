@@ -1,13 +1,7 @@
 import { use$ } from '@legendapp/state/react';
 
 import { packsStore } from 'expo-app/features/packs/store';
-import type { PackInStore } from '../types';
-
-const getPackTime = (pack: PackInStore) => {
-  if (pack.localCreatedAt) return new Date(pack.localCreatedAt).getTime();
-  if (pack.createdAt) return new Date(pack.createdAt).getTime();
-  return 0;
-};
+import { packLastEditedTime } from '../utils/packLastEdited';
 
 export function usePacks() {
   const packs = use$(() => {
@@ -15,7 +9,7 @@ export function usePacks() {
 
     return packsArray
       .filter((pack) => pack.deleted === false)
-      .sort((a, b) => getPackTime(b) - getPackTime(a));
+      .sort((a, b) => packLastEditedTime(b) - packLastEditedTime(a));
   });
 
   return packs;
