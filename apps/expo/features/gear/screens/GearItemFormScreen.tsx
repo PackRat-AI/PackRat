@@ -169,22 +169,17 @@ export function GearItemFormScreen() {
     }
   };
 
-  const increaseOwned = async () => {
+  const increaseOwned = () => {
     if (!owned) return;
-    setSaving(true);
-    try {
-      const quantity = owned.quantity + draft.quantity;
-      await mutations.update({ id: owned.id, body: { quantity } });
-      queueSnackbar({
-        scope: 'gear',
-        message: t('gear.form.quantityIncreased', { count: quantity, name: owned.name }),
-      });
-      finishAdd();
-    } catch (err) {
+    const quantity = owned.quantity + draft.quantity;
+    mutations.update({ id: owned.id, body: { quantity } }).catch((err) => {
       Sentry.captureException(err, { tags: { feature: 'gearInventory', action: 'increaseOwned' } });
-      setError(t('gear.form.saveFailed'));
-      setSaving(false);
-    }
+    });
+    queueSnackbar({
+      scope: 'gear',
+      message: t('gear.form.quantityIncreased', { count: quantity, name: owned.name }),
+    });
+    finishAdd();
   };
 
   const save = async () => {
@@ -218,13 +213,16 @@ export function GearItemFormScreen() {
         image,
         catalogItemId: draft.catalogItemId,
       };
-      if (isEdit && params.id) {
-        await mutations.update({ id: params.id, body: fields });
-        router.back();
-      } else {
-        await mutations.create({ id: newGearId(), ...fields });
-        finishAdd();
-      }
+      // The cache takes the change at once, so the dialog closes without waiting on the network.
+      const saved =
+        isEdit && params.id
+          ? mutations.update({ id: params.id, body: fields })
+          : mutations.create({ id: newGearId(), ...fields });
+      saved.catch((err) => {
+        Sentry.captureException(err, { tags: { feature: 'gearInventory', action: 'save' } });
+      });
+      if (isEdit) router.back();
+      else finishAdd();
     } catch (err) {
       Sentry.captureException(err, { tags: { feature: 'gearInventory', action: 'save' } });
       setError(t('gear.form.saveFailed'));
@@ -279,7 +277,7 @@ export function GearItemFormScreen() {
                   </Button>
                   <Button
                     variant="filled"
-                    onPress={() => void increaseOwned()}
+                    onPress={increaseOwned}
                     disabled={saving}
                     testID={testIds.gear.formIncreaseQuantity}
                   >

@@ -72,12 +72,9 @@ export function ShoppingItemDetailScreen() {
   };
 
   const togglePurchased = async () => {
-    try {
-      await mutations.setPurchased({ id: item.id, purchased: !purchased });
-    } catch (error) {
-      failed('setPurchased', error);
-      return;
-    }
+    mutations
+      .setPurchased({ id: item.id, purchased: !purchased })
+      .catch((error) => failed('setPurchased', error));
     if (purchased) return;
     const result = await snackbarRef.current?.show({
       message: t(gearEnabled ? 'shoppingList.purchasedDone' : 'shoppingList.purchasedDoneNoGear', {
@@ -94,20 +91,17 @@ export function ShoppingItemDetailScreen() {
 
   const remove = async () => {
     const snapshot = item;
+    queueSnackbar({
+      scope: 'shoppingList',
+      message: t('shoppingList.deleted', { name: snapshot.name }),
+      actionLabel: t('shoppingList.undo'),
+      onAction: () => mutations.restore([snapshot]),
+      failureMessage: t('shoppingList.actionFailed'),
+    });
     router.back();
-    try {
-      await mutations.remove([snapshot.id]);
-      queueSnackbar({
-        scope: 'shoppingList',
-        message: t('shoppingList.deleted', { name: snapshot.name }),
-        actionLabel: t('shoppingList.undo'),
-        onAction: () => mutations.restore([snapshot]),
-        failureMessage: t('shoppingList.actionFailed'),
-      });
-    } catch (error) {
+    mutations.remove([snapshot.id]).catch((error) => {
       Sentry.captureException(error, { tags: { feature: 'shoppingList', action: 'delete' } });
-      queueSnackbar({ scope: 'shoppingList', message: t('shoppingList.actionFailed') });
-    }
+    });
   };
 
   const facts = [

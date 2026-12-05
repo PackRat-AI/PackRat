@@ -109,7 +109,6 @@ export function ShoppingItemFormScreen() {
   const [initialised, setInitialised] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const packSheetRef = useRef<BottomSheetModal>(null);
   const packName = use$(() => (draft.packId ? packsStore[draft.packId]?.name.get() : undefined));
 
@@ -150,13 +149,12 @@ export function ShoppingItemFormScreen() {
     else router.back();
   };
 
-  const save = async () => {
+  const save = () => {
     if (!draft.name.trim()) {
       setShowErrors(true);
       return;
     }
     setSaving(true);
-    setError(null);
     const fields = {
       name: draft.name.trim(),
       brand: draft.brand.trim() || null,
@@ -171,22 +169,21 @@ export function ShoppingItemFormScreen() {
       weightUnit: draft.weightUnit,
       catalogItemId: draft.catalogItemId,
     };
-    try {
-      if (isEdit && params.id) {
-        await mutations.update({ id: params.id, body: fields });
-      } else {
-        await mutations.create({ id: newShoppingItemId(), ...fields });
-        queueSnackbar({
-          scope: 'shoppingList',
-          message: t('shoppingList.addedToList', { name: fields.name }),
-        });
-      }
-      finish();
-    } catch (err) {
+    // The cache takes the change at once, so the dialog closes without waiting on the network.
+    const saved =
+      isEdit && params.id
+        ? mutations.update({ id: params.id, body: fields })
+        : mutations.create({ id: newShoppingItemId(), ...fields });
+    saved.catch((err) => {
       Sentry.captureException(err, { tags: { feature: 'shoppingList', action: 'save' } });
-      setError(t('shoppingList.form.saveFailed'));
-      setSaving(false);
+    });
+    if (!isEdit) {
+      queueSnackbar({
+        scope: 'shoppingList',
+        message: t('shoppingList.addedToList', { name: fields.name }),
+      });
     }
+    finish();
   };
 
   const loading = !initialised && (catalogLoading || (isEdit && !data));
@@ -214,11 +211,6 @@ export function ShoppingItemFormScreen() {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
           >
-            {error ? (
-              <Text variant="subhead" className="px-4 pt-3 text-destructive">
-                {error}
-              </Text>
-            ) : null}
             {draft.image ? (
               <View className="items-center pt-4">
                 <CatalogItemImage imageUrl={draft.image} className="h-32 w-32 rounded-xl" />

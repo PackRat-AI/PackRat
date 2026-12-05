@@ -98,12 +98,9 @@ export function ShoppingListScreen() {
 
   const toggle = async (item: ShoppingListItem) => {
     const purchasing = !item.purchasedAt;
-    try {
-      await mutations.setPurchased({ id: item.id, purchased: purchasing });
-    } catch (error) {
-      failed('setPurchased', error);
-      return;
-    }
+    mutations
+      .setPurchased({ id: item.id, purchased: purchasing })
+      .catch((error) => failed('setPurchased', error));
     if (!purchasing) return;
     const result = await snackbarRef.current?.show({
       message: t(gearEnabled ? 'shoppingList.purchasedDone' : 'shoppingList.purchasedDoneNoGear', {
@@ -120,12 +117,9 @@ export function ShoppingListScreen() {
 
   const clearPurchased = async () => {
     const items = purchased;
-    try {
-      await mutations.remove(items.map((item) => item.id));
-    } catch (error) {
-      failed('clearPurchased', error);
-      return;
-    }
+    mutations
+      .remove(items.map((item) => item.id))
+      .catch((error) => failed('clearPurchased', error));
     const result = await snackbarRef.current?.show({
       message: t('shoppingList.clearedPurchased', { count: items.length }),
       actionLabel: t('shoppingList.undo'),

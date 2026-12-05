@@ -2807,7 +2807,6 @@
       "noPack": "No pack",
       "notes": "Notes",
       "nameRequired": "Give this item a name.",
-      "saveFailed": "This item wasn't saved. Check your connection and try again.",
       "choosePack": "Choose a pack"
     },
     "search": {

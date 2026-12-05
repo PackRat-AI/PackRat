@@ -71,9 +71,13 @@ export function useAddCatalogItemToPack() {
       let gearItemId = input.ownedGear?.id;
       let createdGearId: string | undefined;
       if (!gearItemId && input.addToGear) {
-        try {
-          const created = await gear.create({
-            id: newGearId(),
+        const id = newGearId();
+        gearItemId = id;
+        createdGearId = id;
+        // Not awaited: the cache holds the new gear at once and the request runs behind it.
+        gear
+          .create({
+            id,
             name: catalogItem.name,
             brand: catalogItem.brand,
             category: input.category.trim() || defaultCategory(catalogItem.categories) || null,
@@ -82,16 +86,13 @@ export function useAddCatalogItemToPack() {
             quantity: 1,
             image: catalogItem.images?.[0] ?? null,
             catalogItemId: catalogItem.id,
+          })
+          .catch((error) => {
+            Sentry.captureException(error, {
+              tags: { feature: 'catalog', action: 'addToPackCreateGear' },
+              extra: { catalogItemId: catalogItem.id },
+            });
           });
-          gearItemId = created.id;
-          createdGearId = created.id;
-        } catch (error) {
-          // The pack entry still goes in; it is linked to the inventory the next time it syncs.
-          Sentry.captureException(error, {
-            tags: { feature: 'catalog', action: 'addToPackCreateGear' },
-            extra: { catalogItemId: catalogItem.id },
-          });
-        }
       }
 
       const image = await cacheCatalogItemImage(catalogItem.images?.[0]);

@@ -75,12 +75,8 @@ export function GearItemDetailScreen() {
 
   const toggleRetired = async () => {
     const status = retired ? 'active' : 'retired';
-    try {
-      await mutations.update({ id: item.id, body: { status } });
-    } catch (error) {
-      fail('status', error);
-      return;
-    }
+    // The cache changes at once; the banner does not wait on the network.
+    mutations.update({ id: item.id, body: { status } }).catch((error) => fail('status', error));
     const result = await snackbarRef.current?.show({
       message: t(retired ? 'gear.restoredDone' : 'gear.retiredDone', { count: 1, name: item.name }),
       actionLabel: t('gear.undo'),
@@ -94,20 +90,17 @@ export function GearItemDetailScreen() {
 
   const remove = async () => {
     const snapshot = item;
+    queueSnackbar({
+      scope: 'gear',
+      message: t('gear.deleted', { count: 1, name: snapshot.name }),
+      actionLabel: t('gear.undo'),
+      onAction: () => mutations.restore([snapshot]),
+      failureMessage: t('gear.actionFailed'),
+    });
     router.back();
-    try {
-      await mutations.remove([snapshot.id]);
-      queueSnackbar({
-        scope: 'gear',
-        message: t('gear.deleted', { count: 1, name: snapshot.name }),
-        actionLabel: t('gear.undo'),
-        onAction: () => mutations.restore([snapshot]),
-        failureMessage: t('gear.actionFailed'),
-      });
-    } catch (error) {
+    mutations.remove([snapshot.id]).catch((error) => {
       Sentry.captureException(error, { tags: { feature: 'gearInventory', action: 'delete' } });
-      queueSnackbar({ scope: 'gear', message: t('gear.actionFailed') });
-    }
+    });
   };
 
   const addToPack = async (pack: PickedPack) => {
