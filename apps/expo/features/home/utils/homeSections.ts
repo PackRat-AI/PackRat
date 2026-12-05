@@ -35,20 +35,21 @@ export function buildHomeSections(flags: HomeFeatureFlags): HomeSection[] {
     {
       id: 'plan',
       rows: [
-        HomeRowId.MyPacks,
-        HomeRowId.Weather,
         ...(flags.enableTrips ? [HomeRowId.Trips] : []),
+        HomeRowId.Weather,
+        HomeRowId.SeasonSuggestions,
+        ...(flags.enableOfflineMaps ? [HomeRowId.OfflineMaps] : []),
         HomeRowId.AskPackRatAi,
       ],
     },
     {
       id: 'organize',
       rows: [
-        HomeRowId.GearInventory,
-        HomeRowId.SeasonSuggestions,
-        ...(flags.enablePackTemplates ? [HomeRowId.PackTemplates] : []),
-        ...(flags.enableShoppingList ? [HomeRowId.ShoppingList] : []),
+        HomeRowId.MyPacks,
         ...(flags.enableSharedPacks ? [HomeRowId.SharedPacks] : []),
+        ...(flags.enablePackTemplates ? [HomeRowId.PackTemplates] : []),
+        HomeRowId.GearInventory,
+        ...(flags.enableShoppingList ? [HomeRowId.ShoppingList] : []),
       ],
     },
     {
@@ -57,7 +58,6 @@ export function buildHomeSections(flags: HomeFeatureFlags): HomeSection[] {
         HomeRowId.Guides,
         HomeRowId.Catalog,
         ...(flags.enableFeed ? [HomeRowId.Feed] : []),
-        ...(flags.enableOfflineMaps ? [HomeRowId.OfflineMaps] : []),
         ...(flags.enableWildlifeIdentification ? [HomeRowId.Wildlife] : []),
       ],
     },

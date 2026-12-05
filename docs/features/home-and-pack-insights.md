@@ -4,7 +4,7 @@ Home is a clean starting point into every part of the app; each pack explains wh
 
 ## The model in one paragraph
 
-Home is a starting point, not a report. It greets the user and lists every part of the app in three plain groups: Plan, Organize and Explore. Each row carries a one-line status, so counts like packs, upcoming trips and gear items are visible without a separate summary. Detailed numbers live with the thing they describe. A pack's weight breakdown sits inside that pack, and upcoming and past trips sit inside Trips. Nothing on Home is a dead end: every card and row opens the screen that owns it.
+Home is a starting point, not a report. It greets the user and lists every part of the app in three plain groups: Plan, Organize and Explore. Each row carries a one-line status, so counts like packs, upcoming trips and gear items are visible without a separate summary. Detailed numbers live with the thing they describe. A pack's weight breakdown sits inside that pack, and upcoming and past trips sit inside Trips. Nothing on Home is a dead end: every row opens the screen that owns it.
 
 ## Greeting
 
@@ -14,9 +14,9 @@ The top of Home greets the user by first name with the time of day ("Good mornin
 
 The rest of Home is three titled groups of rows. Each row has a coloured icon, a name, a one-line status and a chevron.
 
-- **Plan:** My Packs (pack count), Weather (current conditions, with an unread dot when an alert has arrived), Trips (upcoming count), PackRat AI.
-- **Organize:** Gear Inventory (item count), Season Suggestions, Pack Templates, Shopping List, Shared Packs.
-- **Explore:** Guides, Catalog, Community Feed, Offline Maps, Wildlife ID.
+- **Plan:** Trips (upcoming count), Weather (current conditions, with an unread dot when an alert has arrived), Season Suggestions, Offline Maps, PackRat AI.
+- **Organize:** My Packs (pack count), Shared Packs, Pack Templates, Gear Inventory (item count), Shopping List.
+- **Explore:** Guides, Catalog, Community Feed, Wildlife ID.
 
 A row appears only for a feature that is open to the user. Searching Home filters these rows by name and description, and shows a no-results message when nothing matches.
 

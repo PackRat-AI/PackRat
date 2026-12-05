@@ -27,17 +27,17 @@ describe('buildHomeSections', () => {
 
   it('shows only the always-on rows when every flag is off', () => {
     expect(buildHomeSections(allOff).map((s) => s.rows)).toEqual([
-      ['my-packs', 'weather', 'ask-packrat-ai'],
-      ['gear-inventory', 'season-suggestions'],
+      ['weather', 'season-suggestions', 'ask-packrat-ai'],
+      ['my-packs', 'gear-inventory'],
       ['guides', 'catalog'],
     ]);
   });
 
   it('adds every gated row when every flag is on', () => {
     expect(buildHomeSections(allOn).map((s) => s.rows)).toEqual([
-      ['my-packs', 'weather', 'trips', 'ask-packrat-ai'],
-      ['gear-inventory', 'season-suggestions', 'pack-templates', 'shopping-list', 'shared-packs'],
-      ['guides', 'catalog', 'feed', 'offline-maps', 'wildlife'],
+      ['trips', 'weather', 'season-suggestions', 'offline-maps', 'ask-packrat-ai'],
+      ['my-packs', 'shared-packs', 'pack-templates', 'gear-inventory', 'shopping-list'],
+      ['guides', 'catalog', 'feed', 'wildlife'],
     ]);
   });
 });
