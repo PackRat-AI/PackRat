@@ -22,6 +22,9 @@ final class FeedViewModel {
     /// The outcome of an action (a failed like, a sent report…) to show in an
     /// alert. Lists stay put; only the alert reports what happened.
     var alert: FeedAlert?
+    /// Posts with a save or unsave in flight. A second tap waits for the first
+    /// to land, so an earlier unsave can't drop a post saved again from Saved.
+    private(set) var savingPostIds: Set<Post.ID> = []
 
     let scope: FeedScope
     weak var linked: FeedViewModel?
@@ -136,6 +139,9 @@ final class FeedViewModel {
     }
 
     func toggleSave(_ post: Post) async {
+        guard !savingPostIds.contains(post.id) else { return }
+        savingPostIds.insert(post.id)
+        defer { savingPostIds.remove(post.id) }
         let wasSaved = post.isSaved
         mutate(post.id) { $0.savedByMe = !wasSaved }
         do {
