@@ -220,3 +220,38 @@ export const CreatePackWeightHistoryBodySchema = z.object({
   weight: z.number(),
   localCreatedAt: z.string().datetime(),
 });
+
+// Shared pack links (`packratai.com/packs/{id}`): what anyone may see of a
+// public pack without signing in. No owner, no item ids, no images or notes.
+export const PublicPackItemSchema = z.object({
+  name: z.string(),
+  weight: z.number(),
+  weightUnit: z.enum(WEIGHT_UNITS),
+  quantity: z.number().int(),
+  worn: z.boolean(),
+  consumable: z.boolean(),
+});
+
+export const PublicPackCategorySchema = z.object({
+  /** `null` for items with no category. */
+  name: z.string().nullable(),
+  totalGrams: z.number(),
+  items: z.array(PublicPackItemSchema),
+});
+
+export const PublicPackSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  category: z.string(),
+  itemCount: z.number().int(),
+  totalGrams: z.number(),
+  baseGrams: z.number(),
+  wornGrams: z.number(),
+  consumableGrams: z.number(),
+  categories: z.array(PublicPackCategorySchema),
+});
+
+export type PublicPackItem = z.infer<typeof PublicPackItemSchema>;
+export type PublicPackCategory = z.infer<typeof PublicPackCategorySchema>;
+export type PublicPack = z.infer<typeof PublicPackSchema>;
