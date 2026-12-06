@@ -27,7 +27,12 @@ import { useMemo, useState } from 'react';
 import { Image, Platform, ScrollView, Share, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AddPackItemActions from '../components/AddPackItemActions';
-import { usePackDetailsFromApi, usePackDetailsFromStore, usePackGapAnalysis } from '../hooks';
+import {
+  PackUnavailableError,
+  usePackDetailsFromApi,
+  usePackDetailsFromStore,
+  usePackGapAnalysis,
+} from '../hooks';
 import { usePackOwnershipCheck } from '../hooks/usePackOwnershipCheck';
 import { packingModeStore } from '../store/packingMode';
 import type { Pack, PackCategory, PackItem } from '../types';
@@ -432,6 +437,26 @@ export function PackDetailScreen() {
       <SafeAreaView className="flex-1 bg-background">
         <View className="flex-1 items-center justify-center p-4">
           <ActivityIndicator />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!isOwnedByUser && error instanceof PackUnavailableError) {
+    return (
+      <SafeAreaView className="flex-1 bg-background">
+        <View
+          className="flex-1 items-center justify-center gap-3 p-8"
+          testID={testIds.packs.unavailableState}
+        >
+          <Icon name="bag-personal-off-outline" size={56} color={colors.grey} />
+          <Text className="text-center text-xl font-medium">{t('packs.unavailableTitle')}</Text>
+          <Text wrap className="text-center text-muted-foreground">
+            {t('packs.unavailableBody')}
+          </Text>
+          <Button variant="tonal" className="mt-2" onPress={router.back}>
+            <Text>Go Back</Text>
+          </Button>
         </View>
       </SafeAreaView>
     );

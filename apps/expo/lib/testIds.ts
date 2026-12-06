@@ -151,6 +151,8 @@ export const testIds = Object.freeze({
 
   // ── Packs ─────────────────────────────────────────────────────────────────
   packs: Object.freeze({
+    sharedSignInBtn: 'packs:shared-sign-in',
+    unavailableState: 'packs:unavailable',
     createBtn: 'create-pack-button', // keep Maestro value
     emptyCreateBtn: 'create-pack-empty-button',
     cancelBtn: 'cancel-pack-form-button', // keep Maestro value
