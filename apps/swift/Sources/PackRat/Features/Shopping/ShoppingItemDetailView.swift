@@ -154,24 +154,11 @@ struct ShoppingItemDetailView: View {
             if productURL != nil || !others.isEmpty {
                 Section("Where to Buy") {
                     if let productURL {
-                        Button { openURL(productURL) } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(product.seller?.trimmedNonEmpty ?? productURL.host() ?? "Retailer")
-                                        .foregroundStyle(.primary)
-                                    Text(product.isInStock ? "In stock" : "Out of stock")
-                                        .font(.caption)
-                                        .foregroundStyle(product.isInStock ? Color.secondary : Color.red)
-                                }
-                                Spacer()
-                                if let price = details.displayPrice {
-                                    Text(price).font(.body.weight(.semibold)).foregroundStyle(.green)
-                                }
-                                Image(systemName: "arrow.up.right.square").foregroundStyle(.tint)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+                        RetailerRow(
+                            seller: product.seller?.trimmedNonEmpty ?? productURL.host() ?? "Retailer",
+                            price: details.displayPrice,
+                            url: productURL
+                        )
                     }
                     ForEach(others, id: \.url) { link in
                         if let url = URL(string: link.url) {

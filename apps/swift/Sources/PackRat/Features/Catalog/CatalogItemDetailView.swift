@@ -428,7 +428,6 @@ struct CatalogItemDetailView: View {
             product.displayWeight(in: weightUnit).trimmedNonEmpty.map { ("Weight", $0, "scalemass") },
             (details?.displayPrice ?? product.displayPrice).map { ("Price", $0, "tag") },
             product.categories?.first.map { ("Category", $0.catalogCategoryDisplayName, "square.grid.2x2") },
-            availabilityText.map { ("Availability", $0, product.isInStock ? "checkmark.circle" : "xmark.circle") },
         ].compactMap { $0 }
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
             ForEach(facts, id: \.0) { title, value, symbol in
@@ -438,7 +437,7 @@ struct CatalogItemDetailView: View {
                         .foregroundStyle(.secondary)
                     Text(value)
                         .font(.headline)
-                        .foregroundStyle(title == "Availability" && !product.isInStock ? .red : .primary)
+                        .foregroundStyle(.primary)
                         .lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -448,15 +447,6 @@ struct CatalogItemDetailView: View {
             }
         }
         .padding(.horizontal)
-    }
-
-    private var availabilityText: String? {
-        switch product.availability {
-        case "in_stock": "In stock"
-        case "out_of_stock": "Out of stock"
-        case "preorder": "Preorder"
-        default: nil
-        }
     }
 
     @ViewBuilder
@@ -511,44 +501,12 @@ struct CatalogItemDetailView: View {
                 sectionTitle("Where to Buy")
                 VStack(spacing: 0) {
                     if let productURL {
-                        Button { openURL(productURL) } label: {
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(product.seller?.trimmedNonEmpty ?? productURL.host() ?? "Retailer")
-                                        .font(.body.weight(.medium))
-                                        .lineLimit(2)
-                                    if let availability = availabilityText {
-                                        Text(availability)
-                                            .font(.caption)
-                                            .foregroundStyle(product.isInStock ? Color.secondary : Color.red)
-                                    }
-                                }
-                                Spacer()
-                                if let price = details?.displayPrice ?? product.displayPrice {
-                                    Text(price).font(.headline).monospacedDigit()
-                                        .lineLimit(1)
-                                        .fixedSize()
-                                        .layoutPriority(1)
-                                }
-                                // A labelled button rather than a bare arrow, which
-                                // next to a price reads as "price going up".
-                                HStack(spacing: 4) {
-                                    Text("Visit Site")
-                                    Image(systemName: "arrow.up.right.square")
-                                }
-                                .font(.subheadline.weight(.semibold))
-                                .lineLimit(1)
-                                .fixedSize()
-                                .layoutPriority(1)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(.tint.opacity(0.12), in: Capsule())
-                                .foregroundStyle(.tint)
-                            }
-                            .padding(14)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+                        RetailerRow(
+                            seller: product.seller?.trimmedNonEmpty ?? productURL.host() ?? "Retailer",
+                            price: details?.displayPrice ?? product.displayPrice,
+                            url: productURL
+                        )
+                        .padding(14)
                         .accessibilityIdentifier("catalog_detail_retailer")
                     }
                     ForEach(links, id: \.url) { link in
