@@ -125,12 +125,12 @@ struct TripsViewModelTests {
         #expect(vm.pastTrips.count == 1)
     }
 
-    @Test("trips without dates fall into past")
-    @MainActor func tripsWithoutDatesAreInPast() {
+    @Test("trips without dates fall into upcoming")
+    @MainActor func tripsWithoutDatesAreUpcoming() {
         let vm = TripsViewModel()
         vm.trips = [mockTrip(id: "1", startDate: nil)]
-        #expect(vm.pastTrips.count == 1)
-        #expect(vm.upcomingTrips.isEmpty)
+        #expect(vm.upcomingTrips.count == 1)
+        #expect(vm.pastTrips.isEmpty)
     }
 
     @Test("filteredTrips searches by location name")
