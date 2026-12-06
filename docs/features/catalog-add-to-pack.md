@@ -12,7 +12,7 @@ The catalog knows what a product is: its name, weight, brand, photo and categori
 
 ## The details
 
-Picking a pack opens the details step. It shows what is being added (photo, name, brand, weight) and which pack it is going into, then:
+Picking a pack opens the details step, titled with the pack's name ("Add to Sierra High Route"). It shows what is being added (photo, name, brand, weight), then:
 
 - **Quantity**: starts at one, with minus and plus buttons; the number can be typed. It never goes below one.
 - **Category**: the group the item sits under in the pack, prefilled from the catalog, with suggestions from the catalog's categories and the groups already used in this pack.

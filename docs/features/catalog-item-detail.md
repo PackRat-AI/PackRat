@@ -12,9 +12,9 @@ From top to bottom:
 
 1. **Photos**: a swipeable gallery. Tapping a photo opens it full screen, with pinch to zoom.
 2. **Name, brand and model**, with the rating and number of reviews.
-3. **Key facts**: weight in the user's units, price, category and availability. Out-of-stock products say so here.
+3. **Key facts**: weight in the user's units, price and category. Stock status is not shown: it comes from a scrape and goes stale.
 4. **Yours**: shown only when it applies, for example "In your gear · In 2 packs" or "On your Shopping List". Each part opens what it refers to.
-5. **Where to buy**: each retailer with its price and stock, cheapest first, opening the product page in the browser.
+5. **Where to buy**: each retailer as a row with a storefront icon, its name, the price under it and an external-link arrow; tapping the row opens the product page in the browser. No stock status and no separate Visit Site button.
 6. **Description**.
 7. **Specifications**: a table of every spec the catalog has, such as materials, dimensions, capacity and temperature rating.
 8. **Variants**: other sizes or colours of the same product, each opening its own page.
