@@ -398,13 +398,13 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
       // Someone else's private pack reads as missing, not forbidden, so a shared
       // link to a pack made private gives nothing away about it.
       if (!pack || (!pack.isPublic && pack.userId !== user.userId)) {
-        throw new NotFoundError('Pack not found');
+        return status(404, { error: 'Pack not found' });
       }
       return PackWithWeightsSchema.parse(computePackWeights({ pack }));
     },
     {
       params: z.object({ packId: z.string() }),
-      response: { 200: 'packs.PackWithWeights' },
+      response: { 200: 'packs.PackWithWeights', 404: 'packs.ErrorResponse' },
       isAuthenticated: true,
       detail: { tags: ['Packs'], summary: 'Get pack by ID', security: [{ bearerAuth: [] }] },
     },
