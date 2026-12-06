@@ -116,7 +116,12 @@ export function CatalogSearchPicker({
     <View className="flex-1">
       <SearchField
         value={query}
-        onChangeText={setQuery}
+        onChangeText={(next) => {
+          // A new search spans the whole catalog, as store search does; a chip tapped after
+          // typing still narrows the results.
+          if (!query.trim() && next.trim()) setCategory(null);
+          setQuery(next);
+        }}
         placeholder={placeholder}
         testID={searchTestID}
       />
