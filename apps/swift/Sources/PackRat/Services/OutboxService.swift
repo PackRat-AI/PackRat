@@ -384,7 +384,7 @@ final class OutboxService {
                 try await packService.deletePack(mutation.entityId)
 
             case (.packItem, .create):
-                let payload: PackItemMutationPayload = try decode(mutation.payload)
+                let payload = try await uploadPendingItemPhoto(of: mutation)
                 guard let packId = mutation.parentId else {
                     return .terminal("Queued pack item has no pack")
                 }
@@ -403,7 +403,7 @@ final class OutboxService {
                     image: payload.image
                 )
             case (.packItem, .update):
-                let payload: PackItemMutationPayload = try decode(mutation.payload)
+                let payload = try await uploadPendingItemPhoto(of: mutation)
                 guard let packId = mutation.parentId else {
                     return .terminal("Queued pack item has no pack")
                 }
@@ -417,7 +417,10 @@ final class OutboxService {
                     category: payload.category,
                     consumable: payload.consumable,
                     worn: payload.worn,
-                    notes: payload.notes
+                    notes: payload.notes,
+                    image: payload.clearsImage == true
+                        ? .remove
+                        : payload.image.map(PackItemPhotoEdit.set) ?? .keep
                 )
             case (.packItem, .delete):
                 guard let packId = mutation.parentId else {
@@ -609,6 +612,19 @@ final class OutboxService {
             mutation.payload = Self.encode(progress)
         }
         payload.photos = sent
+        mutation.payload = Self.encode(payload)
+        return payload
+    }
+
+    /// Uploads a queued item's photo if it is still on the device and writes the
+    /// uploaded name back into the queued payload, so a retry does not upload it
+    /// again. A photo whose file is gone is dropped from the write.
+    private func uploadPendingItemPhoto(of mutation: PendingMutation) async throws -> PackItemMutationPayload {
+        var payload: PackItemMutationPayload = try decode(mutation.payload)
+        guard PendingItemPhotos.isPending(payload.image) else { return payload }
+        payload.image = try await PackItemPhotoUpload.resolve(
+            payload.image, ownerId: payload.photoOwnerId ?? mutation.ownerUserId
+        )
         mutation.payload = Self.encode(payload)
         return payload
     }

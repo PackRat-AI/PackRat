@@ -87,6 +87,18 @@ struct PackItemRow: View {
 
     private var rowContent: some View {
         HStack(spacing: 12) {
+            RemoteImage(url: item.photoReference, contentMode: .fill, cornerRadius: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8).fill(.fill.secondary)
+                    Image(systemName: "backpack")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 40, height: 40)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .accessibilityHidden(true)
+
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.name)
                     .font(.body)

@@ -128,6 +128,11 @@ struct PackItemMutationPayload: Codable, Sendable {
     /// neither field, still decode instead of stranding in the outbox.
     var catalogItemId: Int?
     var image: String?
+    /// True when an edit removed the item's photo, so the replay sends an explicit
+    /// null rather than leaving the server's photo in place.
+    var clearsImage: Bool?
+    /// Whose R2 namespace a photo still on the device uploads into.
+    var photoOwnerId: String?
 
     init(
         name: String,
@@ -139,7 +144,9 @@ struct PackItemMutationPayload: Codable, Sendable {
         worn: Bool,
         notes: String? = nil,
         catalogItemId: Int? = nil,
-        image: String? = nil
+        image: String? = nil,
+        clearsImage: Bool? = nil,
+        photoOwnerId: String? = nil
     ) {
         self.name = name
         self.weight = weight
@@ -151,6 +158,8 @@ struct PackItemMutationPayload: Codable, Sendable {
         self.notes = notes
         self.catalogItemId = catalogItemId
         self.image = image
+        self.clearsImage = clearsImage
+        self.photoOwnerId = photoOwnerId
     }
 }
 

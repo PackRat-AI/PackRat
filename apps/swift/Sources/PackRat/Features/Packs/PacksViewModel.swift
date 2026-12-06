@@ -129,6 +129,7 @@ final class PacksViewModel {
             let fresh = try await service.listPacks(page: 1, limit: pageSize)
             let active = fresh.activePacks
             packs = active
+            PendingItemPhotos.prune(keeping: Set(active.flatMap { $0.items ?? [] }.compactMap(\.image)))
             currentPage = 1
             // Page-size comparison stays on the raw response: filtering shrinks
             // the array, and testing the filtered count would end pagination
@@ -415,12 +416,12 @@ final class PacksViewModel {
 
     func addItem(to packId: String, name: String, weight: Double?, weightUnit: String?,
                  quantity: Int?, category: String?, consumable: Bool, worn: Bool, notes: String?,
-                 catalogItemId: Int? = nil, image: String? = nil,
+                 catalogItemId: Int? = nil, image: String? = nil, userId: String? = nil,
                  context: ModelContext? = nil) async throws {
         let localItem = makeLocalItem(
             packId: packId, name: name, weight: weight, weightUnit: weightUnit,
             quantity: quantity, category: category, consumable: consumable, worn: worn, notes: notes,
-            catalogItemId: catalogItemId, image: image
+            catalogItemId: catalogItemId, image: image, userId: userId
         )
         // A create carries the complete record: the API requires a weight, so a
         // name-only item queues as weighing nothing rather than leaving it out.
@@ -428,7 +429,7 @@ final class PacksViewModel {
             name: name, weight: weight ?? 0, weightUnit: weightUnit ?? WeightUnit.g.rawValue,
             quantity: quantity ?? 1,
             category: category, consumable: consumable, worn: worn, notes: notes,
-            catalogItemId: catalogItemId, image: image
+            catalogItemId: catalogItemId, image: image, photoOwnerId: userId
         )
         func queueCreate() {
             outbox.enqueue(
@@ -444,11 +445,15 @@ final class PacksViewModel {
         let item: PackItem
         if canUseRemotePersonalStore {
             do {
+                // A photo saved on the device uploads first; without signal the
+                // whole create queues with the photo still on disk.
+                let sentImage = try await PackItemPhotoUpload.resolve(image, ownerId: userId)
                 item = try await service.addItem(
                     to: packId, id: localItem.id, name: name, weight: weight, weightUnit: weightUnit,
                     quantity: quantity, category: category, consumable: consumable, worn: worn, notes: notes,
-                    catalogItemId: catalogItemId, image: image
+                    catalogItemId: catalogItemId, image: sentImage
                 )
+                if sentImage != image { PendingItemPhotos.remove(image) }
             } catch {
                 item = localItem
                 queueCreate()
@@ -553,10 +558,16 @@ final class PacksViewModel {
     func updateItem(_ itemId: String, in packId: String, name: String, weight: Double?,
                     weightUnit: String?, quantity: Int?, category: String?,
                     consumable: Bool, worn: Bool, notes: String?,
+                    image photoEdit: PackItemPhotoEdit = .keep, userId: String? = nil,
                     context: ModelContext? = nil) async throws {
         if let packIdx = packs.firstIndex(where: { $0.id == packId }),
            let itemIdx = packs[packIdx].items?.firstIndex(where: { $0.id == itemId }) {
             let current = packs[packIdx].items?[itemIdx]
+            let image: String? = switch photoEdit {
+            case .keep: current?.image
+            case .set(let value): value
+            case .remove: nil
+            }
             let localUpdated = makeLocalItem(
                 id: itemId,
                 packId: packId,
@@ -572,7 +583,8 @@ final class PacksViewModel {
                 // defaults them to nil, so without this an edit to a
                 // catalog-added item erases its catalog link and image.
                 catalogItemId: current?.catalogItemId,
-                image: current?.image
+                image: image,
+                userId: current?.userId ?? userId
             )
             let payload = PackItemMutationPayload(
                 name: name,
@@ -584,7 +596,9 @@ final class PacksViewModel {
                 worn: worn,
                 notes: notes ?? current?.notes,
                 catalogItemId: current?.catalogItemId,
-                image: current?.image
+                image: image,
+                clearsImage: photoEdit == .remove,
+                photoOwnerId: current?.userId ?? userId
             )
             func queueUpdate() {
                 outbox.enqueue(
@@ -600,10 +614,17 @@ final class PacksViewModel {
             let updated: PackItem
             if canUseRemotePersonalStore {
                 do {
+                    var sentEdit = photoEdit
+                    if case .set(let value) = photoEdit {
+                        let sent = try await PackItemPhotoUpload.resolve(value, ownerId: current?.userId ?? userId)
+                        sentEdit = sent.map(PackItemPhotoEdit.set) ?? .remove
+                    }
                     updated = try await service.updateItem(
                         itemId, in: packId, name: name, weight: weight, weightUnit: weightUnit,
-                        quantity: quantity, category: category, consumable: consumable, worn: worn, notes: notes
+                        quantity: quantity, category: category, consumable: consumable, worn: worn, notes: notes,
+                        image: sentEdit
                     )
+                    if sentEdit != photoEdit, case .set(let value) = photoEdit { PendingItemPhotos.remove(value) }
                 } catch {
                     updated = localUpdated
                     queueUpdate()
@@ -676,7 +697,8 @@ final class PacksViewModel {
         worn: Bool,
         notes: String?,
         catalogItemId: Int? = nil,
-        image: String? = nil
+        image: String? = nil,
+        userId: String? = nil
     ) -> PackItem {
         let now = Date.iso8601Now()
         return PackItem(
@@ -693,7 +715,7 @@ final class PacksViewModel {
             image: image,
             notes: notes,
             catalogItemId: catalogItemId,
-            userId: nil,
+            userId: userId,
             deleted: false,
             isAIGenerated: false,
             templateItemId: nil,

@@ -172,7 +172,7 @@ struct PackItemDetailView: View {
                 .fill(.fill.secondary)
                 .frame(width: 72, height: 72)
 
-            if let image = item.image, let url = URL(string: image) {
+            if let url = APIClient.resolvedImageURL(item.photoReference) {
                 LazyImage(url: url) { state in
                     if let image = state.image {
                         image.resizable().scaledToFill()

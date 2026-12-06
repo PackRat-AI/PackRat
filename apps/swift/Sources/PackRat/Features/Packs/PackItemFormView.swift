@@ -1,5 +1,6 @@
-import SwiftUI
+import PhotosUI
 import SwiftData
+import SwiftUI
 
 struct PackItemFormView: View {
     let packId: String
@@ -8,6 +9,7 @@ struct PackItemFormView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Environment(AuthManager.self) private var authManager
 
     @State private var name = ""
     @State private var weightText = ""
@@ -19,6 +21,14 @@ struct PackItemFormView: View {
     @State private var notes = ""
     @State private var isLoading = false
     @State private var error: String?
+    /// The photo as saved on the item. Cleared by Remove Photo; replaced by a pick.
+    @State private var savedPhoto: String?
+    @State private var removedPhoto = false
+    @State private var pickedPhoto: FeedPhotoProcessing.Prepared?
+    @State private var photoPickerItem: PhotosPickerItem?
+    @State private var showingPhotoLibrary = false
+    @State private var showingCamera = false
+    @State private var showingFileImporter = false
     @FocusState private var isInputFocused: Bool
 
     private var isEditing: Bool { existingItem != nil }
@@ -47,12 +57,36 @@ struct PackItemFormView: View {
                     }
                 }
                 .onAppear { prefill() }
+                .photosPicker(isPresented: $showingPhotoLibrary, selection: $photoPickerItem, matching: .images)
+                .onChange(of: photoPickerItem) { _, item in
+                    guard let item else { return }
+                    Task { await importPicked(item) }
+                }
+                #if os(iOS)
+                .fullScreenCover(isPresented: $showingCamera) {
+                    WildlifeCameraView(
+                        onCapture: { data in
+                            showingCamera = false
+                            usePhoto(data)
+                        },
+                        onCancel: { showingCamera = false }
+                    )
+                    .ignoresSafeArea()
+                }
+                #endif
+                #if os(macOS)
+                .finderPhotoImport(isPresented: $showingFileImporter) { datas in
+                    if let data = datas.first { usePhoto(data) }
+                }
+                #endif
         }
         .formSheetSize(minWidth: 540, minHeight: 560)
     }
 
     private var formContent: some View {
         Form {
+            photoSection
+
             Section("Item") {
                 TextField("Name", text: $name)
                     .textContentType(.name)
@@ -128,6 +162,92 @@ struct PackItemFormView: View {
         .keyboardDoneButton(isFocused: $isInputFocused)
     }
 
+    private var hasPhoto: Bool { pickedPhoto != nil || savedPhoto != nil }
+
+    private var photoSection: some View {
+        Section {
+            HStack(spacing: 16) {
+                photoThumbnail
+                    .frame(width: 72, height: 72)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .accessibilityHidden(true)
+
+                Menu {
+                    Button("Choose from Library", systemImage: "photo.on.rectangle") {
+                        showingPhotoLibrary = true
+                    }
+                    #if os(iOS)
+                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                        Button("Take Photo", systemImage: "camera") { showingCamera = true }
+                    }
+                    #elseif os(macOS)
+                    Button("Choose File…", systemImage: "folder") { showingFileImporter = true }
+                    #endif
+                    if hasPhoto {
+                        Divider()
+                        Button("Remove Photo", systemImage: "trash", role: .destructive) {
+                            pickedPhoto = nil
+                            savedPhoto = nil
+                            removedPhoto = true
+                        }
+                    }
+                } label: {
+                    Label(hasPhoto ? "Change Photo" : "Add Photo", systemImage: "camera")
+                }
+                .fixedSize()
+                .accessibilityIdentifier("pack_item_photo")
+
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var photoThumbnail: some View {
+        if let pickedPhoto {
+            Image(decorative: pickedPhoto.preview, scale: 1)
+                .resizable()
+                .scaledToFill()
+        } else {
+            RemoteImage(url: savedPhoto, contentMode: .fill) {
+                ZStack {
+                    Rectangle().fill(.fill.secondary)
+                    Image(systemName: "photo")
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func importPicked(_ item: PhotosPickerItem) async {
+        defer { photoPickerItem = nil }
+        guard let data = try? await item.loadTransferable(type: Data.self) else {
+            error = "That photo couldn't be added. It may still be downloading from iCloud."
+            return
+        }
+        usePhoto(data)
+    }
+
+    private func usePhoto(_ data: Data) {
+        guard let prepared = FeedPhotoProcessing.prepare(data) else {
+            error = "That file isn't a photo PackRat can open."
+            return
+        }
+        error = nil
+        pickedPhoto = prepared
+    }
+
+    /// Keeps a newly picked photo on the device and says what the save does to
+    /// the item's photo. The upload happens with the save when there is signal,
+    /// or later from the outbox when there is not.
+    private func resolvePhotoEdit() throws -> PackItemPhotoEdit {
+        if let pickedPhoto {
+            return .set(try PendingItemPhotos.save(pickedPhoto.jpeg))
+        }
+        return removedPhoto ? .remove : .keep
+    }
+
     private func prefill() {
         guard let item = existingItem else { return }
         name = item.name
@@ -138,6 +258,7 @@ struct PackItemFormView: View {
         consumable = item.consumable
         worn = item.worn
         notes = item.notes ?? ""
+        savedPhoto = item.photoReference
     }
 
     private func submit() {
@@ -148,6 +269,8 @@ struct PackItemFormView: View {
         UserAction.start {
             defer { isLoading = false }
             do {
+                let photoEdit = try resolvePhotoEdit()
+                let userId = authManager.currentUser?.id
                 if let item = existingItem {
                     try await viewModel.updateItem(
                         item.id, in: packId,
@@ -157,9 +280,11 @@ struct PackItemFormView: View {
                         category: category.isEmpty ? nil : category,
                         consumable: consumable, worn: worn,
                         notes: notes.isEmpty ? nil : notes,
+                        image: photoEdit, userId: userId,
                         context: modelContext
                     )
                 } else {
+                    let image: String? = if case .set(let value) = photoEdit { value } else { nil }
                     try await viewModel.addItem(
                         to: packId,
                         name: name, weight: weight,
@@ -168,6 +293,7 @@ struct PackItemFormView: View {
                         category: category.isEmpty ? nil : category,
                         consumable: consumable, worn: worn,
                         notes: notes.isEmpty ? nil : notes,
+                        image: image, userId: userId,
                         context: modelContext
                     )
                 }
