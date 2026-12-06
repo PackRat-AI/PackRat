@@ -1,7 +1,5 @@
 import type { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
-import { Ionicons } from '@expo/vector-icons';
 import { use$ } from '@legendapp/state/react';
-import { Button } from '@packrat/ui/src/button';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { Snackbar, type SnackbarHandle } from '@packrat/ui/src/snackbar';
 import { Text } from '@packrat/ui/src/text';
@@ -61,12 +59,18 @@ import type { CatalogItem } from '../types';
 import { defaultCategory, packsHoldingCatalogItem } from '../utils/addToPack';
 
 function VariantRow({ variant }: { variant: CatalogItem }) {
-  const { t } = useTranslation();
   const { colors } = useColorScheme();
   const { unit, convertWeight } = useWeightUnit();
   const label = [variant.size, variant.color].filter(Boolean).join(' · ');
+  const url = variant.productUrl;
   return (
-    <View className="flex-row items-center justify-between border-b border-border py-3">
+    <Pressable
+      onPress={url ? () => void Linking.openURL(url) : undefined}
+      disabled={!url}
+      accessibilityRole={url ? 'link' : undefined}
+      android_ripple={{ color: colors.grey5 }}
+      className="flex-row items-center justify-between border-b border-border py-3"
+    >
       <CatalogItemImage
         imageUrl={variant.images?.[0]}
         className="h-12 w-12 rounded-lg shrink-0 mr-3"
@@ -87,36 +91,10 @@ function VariantRow({ variant }: { variant: CatalogItem }) {
               {unit}
             </Text>
           )}
-          {variant.availability && (
-            <View className="flex-row items-center gap-0.5">
-              <Ionicons
-                name={
-                  variant.availability === 'in_stock'
-                    ? 'checkmark-circle-outline'
-                    : 'close-circle-outline'
-                }
-                size={12}
-                color={variant.availability === 'in_stock' ? colors.green : colors.destructive}
-              />
-              <Text className="text-xs text-muted-foreground">
-                {variant.availability === 'in_stock'
-                  ? t('catalog.inStock')
-                  : t('catalog.outOfStock')}
-              </Text>
-            </View>
-          )}
         </View>
       </View>
-      {variant.productUrl ? (
-        <Pressable
-          onPress={() => Linking.openURL(variant.productUrl as string)}
-          className="ml-3 flex-row items-center gap-1 rounded-md border border-border px-3 py-1.5"
-        >
-          <Text className="text-xs text-foreground">{t('catalog.viewOnRetailerSite')}</Text>
-          <Icon name="open-in-new" size={11} color={colors.foreground} />
-        </Pressable>
-      ) : null}
-    </View>
+      {url ? <Icon name="open-in-new" size={20} color={colors.grey} /> : null}
+    </Pressable>
   );
 }
 
@@ -459,35 +437,6 @@ export function CatalogItemDetailScreen() {
             )}
           </View>
 
-          {item.availability && (
-            <View className="mb-4 flex-row items-center">
-              <Ionicons
-                name={
-                  item.availability === 'in_stock'
-                    ? 'checkmark-circle-outline'
-                    : item.availability === 'out_of_stock'
-                      ? 'close-circle-outline'
-                      : 'time-outline'
-                }
-                size={16}
-                color={
-                  item.availability === 'in_stock'
-                    ? '#22c55e' // green
-                    : item.availability === 'out_of_stock'
-                      ? '#ef4444' // red
-                      : '#f59e0b' // amber for preorder
-                }
-              />
-              <Text className="ml-1 text-sm text-foreground">
-                {item.availability === 'in_stock'
-                  ? t('catalog.inStock')
-                  : item.availability === 'out_of_stock'
-                    ? t('catalog.outOfStock')
-                    : t('catalog.preorder')}
-              </Text>
-            </View>
-          )}
-
           {/* Yours: the user's own relationship to this product. */}
           {hasYours ? (
             <View className="mb-4 gap-2">
@@ -553,38 +502,10 @@ export function CatalogItemDetailScreen() {
                 inset={false}
                 icon="storefront-outline"
                 title={item.seller || item.brand || t('catalog.sellerFallback')}
-                subtitle={
-                  item.availability === 'in_stock'
-                    ? t('catalog.inStock')
-                    : item.availability === 'out_of_stock'
-                      ? t('catalog.outOfStock')
-                      : item.availability === 'preorder'
-                        ? t('catalog.preorder')
-                        : null
-                }
-                trailing={
-                  <View className="flex-row items-center gap-3">
-                    {item.price != null ? (
-                      <Text
-                        variant="body"
-                        numberOfLines={1}
-                        className="font-semibold"
-                        style={{ fontVariant: ['tabular-nums'] }}
-                      >
-                        {formatPrice(item.price, item.currency)}
-                      </Text>
-                    ) : null}
-                    <Button
-                      variant="tonal"
-                      className="gap-2 pl-6 pr-4"
-                      onPress={() => void Linking.openURL(item.productUrl)}
-                      testID={testIds.catalog.viewRetailerBtn}
-                    >
-                      <Text numberOfLines={1}>{t('catalog.visitSite')}</Text>
-                      <Icon name="open-in-new" size={18} color={colors.secondaryForeground} />
-                    </Button>
-                  </View>
-                }
+                subtitle={item.price != null ? formatPrice(item.price, item.currency) : undefined}
+                trailing={<Icon name="open-in-new" size={20} color={colors.grey} />}
+                onPress={() => void Linking.openURL(item.productUrl)}
+                testID={testIds.catalog.viewRetailerBtn}
               />
             </View>
           ) : null}
