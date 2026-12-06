@@ -1338,9 +1338,9 @@
     "undo": "Undo",
     "details": {
       "title": "Add to Pack",
+      "titleForPack": "Add to {{pack}}",
       "add": "Add",
       "close": "Close",
-      "goingInto": "Going into {{pack}}",
       "alreadyInPackTitle": "Already in this pack",
       "alreadyInPackBody_one": "{{pack}} has {{count}} of these.",
       "alreadyInPackBody_other": "{{pack}} has {{count}} of these.",

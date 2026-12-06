@@ -116,7 +116,11 @@ export function AddCatalogItemDetailsScreen() {
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <FullScreenDialogHeader
-        title={t('catalog.details.title')}
+        title={
+          packName
+            ? t('catalog.details.titleForPack', { pack: packName })
+            : t('catalog.details.title')
+        }
         onClose={() => router.back()}
         onSave={() => void submit(!!duplicate && !separate)}
         canSave={canAdd && !adding}
@@ -192,9 +196,6 @@ export function AddCatalogItemDetailsScreen() {
             </Text>
             <Text variant="subhead" className="text-muted-foreground" numberOfLines={1}>
               {[catalogItem.brand, weight].filter(Boolean).join(' · ')}
-            </Text>
-            <Text variant="footnote" className="text-primary" numberOfLines={1}>
-              {t('catalog.details.goingInto', { pack: packName })}
             </Text>
           </View>
         </View>
