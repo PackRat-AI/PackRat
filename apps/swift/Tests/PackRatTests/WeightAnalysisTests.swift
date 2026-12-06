@@ -113,3 +113,40 @@ struct WeightAnalysisTests {
         #expect(analysis.heaviestItems.isEmpty)
     }
 }
+
+@Suite("Pack derived weights")
+struct PackDerivedWeightTests {
+    private func item(_ id: String, grams: Double, worn: Bool = false, consumable: Bool = false,
+                      deleted: Bool = false) -> PackItem {
+        PackItem(id: id, packId: "p1", name: id, description: nil, weight: grams, weightUnit: .g,
+                 quantity: 1, category: nil, consumable: consumable, worn: worn, image: nil,
+                 notes: nil, catalogItemId: nil, userId: nil, deleted: deleted, isAIGenerated: nil,
+                 templateItemId: nil, createdAt: nil, updatedAt: nil)
+    }
+
+    private func pack(items: [PackItem]?, worn: Double? = nil, consumable: Double? = nil) -> Pack {
+        Pack(id: "p1", userId: nil, name: "P", description: nil, category: nil, isPublic: false,
+             image: nil, tags: nil, templateId: nil, deleted: false, isAIGenerated: nil, items: items,
+             totalWeight: nil, baseWeight: nil, wornWeight: worn, consumableWeight: consumable,
+             createdAt: nil, updatedAt: nil)
+    }
+
+    @Test("worn and consumable come from the items when the API leaves them out")
+    func derivesFromItems() {
+        let p = pack(items: [
+            item("base", grams: 1000),
+            item("shoes", grams: 620, worn: true),
+            item("food", grams: 3400, consumable: true),
+            item("gone", grams: 500, worn: true, deleted: true),
+        ])
+        #expect(p.derivedWornWeight == 620)
+        #expect(p.derivedConsumableWeight == 3400)
+    }
+
+    @Test("falls back to the stored values when the pack has no items loaded")
+    func fallsBackWithoutItems() {
+        let p = pack(items: nil, worn: 196, consumable: 1360)
+        #expect(p.derivedWornWeight == 196)
+        #expect(p.derivedConsumableWeight == 1360)
+    }
+}

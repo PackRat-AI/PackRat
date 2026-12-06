@@ -680,8 +680,8 @@ struct PackDetailView: View {
             // the live pack no longer has (empty list next to a non-zero total).
             weightCard("Total", value: currentPack.totalWeight, color: .blue)
             weightCard("Base", value: currentPack.baseWeight, color: .green)
-            weightCard("Worn", value: currentPack.wornWeight, color: .orange)
-            weightCard("Consumable", value: currentPack.consumableWeight, color: .purple)
+            weightCard("Worn", value: currentPack.derivedWornWeight, color: .orange)
+            weightCard("Consumable", value: currentPack.derivedConsumableWeight, color: .purple)
         }
     }
 
