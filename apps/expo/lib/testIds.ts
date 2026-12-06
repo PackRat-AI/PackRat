@@ -20,6 +20,23 @@
  *   page.getByTestId(testIds.packs.nameInput)
  */
 export const testIds = Object.freeze({
+  weightAnalysis: Object.freeze({
+    screen: 'weight-analysis:screen',
+    empty: 'weight-analysis:empty',
+    baseWeight: 'weight-analysis:base-weight',
+    classChip: 'weight-analysis:class-chip',
+    includeToggle: 'weight-analysis:include-toggle',
+    categoryRow: (name: string) => `weight-analysis:category-${name}`,
+    heaviestRow: (id: string) => `weight-analysis:heaviest-${id}`,
+    categoryScreen: 'weight-analysis:category-screen',
+    packLink: 'weight-analysis:pack-link',
+  }),
+  home: Object.freeze({
+    greeting: 'home:greeting',
+    statsLine: 'home:stats-line',
+    section: (id: string) => `home:section-${id}`,
+    row: (id: string) => `home:row-${id}`,
+  }),
   // ── Re-auth (sign in to sync) ─────────────────────────────────────────────
   reauth: Object.freeze({
     sheet: 'reauth:sheet',
@@ -187,7 +204,6 @@ export const testIds = Object.freeze({
   tripStats: Object.freeze({
     screen: 'trip-stats:screen',
     profileRow: 'trip-stats:profile-row',
-    dashboardTile: 'trip-stats:dashboard-tile',
     emptyPlanTripBtn: 'trip-stats:empty-plan-trip',
     addGoalBtn: 'trip-stats:add-goal',
     setGoalBtn: 'trip-stats:set-goal',
@@ -295,6 +311,8 @@ export const testIds = Object.freeze({
   trips: Object.freeze({
     createBtn: 'create-trip-button', // keep Maestro value
     emptyCreateBtn: 'create-trip-empty-button',
+    statsBtn: 'trips:stats-button',
+    trailConditionsBtn: 'trips:trail-conditions-button',
     cancelBtn: 'cancel-trip-form-button', // keep Maestro value
     trailButton: 'trip-trail-button',
     nameInput: 'trips:name-input',
@@ -315,6 +333,8 @@ export const testIds = Object.freeze({
     listItem: (id: string | number) => `trips:list-item-${id}`,
     newTrailReportLabel: (id: string) => `trips:new-trail-report-${id}`,
     weatherAlertLabel: (id: string) => `trips:weather-alert-${id}`,
+    upcomingStatus: (id: string) => `trips:upcoming-status-${id}`,
+    timingSegments: 'trips:timing-segments',
     weatherSection: 'trips:weather-section',
     weatherBeyondRange: 'trips:weather-beyond-range',
     weatherPartial: 'trips:weather-partial',
@@ -422,6 +442,7 @@ export const testIds = Object.freeze({
     contactsAddBtn: 'safety:contacts-add',
     contactsAddEmptyBtn: 'safety:contacts-add-empty',
     contactRow: (id: string) => `safety:contact-row-${id}`,
+    contactWaiting: (id: string) => `safety:contact-waiting-${id}`,
     contactPickBtn: 'safety:contact-pick',
     contactNameInput: 'safety:contact-name',
     contactEmailInput: 'safety:contact-email',

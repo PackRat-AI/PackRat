@@ -231,11 +231,90 @@
     "home": "Home",
     "feed": "Feed"
   },
-  "dashboard": {
-    "title": "Dashboard",
-    "searchPlaceholder": "Search dashboard",
-    "noResults": "No matching tiles found",
-    "tryDifferent": "Try different keywords or clear your search"
+  "weightAnalysis": {
+    "title": "Weight Analysis",
+    "baseWeight": "Base weight",
+    "worn": "Worn",
+    "consumable": "Consumable",
+    "total": "Total",
+    "class": {
+      "superUltralight": "Super ultralight",
+      "ultralight": "Ultralight",
+      "lightweight": "Lightweight",
+      "traditional": "Traditional"
+    },
+    "classInfoTitle": "Base weight classes",
+    "classInfoLb": "Base weight is everything you carry except worn items, food, water and fuel. Super ultralight is under 5 lb, ultralight is under 10 lb, lightweight is under 20 lb, and anything heavier is traditional.",
+    "classInfoKg": "Base weight is everything you carry except worn items, food, water and fuel. Super ultralight is under 2.3 kg, ultralight is under 4.5 kg, lightweight is under 9 kg, and anything heavier is traditional.",
+    "classInfoHint": "Explains the base weight classes.",
+    "byCategory": "By category",
+    "includeWornAndConsumable": "Include worn and consumable items",
+    "noBaseGear": "Every item in this pack is worn or consumable. Turn on Include worn and consumable items to see them.",
+    "other": "Other",
+    "uncategorized": "Uncategorized",
+    "heaviestItems": "Heaviest items",
+    "quantityInCategory": "×{{quantity}} · {{category}}",
+    "emptyTitle": "No items yet",
+    "emptyBody": "Add items to this pack to see where its weight comes from.",
+    "addItem": "Add item",
+    "loadError": "This pack couldn't be loaded. Check your connection and try again.",
+    "categoryEmpty": "This category has no items.",
+    "seeBreakdown": "Weight analysis"
+  },
+  "home": {
+    "greeting": {
+      "morning": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening"
+    },
+    "greetingWithName": "{{greeting}}, {{name}}",
+    "subtitle": "Here's your outdoor dashboard.",
+    "statsLine": {
+      "thisYear": "{{trips}} this year",
+      "allTime": "{{trips}} so far",
+      "withDistance": "{{summary}} · {{distance}}",
+      "a11y": "Trip Stats: {{label}}"
+    },
+    "openProfile": "Open your profile",
+    "sections": {
+      "plan": "Plan",
+      "organize": "Organize",
+      "explore": "Explore"
+    },
+    "myPacks": "My Packs",
+    "noPacksYet": "No packs yet",
+    "packCount_one": "{{count}} pack",
+    "packCount_other": "{{count}} packs",
+    "noUpcomingTrips": "Nothing planned",
+    "upcomingCount_one": "{{count}} upcoming",
+    "upcomingCount_other": "{{count}} upcoming",
+    "catalogStatus": "Browse gear",
+    "seasonSuggestions": "Season Suggestions",
+    "packTemplates": "Pack Templates",
+    "shoppingList": "Shopping List",
+    "sharedPacks": "Shared Packs",
+    "guides": "Guides",
+    "offlineMaps": "Offline Maps",
+    "searchPlaceholder": "Search PackRat",
+    "searchHint": "Type to find a feature.",
+    "noResults": "Nothing matches that search.",
+    "tryDifferent": "Try a different word.",
+    "rowSubtitles": {
+      "weather": "Forecasts and alerts",
+      "ai": "Ask about gear and trips",
+      "seasonSuggestions": "Packing ideas for the season",
+      "shoppingList": "Gear to buy",
+      "sharedPacks": "Packs shared with you",
+      "guides": "Gear and packing articles",
+      "feed": "Posts and trip reports",
+      "offlineMaps": "Maps for no signal",
+      "wildlife": "Identify plants and animals",
+      "trailConditions": "Community reports"
+    },
+    "templateCount_one": "{{count}} template",
+    "templateCount_other": "{{count}} templates",
+    "itemCount_one": "{{count}} item",
+    "itemCount_other": "{{count}} items"
   },
   "packs": {
     "currentPack": "Current Pack",
@@ -458,8 +537,6 @@
     "emptyBody": "Once a trip's end date passes, it counts here: nights out, days outdoors, the places you've been and the gear that came along.",
     "planTrip": "Plan a Trip",
     "addGoal": "Add goal",
-    "tileThisYear": "{{trips}} this year",
-    "tileAllTime": "{{trips}}",
     "countTrips_one": "{{count}} trip",
     "countTrips_other": "{{count}} trips",
     "countNights_one": "{{count}} night",
@@ -1034,6 +1111,12 @@
     "inDays_other": "In {{count}} days",
     "planATrip": "Plan a Trip",
     "noUpcomingTripsDesc": "You have no trips scheduled. Plan your next adventure and it will appear here.",
+    "upcoming": "Upcoming",
+    "past": "Past",
+    "underway": "Underway",
+    "packedCount": "{{packed}} of {{total}} packed",
+    "noPastTrips": "No past trips yet.",
+    "noPastTripsDesc": "Trips move here once they end.",
     "reminders": {
       "title": "Trip Reminders",
       "leavesToday": "Leaves today",
@@ -1807,7 +1890,6 @@
   "trailConditions": {
     "title": "Trail Conditions",
     "newTrailReport": "New trail report",
-    "subtitle": "Current trail conditions from recent hiker reports",
     "report": "Report",
     "reportCondition": "Report Condition",
     "reportButton": "+ Report",
@@ -2228,8 +2310,7 @@
       "remove": "Remove",
       "removeTitle": "Remove {{name}}?",
       "removeMessage": "They won't hear about any of your future trips.",
-      "removeFailed": "We couldn't remove this contact",
-      "checkConnection": "Check your connection and try again."
+      "waiting": "This contact syncs when you have signal."
     },
     "form": {
       "newTitle": "New contact",
@@ -2242,8 +2323,7 @@
       "default": "Default contact",
       "defaultHint": "Default contacts are already selected each time you start a trip.",
       "contactsDenied": "To choose someone from your contacts, allow PackRat to see them in Settings. You can also type their details in yourself.",
-      "pickedNoEmail": "That contact doesn't have an email address. Add one below so they can get your updates.",
-      "saveFailed": "We couldn't save this contact. Check your connection and try again."
+      "pickedNoEmail": "That contact doesn't have an email address. Add one below so they can get your updates."
     },
     "start": {
       "ready": "Ready to head out?",

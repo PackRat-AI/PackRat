@@ -178,6 +178,7 @@ struct PlacesListView: View {
                 Text("A trip counts in every country and state its location or route passes through. States and provinces are listed for the United States, Canada and Australia.")
             }
         }
+        .macReadableList()
         .overlay {
             if places.isEmpty {
                 ContentUnavailableView(
@@ -299,6 +300,7 @@ struct PlaceDetailView: View {
                 }
             }
         }
+        .macReadableList()
         .navigationTitle(country.map { "\($0.flag.map { "\($0) " } ?? "")\($0.name)" } ?? region?.name ?? "Place")
         .accessibilityIdentifier("place_detail")
     }
@@ -459,6 +461,7 @@ struct IdleGearListView: View {
                 Text("Based on the packs linked to your trips. Food and other consumables aren't counted.")
             }
         }
+        .macReadableList()
         .overlay {
             if gear.isEmpty {
                 ContentUnavailableView(

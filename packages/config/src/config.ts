@@ -1,7 +1,5 @@
 import { isObject } from '@packrat/guards';
 
-const GAP_PREFIX = 'gap ';
-
 const FeatureFlag = Object.freeze({
   EnableOAuth: 'enableOAuth',
   EnableTrips: 'enableTrips',
@@ -27,38 +25,6 @@ const FeatureFlag = Object.freeze({
   EnableTripWeather: 'enableTripWeather',
   EnableOfflineMaps: 'enableOfflineMaps',
   EnableIntroScreens: 'enableIntroScreens',
-});
-
-const DashboardTileId = Object.freeze({
-  CurrentPack: 'current-pack',
-  RecentPacks: 'recent-packs',
-  SeasonSuggestions: 'season-suggestions',
-  AskPackRatAi: 'ask-packrat-ai',
-  ReportedAiContent: 'reported-ai-content',
-  AiPacks: 'ai-packs',
-  PackStats: 'pack-stats',
-  WeightAnalysis: 'weight-analysis',
-  PackCategories: 'pack-categories',
-  UpcomingTrips: 'upcoming-trips',
-  TripStats: 'trip-stats',
-  TrailConditions: 'trail-conditions',
-  OfflineMaps: 'offline-maps',
-  Weather: 'weather',
-  GearInventory: 'gear-inventory',
-  ShoppingList: 'shopping-list',
-  SharedPacks: 'shared-packs',
-  PackTemplates: 'pack-templates',
-  Feed: 'feed',
-  Guides: 'guides',
-  Wildlife: 'wildlife',
-});
-
-const DashboardLayoutId = Object.freeze({
-  Gap1: `${GAP_PREFIX}1`,
-  Gap15: `${GAP_PREFIX}1.5`,
-  Gap2: `${GAP_PREFIX}2`,
-  Gap3: `${GAP_PREFIX}3`,
-  Gap4: `${GAP_PREFIX}4`,
 });
 
 function deepFreeze<T>(value: T): Readonly<T> {
@@ -100,46 +66,8 @@ const APP_CONFIG_SOURCE = {
     [FeatureFlag.EnableOfflineMaps]: false,
     [FeatureFlag.EnableIntroScreens]: false,
   },
-  dashboard: {
-    gapPrefix: GAP_PREFIX,
-    strings: {
-      searchPlaceholder: 'Search...',
-      resultSingular: 'result',
-      resultPlural: 'results',
-    },
-    layout: {
-      base: [
-        DashboardTileId.CurrentPack,
-        DashboardTileId.Weather,
-        DashboardTileId.RecentPacks,
-        DashboardTileId.SeasonSuggestions,
-        DashboardLayoutId.Gap1,
-        DashboardTileId.AskPackRatAi,
-        DashboardTileId.ReportedAiContent,
-        DashboardTileId.AiPacks,
-        DashboardLayoutId.Gap15,
-        DashboardTileId.PackStats,
-        DashboardTileId.WeightAnalysis,
-        DashboardTileId.PackCategories,
-      ],
-      gearSection: [DashboardLayoutId.Gap3, DashboardTileId.GearInventory],
-      footerSection: [DashboardLayoutId.Gap4, DashboardTileId.Guides],
-      conditional: {
-        tripsOrTrailSpacer: DashboardLayoutId.Gap2,
-        trips: DashboardTileId.UpcomingTrips,
-        tripStats: DashboardTileId.TripStats,
-        trailConditions: DashboardTileId.TrailConditions,
-        offlineMaps: DashboardTileId.OfflineMaps,
-        shoppingList: DashboardTileId.ShoppingList,
-        sharedPacks: DashboardTileId.SharedPacks,
-        packTemplates: DashboardTileId.PackTemplates,
-        feed: DashboardTileId.Feed,
-        wildlife: DashboardTileId.Wildlife,
-      },
-    },
-  },
 } as const;
 
 const APP_CONFIG = deepFreeze(APP_CONFIG_SOURCE);
 
-export { APP_CONFIG, DashboardLayoutId, DashboardTileId, FeatureFlag };
+export { APP_CONFIG, FeatureFlag };

@@ -318,6 +318,13 @@ struct PostCommentsView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    #if os(macOS)
+                    // Return sends, as in Messages; Option-Return starts a new line.
+                    .onSubmit {
+                        guard !trimmedDraft.isEmpty, !isSending, draft.count <= 1000 else { return }
+                        UserAction.start { await submit() }
+                    }
+                    #endif
                     .accessibilityIdentifier("feed_comment_field")
 
                 Button {

@@ -342,12 +342,15 @@ private struct AppNavigationContent: View {
             .frame(minWidth: 480, idealWidth: 540, minHeight: 560, idealHeight: 680)
             #endif
         }
+        #if os(iOS)
+        // On Mac the View menu's Search… owns ⌘F.
         .background {
             Button("") { state.isGlobalSearchPresented.toggle() }
                 .keyboardShortcut("f", modifiers: .command)
                 .frame(width: 0, height: 0)
                 .hidden()
         }
+        #endif
         .focusedSceneValue(\.globalSearchAction, $state.isGlobalSearchPresented)
         #if os(iOS)
         .watchCompanionSync(appState)

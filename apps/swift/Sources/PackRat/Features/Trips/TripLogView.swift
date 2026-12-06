@@ -148,7 +148,7 @@ private struct ActivityChips: View {
     let activities: [TripActivity]
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
             HStack(spacing: 6) {
                 ForEach(activities) { activity in
                     Label(activity.label, systemImage: activity.symbol)
@@ -168,6 +168,12 @@ private struct ActivityChips: View {
 /// Fills a trip log by hand, from a GPS track file, or both: a track sets the
 /// distance, climbing and route, and any figure can still be corrected.
 struct TripLogEditor: View {
+    #if os(macOS)
+    private static let drawVerb = "click"
+    #else
+    private static let drawVerb = "tap"
+    #endif
+
     let trip: Trip
     let viewModel: TripsViewModel
 
@@ -249,7 +255,7 @@ struct TripLogEditor: View {
                 } header: {
                     Text("Route")
                 } footer: {
-                    Text("Export a GPX file from your watch, Strava, AllTrails, Gaia GPS or another app. PackRat reads the distance, climbing and route from it. Or tap out the way you went on the map.")
+                    Text("Export a GPX file from your watch, Strava, AllTrails, Gaia GPS or another app. PackRat reads the distance, climbing and route from it. Or \(Self.drawVerb) out the way you went on the map.")
                 }
 
                 Section {

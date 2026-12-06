@@ -239,6 +239,7 @@ struct PostCard: View {
                     .symbolEffect(.bounce, value: post.isSaved)
             }
             .buttonStyle(.plain)
+            .disabled(viewModel.savingPostIds.contains(post.id))
             .accessibilityLabel(post.isSaved ? "Remove from Saved" : "Save")
             .accessibilityIdentifier("feed_save_button_\(post.id)")
         }

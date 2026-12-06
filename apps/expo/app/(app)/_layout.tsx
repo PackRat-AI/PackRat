@@ -171,30 +171,6 @@ export default function AppLayout() {
             headerShown: false,
           }}
         />
-
-        <Stack.Screen
-          name="current-pack/[id]"
-          options={{
-            headerShown: false,
-            presentation: 'modal',
-            animation: 'slide_from_bottom',
-          }}
-        />
-        <Stack.Screen name="upcoming-trips" />
-        <Stack.Screen
-          name="recent-packs"
-          options={{
-            presentation: 'modal',
-            animation: 'slide_from_bottom',
-          }}
-        />
-        <Stack.Screen
-          name="pack-stats/[id]"
-          options={{
-            presentation: 'modal',
-            animation: 'slide_from_bottom',
-          }}
-        />
         {/* Trip Stats and safety check-in editors are Material full-screen dialogs: they rise from
             the bottom and close with an X, not a back arrow. */}
         {[
@@ -222,13 +198,13 @@ export default function AppLayout() {
           />
         ))}
         <Stack.Screen
-          name="weight-analysis/[id]"
+          name="weight-analysis/[id]/index"
           options={{
             presentation: 'card',
           }}
         />
         <Stack.Screen
-          name="pack-categories/[id]"
+          name="weight-analysis/[id]/category"
           options={{
             presentation: 'card',
           }}

@@ -26,6 +26,18 @@ extension View {
     }
 }
 
+extension View {
+    /// The same field stacked above the content instead of inset into its
+    /// safe area. A page pushed inside a Mac sheet counts a top inset twice,
+    /// leaving a blank band between the field and the list.
+    func pushedSheetSearchField(text: Binding<String>, prompt: String, focusOnAppear: Bool = true) -> some View {
+        VStack(spacing: 0) {
+            SheetSearchField(text: text, prompt: prompt, focusOnAppear: focusOnAppear, onActivate: nil, onSubmit: nil)
+            self.frame(maxHeight: .infinity)
+        }
+    }
+}
+
 private struct SheetSearchField: View {
     @Binding var text: String
     let prompt: String
