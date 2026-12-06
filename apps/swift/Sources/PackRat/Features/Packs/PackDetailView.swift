@@ -62,6 +62,12 @@ struct PackDetailView: View {
 
     private var items: [PackItem] { currentPack.activeItems }
 
+    /// Someone else's pack — opened from Explore or a shared link — is never in
+    /// the user's own list. It can be browsed, weighed and shared, not changed.
+    private var isOwnPack: Bool {
+        viewModel.packs.contains { $0.id == pack.id }
+    }
+
     /// Items after the packing-mode filter. Outside packing mode this is every
     /// item, so the normal browsing view is unaffected.
     private var visibleItems: [PackItem] {
@@ -164,7 +170,8 @@ struct PackDetailView: View {
                                                 packingStore.toggle(itemId: item.id, in: currentPack.id)
                                             }
                                           )
-                                        : nil
+                                        : nil,
+                                    isEditable: isOwnPack
                                 )
                                 Divider().padding(.leading)
                             }
@@ -173,7 +180,14 @@ struct PackDetailView: View {
                         }
                     }
 
-                    if items.isEmpty {
+                    if items.isEmpty && !isOwnPack {
+                        EmptyStateView(
+                            "No Items",
+                            subtitle: "This pack has no items yet.",
+                            systemImage: "archivebox"
+                        )
+                        .frame(minHeight: 200)
+                    } else if items.isEmpty {
                         // Packing mode gets its own copy: the reason the screen
                         // is empty is different (nothing to check off, rather
                         // than nothing in the pack), and the way out is the same
@@ -224,6 +238,27 @@ struct PackDetailView: View {
                     Button("Done") { exitPackingMode() }
                         .bold()
                         .accessibilityIdentifier("pack_detail_done_packing")
+                }
+            } else if !isOwnPack {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Menu {
+                        Button("Weight Analysis", systemImage: "chart.bar.fill") {
+                            showingWeightAnalysis = true
+                        }
+                        .disabled(items.isEmpty)
+
+                        if currentPack.isPublic == true, let shareURL = packShareURL {
+                            ShareLink(item: shareURL, subject: Text(currentPack.name),
+                                      message: Text("Check out this pack on PackRat")) {
+                                Label("Share", systemImage: "square.and.arrow.up")
+                            }
+                        }
+                    } label: {
+                        Label("More", systemImage: "ellipsis.circle")
+                            .labelStyle(.iconOnly)
+                    }
+                    .accessibilityIdentifier("pack_detail_more_menu")
+                    .accessibilityLabel("More")
                 }
             } else {
                 // One group rather than two separate ToolbarItems — these two
@@ -311,7 +346,9 @@ struct PackDetailView: View {
             PackItemFormView(packId: currentPack.id, viewModel: viewModel, existingItem: item)
         }
         .sheet(item: $detailItem) { item in
-            PackItemDetailView(item: item, packId: currentPack.id, viewModel: viewModel)
+            PackItemDetailView(
+                item: item, packId: currentPack.id, viewModel: viewModel, isEditable: isOwnPack
+            )
         }
         .sheet(isPresented: $showingGapAnalysis) {
             GapAnalysisSheet(
@@ -377,6 +414,7 @@ struct PackDetailView: View {
         // space in the bar.
         .background {
             Button("Add Item Manually") { showingAddItemSheet = true }
+                .disabled(!isOwnPack)
                 .keyboardShortcut("i", modifiers: .command)
                 .frame(width: 0, height: 0)
                 .opacity(0)
@@ -618,7 +656,7 @@ struct PackDetailView: View {
         // packing — rows aren't draggable in that mode, and a stray drop
         // shouldn't recategorize gear mid-checklist.
         .dropDestination(for: String.self) { itemIds, _ in
-            guard !isPackingMode,
+            guard !isPackingMode, isOwnPack,
                   let itemId = itemIds.first,
                   let item = items.first(where: { $0.id == itemId }),
                   item.category != category else { return false }
