@@ -21,7 +21,7 @@ A pack is a list of items. Each item carries the details that matter on the trai
 
 ## Item photos
 
-The photo sits at the top of the form. With no photo, it shows a placeholder and an **Add Photo** button. Tapping it lets the user choose a picture from their photo library, take one with the camera on iPhone, or pick an image file on Mac. Once chosen, the picture appears in the form straight away, and the photo menu offers **Change Photo** and **Remove Photo**. Nothing is saved until the user saves the item, so cancelling the form leaves the old photo in place.
+The photo sits at the top of the form. With no photo, it shows a placeholder and an **Add Photo** menu. The menu lets the user choose a picture from their photo library, take one with the camera on iPhone, or pick an image file on Mac. Once chosen, the picture appears in the form straight away, and the menu becomes **Change Photo**, with **Remove Photo** added. Nothing is saved until the user saves the item, so cancelling the form leaves the old photo in place.
 
 Items added from the gear catalog arrive with the product's photo. The user can replace it with their own or remove it, the same as any other photo.
 
@@ -30,10 +30,12 @@ Large pictures are scaled down before saving, so a photo straight from the camer
 ## Where the photo shows
 
 - **Pack list**: each item row shows a small square thumbnail beside the name. Items with no photo show a neutral gear icon in the same spot, so the list stays aligned.
-- **Item details**: the photo shows large at the top.
-- **Shared packs and templates**: anyone viewing the pack sees the same photos.
+- **Item details**: the photo shows at the top, beside the item's name.
+- **Shared packs**: anyone viewing the pack sees the same photos, on any device.
 
-Photos taken while offline show immediately on the device and finish uploading once the device is back online.
+## Offline
+
+Photos work without signal. A photo added or changed offline shows on the item straight away and stays on the device until there is a connection, then uploads on its own. Removing a photo offline works the same way.
 
 ## What the user controls
 
