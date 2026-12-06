@@ -31,6 +31,7 @@ import { usePackDetailsFromApi, usePackDetailsFromStore, usePackGapAnalysis } fr
 import { usePackOwnershipCheck } from '../hooks/usePackOwnershipCheck';
 import { packingModeStore } from '../store/packingMode';
 import type { Pack, PackCategory, PackItem } from '../types';
+import { packShareUrl } from '../utils/packShareUrl';
 
 export function PackDetailScreen() {
   const { t } = useTranslation();
@@ -301,6 +302,13 @@ export function PackDetailScreen() {
   };
   const handleSharePack = async () => {
     try {
+      // A public pack goes out as its link, which opens the pack in PackRat or
+      // on the web; a private pack has no link, so it goes out as a list.
+      const url = packShareUrl(pack);
+      if (url) {
+        await Share.share({ message: url, url });
+        return;
+      }
       const lines: string[] = [pack.name];
       if (pack.category) lines.push(pack.category);
       if (pack.description) lines.push(`\n${pack.description}`);
