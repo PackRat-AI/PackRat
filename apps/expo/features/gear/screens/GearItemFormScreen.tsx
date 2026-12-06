@@ -214,15 +214,28 @@ export function GearItemFormScreen() {
         catalogItemId: draft.catalogItemId,
       };
       // The cache takes the change at once, so the dialog closes without waiting on the network.
+      const newId = isEdit ? null : newGearId();
       const saved =
         isEdit && params.id
           ? mutations.update({ id: params.id, body: fields })
-          : mutations.create({ id: newGearId(), ...fields });
+          : mutations.create({ id: newId ?? newGearId(), ...fields });
       saved.catch((err) => {
         Sentry.captureException(err, { tags: { feature: 'gearInventory', action: 'save' } });
       });
-      if (isEdit) router.back();
-      else finishAdd();
+      if (isEdit) {
+        router.back();
+        return;
+      }
+      if (newId) {
+        queueSnackbar({
+          scope: 'gear',
+          message: t('gear.form.added', { name: fields.name }),
+          actionLabel: t('gear.undo'),
+          onAction: () => mutations.remove([newId]),
+          failureMessage: t('gear.actionFailed'),
+        });
+      }
+      finishAdd();
     } catch (err) {
       Sentry.captureException(err, { tags: { feature: 'gearInventory', action: 'save' } });
       setError(t('gear.form.saveFailed'));

@@ -2782,6 +2782,7 @@
       "increaseQuantity": "Increase Quantity",
       "addSeparately": "Add Separately",
       "quantityIncreased": "You now have {{count}} of {{name}}.",
+      "added": "Added {{name}} to your Gear Inventory.",
       "saveFailed": "Your gear wasn't saved. Check your connection and try again.",
       "photoFailed": "That photo couldn't be added. Try another one.",
       "decrease": "Decrease quantity",
