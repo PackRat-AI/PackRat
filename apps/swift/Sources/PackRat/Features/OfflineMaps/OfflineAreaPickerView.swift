@@ -8,7 +8,8 @@ import SwiftUI
 ///
 /// The visible map is the frame: what the user sees is what gets saved. A
 /// named region instead saves what lies inside its outline, wherever the map
-/// is panned.
+/// is panned; one too large to save whole offers to frame part of it right
+/// here, with its outline left on the map as a guide.
 struct OfflineAreaPickerView: View {
     /// Where the map opens. A trip or trail passes its destination.
     var initialCenter: CLLocationCoordinate2D?
@@ -31,10 +32,13 @@ struct OfflineAreaPickerView: View {
     @State private var estimate: Int64?
     @State private var estimateFailed = false
     @State private var packFit: (fits: Bool, fitsAlone: Bool)?
+    /// What the map shows, kept for a region too so framing part of it starts there.
+    @State private var visibleBounds: OfflineAreaBounds?
+    /// The region is too large, so the user is framing part of it instead.
+    @State private var framingPart = false
     @State private var confirmingCellular = false
-    @State private var areasToFree: [OfflineArea] = []
-    @State private var confirmingFreeSpace = false
-    @State private var overLimit = false
+    /// The place the frame shows, offered as the name until the user types their own.
+    @State private var placeName: String?
 
     init(
         initialCenter: CLLocationCoordinate2D? = nil,
@@ -66,9 +70,12 @@ struct OfflineAreaPickerView: View {
             : .followPuck(zoom: 11))
     }
 
+    /// The region whose outline gets saved; nil once the user frames part of it.
+    private var outline: OfflineNamedRegion? { framingPart ? nil : region }
+
     /// What gets saved: the region's outline, or the visible frame.
     private var rings: [[CLLocationCoordinate2D]] {
-        region?.rings ?? bounds.map { [$0.ring] } ?? []
+        outline?.rings ?? bounds.map { [$0.ring] } ?? []
     }
 
     private var isTooLarge: Bool { packFit?.fitsAlone == false }
@@ -77,8 +84,19 @@ struct OfflineAreaPickerView: View {
 
     private var canSave: Bool {
         bounds != nil && estimate != nil && packFit?.fits == true
-            && !name.trimmingCharacters(in: .whitespaces).isEmpty
     }
+
+    private static let fallbackName = String(localized: "Map Area")
+
+    /// The name saved: what the user typed, else the place in the frame.
+    private var resolvedName: String {
+        let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !typed.isEmpty { return typed }
+        return placeName ?? Self.fallbackName
+    }
+
+    /// A trip, trail or region arrives named; a freely framed area names itself.
+    private var namesItself: Bool { region == nil && suggestedName.isEmpty }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -92,26 +110,29 @@ struct OfflineAreaPickerView: View {
                     if let region {
                         PolygonAnnotationGroup(Array(region.rings.enumerated()), id: \.offset) { _, ring in
                             PolygonAnnotation(polygon: Polygon([ring]))
-                                .fillColor(UIColor.tintColor)
-                                .fillOpacity(0.15)
+                                // Fill opacity dims the outline too, so framing part
+                                // clears the fill colour instead and keeps the outline.
+                                .fillColor(framingPart ? UIColor.clear : UIColor.tintColor)
+                                .fillOpacity(framingPart ? 1 : 0.15)
                                 .fillOutlineColor(UIColor.tintColor)
                         }
                     }
                 }
                 .mapStyle(.outdoors)
                 .onMapIdle { _ in
-                    guard region == nil, let map = proxy.map else { return }
+                    guard let map = proxy.map else { return }
                     let visible = map.coordinateBounds(for: CameraOptions(cameraState: map.cameraState))
-                    bounds = OfflineAreaBounds(
+                    visibleBounds = OfflineAreaBounds(
                         south: visible.southwest.latitude,
                         west: visible.southwest.longitude,
                         north: visible.northeast.latitude,
                         east: visible.northeast.longitude
                     )
+                    if outline == nil { bounds = visibleBounds }
                 }
             }
             .overlay {
-                if region == nil {
+                if outline == nil {
                     RoundedRectangle(cornerRadius: 4)
                         .strokeBorder(Color.accentColor, lineWidth: 3)
                         .allowsHitTesting(false)
@@ -133,7 +154,7 @@ struct OfflineAreaPickerView: View {
                 }
 
                 Section {
-                    TextField("Name", text: $name)
+                    TextField("Name", text: $name, prompt: Text(placeName ?? Self.fallbackName))
                         .accessibilityIdentifier("offline_area_name")
                     LabeledContent("Size") { sizeLabel }
                 } footer: {
@@ -143,7 +164,17 @@ struct OfflineAreaPickerView: View {
                         Text("Your saved maps are at their limit. Delete one you no longer need, or save a smaller area.")
                             .foregroundStyle(.red)
                     } else {
-                        Text(region == nil ? "Everything inside the frame is saved." : "Everything inside the outline is saved.")
+                        Text(outline == nil ? "Everything inside the frame is saved." : "Everything inside the outline is saved.")
+                    }
+                }
+
+                if outline != nil && isTooLarge {
+                    Section {
+                        Button("Choose Part of It", systemImage: "crop") {
+                            framingPart = true
+                            bounds = visibleBounds ?? bounds
+                        }
+                        .accessibilityIdentifier("offline_area_frame_part")
                     }
                 }
             }
@@ -164,8 +195,11 @@ struct OfflineAreaPickerView: View {
                     .accessibilityIdentifier("offline_area_save")
             }
         }
-        .task(id: EstimateKey(bounds: bounds, detail: detail)) {
+        .task(id: EstimateKey(bounds: bounds, detail: detail, framingPart: framingPart)) {
             await refreshEstimate()
+        }
+        .task(id: bounds) {
+            await refreshPlaceName()
         }
         .confirmationDialog(
             "Download over cellular?",
@@ -177,28 +211,14 @@ struct OfflineAreaPickerView: View {
         } message: {
             Text("This map is \(estimate?.fileSizeText ?? "large") and you're not on Wi-Fi.")
         }
-        .alert("Free up space first", isPresented: $confirmingFreeSpace) {
-            Button("Delete and Save", role: .destructive) {
-                for area in areasToFree { store.delete(area) }
-                attemptSave()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This map needs more room than your offline maps limit allows. Deleting \(ListFormatter.localizedString(byJoining: areasToFree.map(\.name))) makes room for it.")
-        }
-        .alert("Over your storage limit", isPresented: $overLimit) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("This map is larger than your offline maps limit. Raise the limit in Offline Maps, or save a smaller area.")
-        }
     }
 
     private var tooLargeMessage: String {
-        switch (region == nil, detail) {
+        switch (outline == nil, detail) {
         case (true, .trail): return "This area is too large to save. Zoom in to frame a smaller area, or choose Standard detail."
         case (true, .standard): return "This area is too large to save. Zoom in to frame a smaller area."
-        case (false, .trail): return "\(name) is too large to save at Trail detail. Choose Standard detail instead."
-        case (false, .standard): return "\(name) is too large to save in one piece. Save the part you need by framing it on the map."
+        case (false, .trail): return "\(name) is too large to save at Trail detail. Choose Standard detail, or save part of it."
+        case (false, .standard): return "\(name) is too large to save in one piece."
         }
     }
 
@@ -212,7 +232,7 @@ struct OfflineAreaPickerView: View {
         } else if estimateFailed {
             Text("Unavailable").foregroundStyle(.secondary)
         } else {
-            ProgressView()
+            ProgressView().inlineSpinnerSize()
         }
     }
 
@@ -240,17 +260,30 @@ struct OfflineAreaPickerView: View {
         }
     }
 
+    private func refreshPlaceName() async {
+        guard namesItself, let bounds else { return }
+        // Let the camera settle, as the estimate does.
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+        let location = CLLocation(
+            latitude: (bounds.south + bounds.north) / 2,
+            longitude: (bounds.west + bounds.east) / 2
+        )
+        let placemark = try? await CLGeocoder().reverseGeocodeLocation(location).first
+        guard !Task.isCancelled else { return }
+        let found = placemark.flatMap {
+            $0.areasOfInterest?.first ?? $0.locality
+                ?? $0.subAdministrativeArea ?? $0.administrativeArea
+        }
+        // Follow the frame until the user names it themselves. A frame with no
+        // place, or a failed lookup, clears the old place rather than keeping it.
+        let followsFrame = name.isEmpty || name == placeName
+        placeName = found
+        if followsFrame { name = found ?? "" }
+    }
+
     private func attemptSave() {
-        guard let estimate else { return }
-        guard let toFree = store.areasToFree(forAdditional: estimate) else {
-            overLimit = true
-            return
-        }
-        guard toFree.isEmpty else {
-            areasToFree = toFree
-            confirmingFreeSpace = true
-            return
-        }
+        guard estimate != nil else { return }
         let onCellular = NetworkMonitor.shared.connectionType == .cellular
         if onCellular && !Defaults[.offlineMapsAllowCellular] {
             confirmingCellular = true
@@ -262,14 +295,14 @@ struct OfflineAreaPickerView: View {
     private func startSave(allowCellular: Bool) {
         guard let bounds else { return }
         store.save(
-            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+            name: resolvedName,
             bounds: bounds,
             detail: detail,
             tripId: tripId,
             tripEndDate: tripEndDate,
             trailId: trailId,
             trailLines: lines,
-            boundary: region?.rings ?? [],
+            boundary: outline?.rings ?? [],
             allowCellular: allowCellular
         )
         if let onSaved { onSaved() } else { dismiss() }
@@ -279,5 +312,6 @@ struct OfflineAreaPickerView: View {
 private struct EstimateKey: Equatable {
     var bounds: OfflineAreaBounds?
     var detail: OfflineDetailLevel
+    var framingPart: Bool
 }
 #endif

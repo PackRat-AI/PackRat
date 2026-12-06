@@ -228,7 +228,7 @@ targets:
     settings:
       base:
         SWIFT_VERSION: "5.9"
-        MARKETING_VERSION: "2.5.0"
+        MARKETING_VERSION: "2.6.0"
         CURRENT_PROJECT_VERSION: "2026081101"
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: 666HGMV2LU
@@ -278,7 +278,7 @@ targets:
     settings:
       base:
         SWIFT_VERSION: "5.9"
-        MARKETING_VERSION: "2.5.0"
+        MARKETING_VERSION: "2.6.0"
         CURRENT_PROJECT_VERSION: "2026081101"
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: 666HGMV2LU
@@ -315,7 +315,7 @@ targets:
     settings:
       base:
         SWIFT_VERSION: "5.9"
-        MARKETING_VERSION: "2.5.0"
+        MARKETING_VERSION: "2.6.0"
         CURRENT_PROJECT_VERSION: "2026081101"
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: 666HGMV2LU
@@ -364,11 +364,20 @@ targets:
         # Sign in with Apple must be available here too, not just on iOS.
         com.apple.developer.applesignin:
           - Default
+        # Weather alert push, as on iOS. macOS spells the key with the
+        # `com.apple.developer.` prefix; same pairing of `development` with
+        # the APNs sandbox, `production` from the store export profile.
+        com.apple.developer.aps-environment: development
         com.apple.security.app-sandbox: YES
         com.apple.security.network.client: YES
+        # Sandboxed Mac apps get no location at all without this; the trail
+        # picker sat on "Finding trails near you" forever.
+        com.apple.security.personal-information.location: YES
     info:
       path: Resources/Info-macOS.plist
       properties:
+        NSLocationUsageDescription: "PackRat uses your location to show the trails around you."
+        NSLocationWhenInUseUsageDescription: "PackRat uses your location to show the trails around you."
         CFBundleDisplayName: $(PACKRAT_DISPLAY_NAME)
         # Literal, not $(PRODUCT_NAME): the target is named PackRat-macOS, and
         # the substituted value put "macOS" into the name Finder and the menu
@@ -423,7 +432,7 @@ targets:
     settings:
       base:
         SWIFT_VERSION: "5.9"
-        MARKETING_VERSION: "2.5.0"
+        MARKETING_VERSION: "2.6.0"
         CURRENT_PROJECT_VERSION: "2026081101"
         # Real distribution signing: the target previously used an ad-hoc
         # identity with no team, which cannot produce a TestFlight build. E2E

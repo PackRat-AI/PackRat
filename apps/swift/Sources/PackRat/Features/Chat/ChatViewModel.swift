@@ -124,14 +124,9 @@ final class ChatViewModel {
         cancelStreaming()
         error = nil
         messages.removeAll()
-        // Re-seed with the scoped greeting so a cleared pack or item chat still
-        // reads as being about that pack or item.
-        messages.append(ChatMessage(
-            role: .assistant,
-            content: context == .general
-                ? "Chat cleared. What can I help you with?"
-                : context.greeting
-        ))
+        // A cleared chat starts over exactly like a new one, with the same
+        // greeting, so a pack or item chat still reads as being about it.
+        messages.append(ChatMessage(role: .assistant, content: context.greeting))
     }
 
     /// Client-executed tools: declared server-side with no `execute`, so the

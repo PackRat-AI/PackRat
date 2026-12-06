@@ -80,18 +80,21 @@ struct ToolInvocationRow: View {
             .background(toolColor.opacity(0.12), in: Circle())
     }
 
+    /// Reads as in progress while the tool runs and as done once it finishes,
+    /// so a row never claims a search that is still going.
     private var toolDisplayName: String {
+        let running = invocation.state == .running
         switch invocation.toolName {
-        case "getWeatherForLocation":   return "Checked weather"
-        case "getCatalogItems":         return "Searched gear catalog"
-        case "catalogVectorSearch":     return "Searched gear database"
-        case "getPackDetails":          return "Looked up pack details"
-        case "getPackItemDetails":      return "Looked up item details"
-        case "listUserPacks":           return "Looked up your packs"
-        case "addItemToPack":           return "Added item to pack"
-        case "searchPackratOutdoorGuidesRAG": return "Searched guides"
-        case "webSearchTool":           return "Searched the web"
-        case "executeSql":              return "Queried database"
+        case "getWeatherForLocation":   return running ? "Checking weather…" : "Checked weather"
+        case "getCatalogItems":         return running ? "Searching gear catalog…" : "Searched gear catalog"
+        case "catalogVectorSearch":     return running ? "Searching gear database…" : "Searched gear database"
+        case "getPackDetails":          return running ? "Looking up pack details…" : "Looked up pack details"
+        case "getPackItemDetails":      return running ? "Looking up item details…" : "Looked up item details"
+        case "listUserPacks":           return running ? "Looking up your packs…" : "Looked up your packs"
+        case "addItemToPack":           return running ? "Adding item to pack…" : "Added item to pack"
+        case "searchPackratOutdoorGuidesRAG": return running ? "Searching guides…" : "Searched guides"
+        case "webSearchTool":           return running ? "Searching the web…" : "Searched the web"
+        case "executeSql":              return running ? "Querying database…" : "Queried database"
         default:                        return invocation.toolName
         }
     }

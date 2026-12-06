@@ -327,7 +327,7 @@ struct PackRatPaywallView: View {
             } label: {
                 ZStack {
                     if phase == .purchasing {
-                        ProgressView().tint(.black)
+                        ProgressView().inlineSpinnerSize().tint(.black)
                     } else {
                         Text(ctaTitle).font(.headline)
                     }

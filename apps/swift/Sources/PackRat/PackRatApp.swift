@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 #if os(macOS)
 import AppKit
+import UserNotifications
 #endif
 
 @main
@@ -9,6 +10,7 @@ struct PackRatApp: App {
     /// Scene id of the primary `WindowGroup`, so the macOS menu commands can
     /// reopen it via `openWindow(id:)` after the last window is closed.
     static let mainWindowSceneID = "main"
+    static let developerWindowSceneID = "developer"
 
     @State private var authManager = AuthManager()
     #if os(macOS)
@@ -39,6 +41,10 @@ struct PackRatApp: App {
         // reopen it after the user closes the last main window (guideline 4).
         WindowGroup(id: PackRatApp.mainWindowSceneID) {
             AuthGateView()
+                #if os(iOS)
+                // Inside `.environment` so the sheet can read the AuthManager.
+                .devSheetOnCornerLongPress()
+                #endif
                 .environment(authManager)
                 .flushesPendingWrites()
                 // Only on the main window. The auxiliary Pack/Trip windows on
@@ -75,11 +81,20 @@ struct PackRatApp: App {
         #endif
 
         #if os(macOS)
+        // Reachable only from the Developer menu, which non-production builds show.
+        Window("Developer", id: PackRatApp.developerWindowSceneID) {
+            DevSheet()
+                .environment(authManager)
+                .frame(minWidth: 420, minHeight: 520)
+        }
+        .defaultSize(width: 480, height: 640)
+
         Settings {
             PreferencesView()
                 .environment(authManager)
                 .providesWeightUnitPreference()
         }
+        .modelContainer(PersistenceController.shared.container)
 
         // These windows host the same detail views as the main window, so they
         // can queue writes on their own. Flush from here too — a standalone
@@ -116,8 +131,9 @@ struct PackRatApp: App {
 }
 
 #if os(macOS)
-final class PackRatMacAppDelegate: NSObject, NSApplicationDelegate {
+final class PackRatMacAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        UNUserNotificationCenter.current().delegate = self
         guard ProcessInfo.processInfo.arguments.contains("--reset-auth") else { return }
 
         NSApp.setActivationPolicy(.regular)
@@ -137,6 +153,35 @@ final class PackRatMacAppDelegate: NSObject, NSApplicationDelegate {
             Self.openMainWindow()
         }
         return true
+    }
+
+    func application(_ application: NSApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        PushRegistrationService.handleDeviceToken(deviceToken)
+    }
+
+    /// Not reported to Sentry, as on iOS: a registration failure (no network,
+    /// unsigned build) only means no push until the next successful attempt.
+    func application(_ application: NSApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {}
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        PushNotificationRouter.foregroundPresentation
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        await PushNotificationRouter.routeTap(response.notification.request.content.userInfo)
+        // With every window closed the app keeps running, and a tap brings it
+        // forward with nothing to show the route in.
+        await MainActor.run {
+            if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
+                Self.openMainWindow()
+            }
+        }
     }
 
     /// SwiftUI installs a responder for `newWindow:` for each `WindowGroup`, so

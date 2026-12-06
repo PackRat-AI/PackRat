@@ -45,6 +45,8 @@ final class AppPreferences: ObservableObject {
 ///    entirely from production builds.
 struct PreferencesView: View {
     @Environment(AuthManager.self) private var authManager
+    /// Re-reads the speaking voice when the user comes back from downloading one.
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("defaultAppWeightUnit") private var defaultAppWeightUnit: AppWeightUnit = .grams
     @AppStorage("preferMetric") private var preferMetric: Bool = true
     @AppStorage("temperatureUnit") private var temperatureUnit: AppPreferences.TemperatureUnit = .fahrenheit
@@ -57,13 +59,16 @@ struct PreferencesView: View {
     @AppStorage(VoiceCommandSettings.offRouteKey) private var guidanceOffRoute = true
     @AppStorage(VoiceCommandSettings.vibrateOnlyKey) private var guidanceVibrateOnly = false
     @AppStorage(VoiceCommandSettings.wakeWordKey) private var wakeWordOn = false
+    @State private var voiceDenied = false
     @AppStorage(VoiceCommandSettings.safetyAlertsSpokenKey) private var safetyAlertsSpoken = true
 
     @State private var showingClearDataConfirm = false
+    #if os(macOS)
+    @State private var settingsTab: SettingsTab = .sync
+    #endif
     /// Owned here, at the screen root, so the paywall presents reliably —
     /// `SubscriptionSettingsSection` only requests it. See `PaywallTrigger`.
     @State private var paywallTrigger = PaywallTrigger()
-    @Environment(\.openURL) private var openURL
     @State private var notificationsEnabled = false
     @State private var notificationAuthStatus: UNAuthorizationStatus = .notDetermined
     @Bindable private var tripReminders = TripReminderSettings.shared
@@ -76,20 +81,48 @@ struct PreferencesView: View {
         #if os(macOS)
         // Fixed-size tabbed layout for the macOS Settings window (Cmd+,). Tab
         // order mirrors the iOS section order.
-        TabView {
+        // Explicit tags: Community and On-device AI come and go, and untagged
+        // tabs are matched by position, so the highlight and the content drift
+        // apart. Each tab sizes the window to its own content, as Mac settings
+        // windows do, instead of one fixed size for every tab.
+        TabView(selection: $settingsTab) {
             syncTab
+                .frame(width: 500, height: 320)
                 .tabItem { Label("Sync", systemImage: "arrow.triangle.2.circlepath") }
+                .tag(SettingsTab.sync)
             unitsTab
+                .frame(width: 500, height: 340)
                 .tabItem { Label("Units", systemImage: "scalemass") }
+                .tag(SettingsTab.units)
+            notificationsTab
+                .frame(width: 500, height: 420)
+                .tabItem { Label("Notifications", systemImage: "bell.badge") }
+                .tag(SettingsTab.notifications)
+            if SafetyCheckInStore.isEnabled {
+                // Shown in place, not behind a link: a navigation stack in a
+                // Settings tab puts its back button in the tab bar.
+                EmergencyContactsView()
+                    .frame(width: 500, height: 420)
+                    .tabItem { Label("Emergency Contacts", systemImage: "shield.lefthalf.filled") }
+                    .tag(SettingsTab.emergencyContacts)
+            }
+            if showsCommunity {
+                communityTab
+                    .frame(width: 500, height: 480)
+                    .tabItem { Label("Community", systemImage: "person.2") }
+                    .tag(SettingsTab.community)
+            }
             advancedTab
+                .frame(width: 500, height: 360)
                 .tabItem { Label("Advanced", systemImage: "wrench.and.screwdriver") }
+                .tag(SettingsTab.advanced)
             if ChatViewModel.isOnDeviceOffered {
                 NavigationStack { OnDeviceAISettingsView() }
+                    .frame(width: 500, height: 420)
                     .tabItem { Label("On-device AI", systemImage: "cpu") }
+                    .tag(SettingsTab.onDeviceAI)
             }
         }
-        .padding(20)
-        .frame(width: 460, height: 360)
         .clearDataConfirmation(isPresented: $showingClearDataConfirm, onConfirm: clearAppData)
         .hostsPaywall(paywallTrigger)
         #else
@@ -145,6 +178,25 @@ struct PreferencesView: View {
     private var unitsTab: some View {
         Form { unitsSection }
             .packRatFormStyle()
+    }
+
+    private var notificationsTab: some View {
+        Form { notificationSection }
+            .packRatFormStyle()
+            .onPermissionChange { await refreshNotificationStatus() }
+            .task { await loadTrailReportNotifications() }
+            .task { await loadTripWeatherAlerts() }
+    }
+
+    /// Shown in place rather than behind a link: a navigation stack in a
+    /// Settings tab puts its back button and title in the tab bar.
+    @ViewBuilder
+    private var communityTab: some View {
+        if FeatureFlagStore.shared.isEnabled("enableFeed") {
+            FeedSettingsView()
+        } else {
+            BlockedPeopleScreen()
+        }
     }
 
     private var advancedTab: some View {
@@ -209,14 +261,9 @@ struct PreferencesView: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    #if os(iOS)
-                    Button("Open Settings") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) {
-                            openURL(url)
-                        }
-                    }
-                    .font(.callout)
-                    #endif
+                    Button("Open Settings") { PermissionSettings.open(.notifications) }
+                        .font(.callout)
+                        .accessibilityIdentifier("settings_notifications_open_settings")
                 }
             } else {
                 Toggle("Push Notifications", isOn: $notificationsEnabled)
@@ -352,9 +399,19 @@ struct PreferencesView: View {
                         .onChange(of: wakeWordOn) { _, on in
                             // Asked for when switched on, not on the trail.
                             if on, VoiceListener.needsPermission {
-                                Task { try? await VoiceListener.requestPermissions() }
+                                Task {
+                                    try? await VoiceListener.requestPermissions()
+                                    voiceDenied = VoiceListener.isDenied
+                                }
                             }
                         }
+                    if wakeWordOn, voiceDenied {
+                        PermissionNotice(
+                            message: "Allow the microphone and speech recognition for PackRat in Settings to use “Hey PackRat”.",
+                            systemImage: "mic.slash.fill"
+                        )
+                        .accessibilityIdentifier("settings_voice_wake_word_denied")
+                    }
                     Toggle("Spoken Answers", isOn: $voiceSpokenAnswers)
                         .accessibilityIdentifier("settings_voice_spoken_answers_toggle")
                     Toggle("Spoken Safety Alerts", isOn: $safetyAlertsSpoken)
@@ -367,13 +424,21 @@ struct PreferencesView: View {
             } footer: {
                 Text(voiceFooter)
             }
+            .onPermissionChange { voiceDenied = VoiceListener.isDenied }
             if voiceCommandsEnabled, voiceSpokenAnswers || safetyAlertsSpoken {
                 Section {
+                    let _ = scenePhase
                     LabeledContent("Speaking Voice", value: VoiceSpeaker.preferredVoice?.name ?? "Default")
                         .accessibilityIdentifier("settings_voice_speaking_voice")
+                    if !VoiceSpeaker.hasNaturalVoice {
+                        Button("Get a More Natural Voice") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                        }
+                        .accessibilityIdentifier("settings_voice_better_voice")
+                    }
                 } footer: {
                     if !VoiceSpeaker.hasNaturalVoice {
-                        Text("For a more natural voice, download an Enhanced or Premium voice in your iPhone's Settings, under Accessibility, then Spoken Content, then Voices.")
+                        Text("In the Settings app, go to Accessibility, then Spoken Content, then Voices, and download an Enhanced or Premium voice.")
                     }
                 }
             }
@@ -419,6 +484,12 @@ struct PreferencesView: View {
 
     // MARK: - Community
 
+    private var showsCommunity: Bool {
+        authManager.isAuthenticated
+            && (FeatureFlagStore.shared.isEnabled("enableFeed")
+                || FeatureFlagStore.shared.isEnabled("enableTrailConditions"))
+    }
+
     /// Feed tagging, notification and blocking controls. Only when the feed is
     /// on and there is an account for them to belong to.
     @ViewBuilder
@@ -462,11 +533,13 @@ struct PreferencesView: View {
 
     private func toggleNotifications(_ enable: Bool) async {
         let center = UNUserNotificationCenter.current()
-        if enable {
-            let status = await center.notificationSettings().authorizationStatus
-            if status == .notDetermined {
-                _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
-            }
+        let status = await center.notificationSettings().authorizationStatus
+        if enable, status == .notDetermined {
+            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+        } else if !enable, status != .notDetermined, status != .denied {
+            // Only the system can revoke permission, so switching off sends the
+            // user there; the switch follows once they come back.
+            PermissionSettings.open(.notifications)
         }
         await refreshNotificationStatus()
     }
@@ -575,6 +648,12 @@ struct PreferencesView: View {
         tripReminders.isEnabled = true
     }
 }
+
+#if os(macOS)
+private enum SettingsTab: Hashable {
+    case sync, units, notifications, emergencyContacts, community, advanced, onDeviceAI
+}
+#endif
 
 private extension View {
     /// Shared confirmation dialog for the destructive "Clear App Data" action.

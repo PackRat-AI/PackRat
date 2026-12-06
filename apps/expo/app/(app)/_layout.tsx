@@ -23,6 +23,11 @@ import { useSafetyCheckInSync } from 'expo-app/features/safety-check-in/hooks/us
 import { useReportOutboxSync } from 'expo-app/features/trail-conditions/hooks/useReportOutboxSync';
 import { useTripReminderSync } from 'expo-app/features/trips/hooks/useTripReminderSync';
 import { getTripDetailOptions } from 'expo-app/features/trips/utils/getTripDetailOptions';
+import {
+  useAssistantCommandsSync,
+  useSafetyAnnouncerSync,
+  useTrackRecorderSync,
+} from 'expo-app/features/voice-commands';
 import { useWeatherAlertRefresh } from 'expo-app/features/weather/hooks/useWeatherAlertRefresh';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import type { TranslationFunction } from 'expo-app/lib/i18n/types';
@@ -48,6 +53,9 @@ export default function AppLayout() {
   useTripReminderSync({ isAuthed: isAuthedValue });
   useSafetyCheckInSync({ isAuthed: isAuthedValue });
   useReportOutboxSync({ isAuthed: isAuthedValue });
+  useTrackRecorderSync({ isAuthed: isAuthedValue });
+  useSafetyAnnouncerSync({ isAuthed: isAuthedValue });
+  useAssistantCommandsSync({ isAuthed: isAuthedValue });
   useOfflineMapsSync();
   const { t } = useTranslation();
   const needsReauth = useAtomValue(needsReauthAtom);
@@ -118,6 +126,10 @@ export default function AppLayout() {
         />
         <Stack.Screen name="offline-maps/index" options={{ title: t('offlineMaps.title') }} />
         <Stack.Screen name="offline-maps/pick" options={OFFLINE_AREA_PICKER_OPTIONS} />
+        <Stack.Screen
+          name="offline-maps/regions"
+          options={{ ...OFFLINE_AREA_PICKER_OPTIONS, title: t('offlineMaps.regionsTitle') }}
+        />
         <Stack.Screen name="offline-maps/[areaId]" options={{ title: '' }} />
         <Stack.Screen name="consent-modal" options={CONSENT_MODAL_OPTIONS} />
         <Stack.Screen
@@ -126,7 +138,8 @@ export default function AppLayout() {
         />
         <Stack.Screen name="pack/[id]/edit" options={getPackEditOptions(t)} />
         <Stack.Screen name="pack/new" options={getPackNewOptions(t)} />
-        <Stack.Screen name="trip/location-search" options={getTripLocationSearchOptions(t)} />
+        <Stack.Screen name="trip/location-search" options={FULL_SCREEN_MAP_OPTIONS} />
+        <Stack.Screen name="trip/[id]/map" options={FULL_SCREEN_MAP_OPTIONS} />
 
         <Stack.Screen
           name="trip/[id]/index"
@@ -391,12 +404,12 @@ const getTripEditOptions = (t: TranslationFunction) =>
     animation: 'slide_from_bottom',
   }) as const;
 
-const getTripLocationSearchOptions = (t: TranslationFunction) =>
-  ({
-    title: t('location.searchLocation'),
-    presentation: 'modal',
-    animation: 'slide_from_bottom',
-  }) as const;
+/** Map screens that draw their own controls over an edge-to-edge map. */
+const FULL_SCREEN_MAP_OPTIONS = {
+  headerShown: false,
+  presentation: 'fullScreenModal',
+  animation: 'slide_from_bottom',
+} as const;
 
 const OFFLINE_AREA_PICKER_OPTIONS = {
   presentation: 'modal',

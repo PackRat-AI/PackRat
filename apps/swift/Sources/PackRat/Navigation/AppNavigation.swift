@@ -103,16 +103,42 @@ private enum PhoneTab: Hashable {
 }
 #endif
 
+/// Owns one `AppState` per window. A `@State` default value is evaluated every
+/// time SwiftUI re-creates the view struct, so `@State var appState = AppState()`
+/// built a throwaway `AppState` on every parent update, and each one's view
+/// models started their launch fetches. On the Mac that flooded the API with
+/// forecast requests and starved everything else (#3013). Creating it once,
+/// on first appearance, keeps construction to one per window.
 struct AppNavigation: View {
+    @State private var appState: AppState?
+
+    var body: some View {
+        if let appState {
+            AppNavigationContent(appState: appState)
+        } else {
+            Color.clear.onAppear { appState = AppState() }
+        }
+    }
+}
+
+private struct AppNavigationContent: View {
     @Environment(AuthManager.self) private var authManager
-    @State private var appState = AppState()
+    let appState: AppState
+
+    init(appState: AppState) {
+        self.appState = appState
+    }
+    @State private var isProfilePresented = false
 
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.modelContext) private var modelContext
     @State private var phoneTab: PhoneTab = .home
     @State private var phoneHomePath: [NavItem] = []
+    #endif
+
+    #if os(iOS) || os(macOS)
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.modelContext) private var modelContext
     // Count, not the rows themselves — the Weather tab badge only needs
     // "how many watched locations currently have an active alert."
     @Query(filter: #Predicate<CachedWeatherAlertState> { $0.hasActiveAlert })
@@ -134,9 +160,7 @@ struct AppNavigation: View {
             .map(\.weatherLocationId)
         return Set(unseenSaved).union(cachedOnly).count
     }
-    #endif
 
-    #if os(iOS)
     /// Changes whenever a trip's reminders would: added, removed, re-dated,
     /// re-linked to another pack, Before-you-go list changed, or switched off.
     private var tripReminderSignature: [String] {
@@ -153,13 +177,13 @@ struct AppNavigation: View {
     }
 
     private func syncTripReminders() {
-        let trips = appState.tripsVM.trips
-        let packs = appState.packsVM.packs
         Task {
             // Throttled per trip, so a sync on every foreground costs nothing
             // until a forecast is an hour old.
-            await TripConditionsStore.shared.refresh(trips: trips)
-            await TripReminderScheduler.sync(trips: trips, packs: packs)
+            await TripConditionsStore.shared.refresh(trips: appState.tripsVM.trips)
+            // Read after the refresh so the trips scheduled are the newest ones,
+            // whichever of two overlapping syncs reaches the scheduler last.
+            await TripReminderScheduler.sync(trips: appState.tripsVM.trips, packs: appState.packsVM.packs)
         }
     }
     #endif
@@ -170,7 +194,7 @@ struct AppNavigation: View {
                 appState.apply(DeepLink.parse(url))
             }
             .modifier(PostLinkPresenter(appState: appState))
-            #if os(iOS)
+            #if os(iOS) || os(macOS)
             // The alert badge has to be right before the user has been
             // anywhere — its whole job is to catch a hazard whose push was
             // missed. Checking here, at the navigation root, means it is
@@ -180,36 +204,59 @@ struct AppNavigation: View {
                 // Rescheduling on background as well as foreground means the
                 // reminders carry the packing progress the user just made.
                 if phase == .active || phase == .background { syncTripReminders() }
+                #if os(iOS)
                 if phase == .background { TripConditionsBackgroundRefresh.schedule() }
+                #endif
                 guard phase == .active else { return }
                 Task { await appState.weatherVM.refreshAlertBadgeState() }
             }
             .task { syncTripReminders() }
+            .onChange(of: tripReminderSignature) { _, _ in syncTripReminders() }
+            #endif
+            #if os(macOS)
+            // A Mac window keeps scenePhase active while another app is in
+            // front, so the hooks above never see the user come back. Coming
+            // back to the app is the Mac's foreground; a long-open app gets
+            // its forecasts from the repeating background refresh.
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                syncTripReminders()
+                Task { await appState.weatherVM.refreshAlertBadgeState() }
+            }
+            .task { TripConditionsBackgroundRefresh.startMacSchedule() }
+            #endif
             #if os(iOS)
             // Map downloads cut off when the app was closed pick up where
             // they stopped.
             .task { if OfflineMapStore.isEnabled { OfflineMapStore.shared.resumeIncomplete() } }
-            #endif
-            .onChange(of: tripReminderSignature) { _, _ in syncTripReminders() }
             // Siri and spoken safety alerts reach the trips from here, with no trip page open.
             .task(id: tripsInProgressSignature) {
                 VoiceCommandHost.shared.attach(appState, modelContext: modelContext)
                 TripSafetyAnnouncer.shared.sync()
             }
-            .onReceive(NotificationCenter.default.publisher(for: .weatherAlertNotificationTapped)) { notification in
-                guard let weatherLocationId = notification.userInfo?["weatherLocationId"] as? Int else { return }
-                appState.apply(.weatherAlert(weatherLocationId: weatherLocationId))
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .feedPostNotificationTapped)) { notification in
-                guard let postId = notification.userInfo?["postId"] as? Int else { return }
-                appState.apply(.post(id: postId))
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .tripReminderNotificationTapped)) { notification in
-                guard let tripId = notification.userInfo?[TripReminderScheduler.tripIdKey] as? String else { return }
-                appState.pendingTrailReport = (notification.userInfo?["reportId"] as? String).map { (tripId, $0) }
-                appState.apply(.trip(id: tripId))
-            }
             #endif
+            .onReceive(NotificationCenter.default.publisher(for: .pushNotificationTapped)) { _ in
+                applyPendingPushRoute()
+            }
+            // A tap that arrived before this window was up waits in the router.
+            .task { applyPendingPushRoute() }
+            #if os(macOS)
+            // Mounted only once signed in, so the token goes up with a session,
+            // after launch and again after every sign-in.
+            .task { await PushRegistrationService.refreshRegistrationIfAuthorized() }
+            #endif
+    }
+
+    private func applyPendingPushRoute() {
+        switch PushNotificationRouter.takePendingRoute() {
+        case .deepLink(let link):
+            if case .trip = link { appState.pendingTrailReport = nil }
+            appState.apply(link)
+        case .trailReport(let tripId, let reportId):
+            appState.pendingTrailReport = (tripId, reportId)
+            appState.apply(.trip(id: tripId))
+        case nil:
+            break
+        }
     }
 
     /// Connectivity and sync state are reported in Settings rather than in the
@@ -248,6 +295,21 @@ struct AppNavigation: View {
             GlobalSearchView()
                 .environment(appState)
         }
+        // The sidebar column has no stack to push into, so Profile opens as a sheet.
+        .sheet(isPresented: $isProfilePresented) {
+            NavigationStack {
+                ProfileView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { isProfilePresented = false }
+                        }
+                    }
+            }
+            .environment(appState)
+            #if os(macOS)
+            .frame(minWidth: 480, idealWidth: 540, minHeight: 560, idealHeight: 680)
+            #endif
+        }
         .background {
             Button("") { state.isGlobalSearchPresented.toggle() }
                 .keyboardShortcut("f", modifiers: .command)
@@ -272,11 +334,16 @@ struct AppNavigation: View {
                 detailColumn
             }
         } else {
+            // A fresh split view per section, so a page pushed in one section
+            // (Feed's Tagged, say) doesn't sit on top of the next one. On a Mac
+            // the detail column keeps its pushed page through an id change on
+            // its content, so the id has to sit on the split view itself.
             NavigationSplitView {
                 sidebar
             } detail: {
                 primaryColumn
             }
+            .id(appState.navItem)
         }
     }
 
@@ -294,6 +361,7 @@ struct AppNavigation: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("nav_\(item.rawValue)")
+            .badge(item == .weather ? activeWeatherAlertCount : 0)
             .listRowBackground(state.navItem == item ? Color.accentColor.opacity(0.16) : Color.clear)
         }
         .accessibilityIdentifier("app_sidebar")
@@ -308,6 +376,17 @@ struct AppNavigation: View {
 
     @ViewBuilder
     private var listColumn: some View {
+        // Its own stack so the list's links (Recent, Official templates) can push.
+        NavigationStack { listColumnContent }
+            #if os(macOS)
+            // The default leaves the middle column too narrow for template
+            // names and the Official shelf; give it room for a readable row.
+            .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 480)
+            #endif
+    }
+
+    @ViewBuilder
+    private var listColumnContent: some View {
         @Bindable var state = appState
 
         switch appState.navItem {
@@ -337,7 +416,7 @@ struct AppNavigation: View {
     private var primaryColumn: some View {
         switch appState.navItem {
         case .home:
-            HomeView().environment(appState)
+            NavigationStack { HomeView().environment(appState) }
         case .weather:
             // Its own stack so a location pushes its forecast in the column;
             // without one the forecast's navigation destination never fires.
@@ -348,7 +427,8 @@ struct AppNavigation: View {
         case .chat:
             ChatView(viewModel: appState.chatVM)
         case .feed:
-            FeedView(viewModel: appState.feedVM)
+            // Its own stack so Saved, Tagged and Feed Settings can push.
+            NavigationStack { FeedView(viewModel: appState.feedVM) }
         case .guides:
             // Its own stack so a guide pushes its article in the column.
             NavigationStack { GuidesView() }
@@ -359,11 +439,14 @@ struct AppNavigation: View {
             // and the server enforces the same gate on /wildlife/identify — so
             // gating the UI here keeps the client from offering something the
             // API will refuse. Matches how Expo wraps a gated screen.
-            EarlyAccessGate(featureKey: "wildlife-identification") {
-                WildlifeDestination()
+            NavigationStack {
+                EarlyAccessGate(featureKey: "wildlife-identification") {
+                    WildlifeDestination()
+                }
             }
         case .tripStats:
-            TripStatsView().environment(appState)
+            // Its own stack so the Parks, Peaks and Trails drill-downs can push.
+            NavigationStack { TripStatsView().environment(appState) }
         case .packs, .trips, .templates, .trailConditions:
             EmptyView()
         }
@@ -374,15 +457,24 @@ struct AppNavigation: View {
         switch appState.navItem {
         case .packs:
             if let id = appState.selectedPackId,
-               let pack = appState.packsVM.packs.first(where: { $0.id == id }) {
-                PackDetailView(pack: pack, viewModel: appState.packsVM)
+               let pack = appState.packsVM.pack(withId: id) {
+                // Its own stack so Weight Analysis and other pack links can push.
+                NavigationStack {
+                    PackDetailView(pack: pack, viewModel: appState.packsVM)
+                }
+                .id(id)
             } else {
                 placeholder("Select a Pack", symbol: "backpack")
             }
         case .trips:
             if let id = appState.selectedTripId,
                let trip = appState.tripsVM.trips.first(where: { $0.id == id }) {
-                TripDetailView(trip: trip, viewModel: appState.tripsVM)
+                // Its own stack so the trip's links (such as Full Forecast)
+                // can push; without one their destinations never fire.
+                NavigationStack {
+                    TripDetailView(trip: trip, viewModel: appState.tripsVM)
+                }
+                .id(id)
             } else {
                 placeholder("Select a Trip", symbol: "map")
             }
@@ -395,7 +487,10 @@ struct AppNavigation: View {
                 )
             } else if let id = appState.selectedTemplateId,
                let t = appState.templatesVM.templates.first(where: { $0.id == id }) {
-                PackTemplateDetailView(template: t, viewModel: appState.templatesVM, packsVM: appState.packsVM)
+                NavigationStack {
+                    PackTemplateDetailView(template: t, viewModel: appState.templatesVM, packsVM: appState.packsVM)
+                }
+                .id(id)
             } else {
                 placeholder("Select a Template", symbol: "doc.on.doc")
             }
@@ -573,10 +668,28 @@ struct AppNavigation: View {
             }
             .help(email)
             Spacer()
+            #if os(macOS)
+            // An in-app way into Settings, beside the account it configures;
+            // ⌘, and the app menu alone were too hidden.
+            SettingsLink {
+                Image(systemName: "gearshape").foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Settings")
+            .accessibilityLabel("Settings")
+            .accessibilityIdentifier("sidebar_settings_button")
+            #endif
             Menu {
-                NavigationLink(destination: ProfileView()) {
+                Button {
+                    isProfilePresented = true
+                } label: {
                     Label("Profile", systemImage: "person.circle")
                 }
+                #if os(macOS)
+                SettingsLink {
+                    Label("Settings…", systemImage: "gearshape")
+                }
+                #endif
                 Divider()
                 // A guest has no session to end, so "Sign Out" was a no-op
                 // offering to undo something that never happened. Mirror the

@@ -11,6 +11,13 @@ private let seenAlertIdsKey = "seenWeatherAlertIds"
 @MainActor
 @Observable
 final class WeatherViewModel {
+    /// Watching saved places, read from the live flag. The generated
+    /// `AppFeatureFlags` constant is only the coded default, so reading it
+    /// kept the feature off even with the flag turned on.
+    static var isMonitoringEnabled: Bool {
+        FeatureFlagStore.shared.isEnabled("enableWeatherMonitoring")
+    }
+
     var searchText = ""
     var searchResults: [WeatherLocation] = []
     var savedLocations: [WeatherLocation] = []
@@ -57,6 +64,9 @@ final class WeatherViewModel {
     /// A short-lived message shown over the forecast after a watch action, so
     /// a successful subscription says so rather than only flipping an icon.
     var watchStatusMessage: String?
+    /// A place was just watched while notifications are off, so its alerts
+    /// can't arrive until the user turns them on.
+    var showingNotificationsOff = false
 
     private let service: any WeatherServicing
     private let monitoringService: any WeatherMonitoringServicing
@@ -222,9 +232,13 @@ final class WeatherViewModel {
         do {
             forecast = try await service.getForecast(locationId: location.id)
         } catch {
+            // A torn-down screen cancels its own load; that is not a failure,
+            // and reporting it left "cancelled" on the forecast it reopened to.
+            guard !Self.isCancellation(error) else { return }
             do {
                 forecast = try await service.getForecast(query: location.displayName)
             } catch {
+                guard !Self.isCancellation(error) else { return }
                 forecastError = error.localizedDescription
             }
         }
@@ -296,7 +310,7 @@ final class WeatherViewModel {
             watchedLocations = VisualSampleData.watchedLocations
             return
         }
-        guard await FeatureFlagStore.shared.isEnabled("enableWeatherMonitoring") else { return }
+        guard Self.isMonitoringEnabled else { return }
         isLoadingWatchedLocations = true
         defer { isLoadingWatchedLocations = false }
         do {
@@ -356,7 +370,11 @@ final class WeatherViewModel {
             }
         } else {
             if await watchSelectedLocation() {
-                watchStatusMessage = "You'll get alerts for \(selectedLocation.name)"
+                // The notifications-off alert speaks for itself; a toast
+                // promising alerts would contradict it.
+                if !showingNotificationsOff {
+                    watchStatusMessage = "You'll get alerts for \(selectedLocation.name)"
+                }
             } else {
                 watchStatusMessage = "Couldn't watch \(selectedLocation.name). Try again."
             }
@@ -399,7 +417,7 @@ final class WeatherViewModel {
         do {
             let watched = try await monitoringService.addWatchedLocation(request)
             watchedLocations.append(watched)
-            await PushRegistrationService.registerForPushIfNeeded()
+            showingNotificationsOff = await !PushRegistrationService.registerForPushIfNeeded()
             return true
         } catch {
             return false
