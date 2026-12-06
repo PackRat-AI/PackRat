@@ -94,7 +94,7 @@ struct PackDetailView: View {
     }
 
     private var packShareURL: URL? {
-        URL(string: "https://packrat.world/packs/\(currentPack.id)")
+        URL(string: "\(Post.shareBaseURL)/packs/\(currentPack.id)")
     }
 
     /// The ways to add gear, shared by the toolbar's Add Item menu and the
@@ -382,7 +382,8 @@ struct PackDetailView: View {
                 .opacity(0)
                 .accessibilityHidden(true)
         }
-        .focusedSceneValue(\.sharePackAction, $triggerShare)
+        // Only a public pack has a link, so a private one leaves the menu item off.
+        .focusedSceneValue(\.sharePackAction, currentPack.isPublic == true && packShareURL != nil ? $triggerShare : nil)
         .onChange(of: triggerShare) { _, new in
             if new, currentPack.isPublic == true, let url = packShareURL {
                 #if os(macOS)

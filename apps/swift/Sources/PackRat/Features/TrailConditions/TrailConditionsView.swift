@@ -786,7 +786,7 @@ struct SubmitTrailConditionView: View {
             do {
                 try await viewModel.submitReport(
                     place: place,
-                    writtenAt: location.coordinate.map { ($0.latitude, $0.longitude) },
+                    writtenAt: reportStamp,
                     surface: surface,
                     overallCondition: condition,
                     hazards: Array(selectedHazards),
@@ -977,5 +977,17 @@ private struct TrailPageDestination: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+extension SubmitTrailConditionView {
+    /// Where the report was written, shown to readers as filed from the trail.
+    /// A Mac is at a desk, not on the trail, so a Mac report carries none.
+    fileprivate var reportStamp: (latitude: Double, longitude: Double)? {
+        #if os(macOS)
+        return nil
+        #else
+        return location.coordinate.map { ($0.latitude, $0.longitude) }
+        #endif
     }
 }

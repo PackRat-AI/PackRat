@@ -104,6 +104,13 @@ struct ChatView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { refreshOnDeviceAvailability() }
         }
+        #if os(macOS)
+        // A Mac window's scene phase stays active while System Settings is in
+        // front, so the return is caught at the app level.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refreshOnDeviceAvailability()
+        }
+        #endif
         .toolbar {
             if authManager.isAuthenticated {
                 ToolbarItem(placement: .automatic) {
@@ -213,7 +220,7 @@ struct ChatView: View {
     ]
 
     private var suggestionsBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
             HStack(spacing: 8) {
                 ForEach(activeSuggestions, id: \.0) { label, prompt in
                     Button {
@@ -250,8 +257,10 @@ struct ChatView: View {
                     .fixedSize()
                     .help("Answers from")
             }
-            TextField("Ask about gear, trips, packing…", text: $viewModel.inputText)
+            // Grows to five lines; Return sends and Option-Return starts a new line.
+            TextField("Ask about gear, trips, packing…", text: $viewModel.inputText, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
+                .lineLimit(1...5)
                 .focused($isInputFocused)
                 .onSubmit { send() }
                 .accessibilityIdentifier("chat_input")

@@ -69,6 +69,7 @@ struct TripShareSheet: View {
             }
             .task(id: RenderKey(format: format, options: options)) { await render() }
         }
+        .formSheetSize(minHeight: 640, idealHeight: 720)
         .accessibilityIdentifier("trip_share_sheet")
     }
 

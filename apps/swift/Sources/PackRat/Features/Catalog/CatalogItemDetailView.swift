@@ -60,6 +60,7 @@ struct CatalogItemDetailView: View {
                 .frame(height: 260)
                 .clipShape(Rectangle())
         } else {
+            #if os(iOS)
             TabView(selection: $selectedImageIndex) {
                 ForEach(Array(images.enumerated()), id: \.offset) { index, url in
                     RemoteImage(url: url, contentMode: .fit) {
@@ -70,11 +71,51 @@ struct CatalogItemDetailView: View {
                 }
             }
             .frame(height: 260)
-            #if os(iOS)
             .tabViewStyle(.page(indexDisplayMode: images.count > 1 ? .always : .never))
+            #else
+            // A Mac TabView has no page style and draws a tab strip, so the
+            // photos step with arrow buttons instead.
+            let index = min(selectedImageIndex, images.count - 1)
+            RemoteImage(url: images[index], contentMode: .fit) {
+                CatalogArtwork(item: item, iconSize: 48)
+            }
+            .id(index)
+            .frame(maxWidth: .infinity)
+            .frame(height: 260)
+            .overlay {
+                if images.count > 1 {
+                    HStack {
+                        imageStepButton("chevron.left", label: "Previous Photo", offset: -1, count: images.count)
+                        Spacer()
+                        imageStepButton("chevron.right", label: "Next Photo", offset: 1, count: images.count)
+                    }
+                    .padding(.horizontal, 12)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if images.count > 1 {
+                    PageDots(count: images.count, selection: index)
+                        .padding(.bottom, 8)
+                }
+            }
             #endif
         }
     }
+
+    #if os(macOS)
+    private func imageStepButton(_ symbol: String, label: String, offset: Int, count: Int) -> some View {
+        Button {
+            selectedImageIndex = (selectedImageIndex + offset + count) % count
+        } label: {
+            Image(systemName: symbol)
+                .font(.title3.weight(.semibold))
+                .frame(width: 32, height: 32)
+                .background(.regularMaterial, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+    #endif
 
     private var infoSection: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -119,7 +160,7 @@ struct CatalogItemDetailView: View {
             }
 
             if let cats = item.categories, !cats.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
+                ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
                     HStack(spacing: 6) {
                         ForEach(cats, id: \.self) { cat in
                             Text(cat)

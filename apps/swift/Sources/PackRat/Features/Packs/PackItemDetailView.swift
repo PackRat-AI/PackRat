@@ -375,7 +375,7 @@ struct PackItemDetailView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
             } else {
-                ScrollView(.horizontal, showsIndicators: false) {
+                ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
                     HStack(spacing: 12) {
                         ForEach(similarItems) { catalogItem in
                             SimilarItemCard(item: catalogItem, packsViewModel: viewModel)

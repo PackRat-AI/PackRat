@@ -95,6 +95,7 @@ struct LandscapeTripsView: View {
                 }
             }
         }
+        .macReadableList()
         .navigationTitle(landscape.label)
         .overlay {
             if trips.isEmpty {
