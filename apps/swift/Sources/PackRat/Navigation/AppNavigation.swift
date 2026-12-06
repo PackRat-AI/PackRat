@@ -221,6 +221,7 @@ private struct AppNavigationContent: View {
                 }
             }
             .modifier(PostLinkPresenter(appState: appState))
+            .modifier(PackLinkPresenter(appState: appState))
             #if os(iOS) || os(macOS)
             // The alert badge has to be right before the user has been
             // anywhere — its whole job is to catch a hazard whose push was

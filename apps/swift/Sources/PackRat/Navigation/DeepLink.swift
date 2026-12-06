@@ -14,6 +14,9 @@ import Foundation
 /// one is not silently inert on the other.
 public enum DeepLink: Equatable {
     case home
+    /// A pack — `packrat://pack/<id>`, or a shared pack link
+    /// `https://packratai.com/packs/<id>` (universal link). The user's own pack
+    /// opens in the Packs list; anyone else's public pack opens over the screen.
     case pack(id: String)
     case trip(id: String)
     case feed
@@ -39,9 +42,13 @@ public enum DeepLink: Equatable {
         let pathSegments = url.pathComponents.filter { $0 != "/" }
         if url.scheme == "https" || url.scheme == "http" {
             guard let host = url.host?.lowercased(), webHosts.contains(host),
-                  pathSegments.count == 2, pathSegments[0] == "p", !pathSegments[1].isEmpty
+                  pathSegments.count == 2, !pathSegments[1].isEmpty
             else { return .unknown(url) }
-            return .sharedPost(publicId: pathSegments[1])
+            switch pathSegments[0] {
+            case "p": return .sharedPost(publicId: pathSegments[1])
+            case "packs": return .pack(id: pathSegments[1])
+            default: return .unknown(url)
+            }
         }
         guard url.scheme == scheme else { return .unknown(url) }
         switch url.host {

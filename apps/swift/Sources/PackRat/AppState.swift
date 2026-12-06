@@ -23,6 +23,9 @@ final class AppState {
     /// A feed post to open over whatever is on screen, from a notification
     /// tap or a shared link. `PostLinkPresenter` resolves and clears it.
     var pendingPostLink: PostLink?
+    /// A pack to open over whatever is on screen, from a shared pack link to a
+    /// pack that is not the user's own. `PackLinkPresenter` resolves and clears it.
+    var pendingPackLink: String?
     /// A trail report to open over its trip, from a trail-report notification
     /// tap. The trip's conditions section opens and clears it once loaded.
     var pendingTrailReport: (tripId: String, reportId: String)?
