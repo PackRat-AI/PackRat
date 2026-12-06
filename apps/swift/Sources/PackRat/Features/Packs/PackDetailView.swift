@@ -129,8 +129,11 @@ struct PackDetailView: View {
                             .padding(.horizontal)
                     }
                 } else {
-                    weightSummary
-                        .padding(.horizontal)
+                    VStack(spacing: 10) {
+                        weightSummary
+                        weightAnalysisLink
+                    }
+                    .padding(.horizontal)
 
                     PackWeightChart(pack: currentPack)
 
@@ -266,7 +269,6 @@ struct PackDetailView: View {
                         Button("Weight Analysis", systemImage: "chart.bar.fill") {
                             showingWeightAnalysis = true
                         }
-                        .disabled(items.isEmpty)
 
                         Button("Gap Analysis", systemImage: "sparkle.magnifyingglass") {
                             showingGapAnalysis = true
@@ -368,7 +370,7 @@ struct PackDetailView: View {
             )
         }
         .navigationDestination(isPresented: $showingWeightAnalysis) {
-            PackWeightAnalysisView(pack: currentPack)
+            PackWeightAnalysisView(pack: currentPack, viewModel: viewModel)
         }
         // ⌘I opens the manual add form directly. It can't live on the Add Item
         // toolbar Menu — the shortcut would merely open the menu — and a
@@ -645,6 +647,30 @@ struct PackDetailView: View {
         } isTargeted: { targeted in
             dropTargetCategory = targeted ? category : nil
         }
+    }
+
+    /// The way into Weight Analysis, as its own row so it reads as a link
+    /// rather than leaving the summary cards to look tappable.
+    private var weightAnalysisLink: some View {
+        Button { showingWeightAnalysis = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "chart.bar.fill")
+                    .foregroundStyle(.tint)
+                Text("Weight Analysis")
+                    .fontWeight(.medium)
+                    .foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("pack_detail_weight_analysis_link")
     }
 
     private var weightSummary: some View {
