@@ -169,11 +169,6 @@ struct CatalogAddDetailsView: View {
                             .compactMap { $0 }.joined(separator: " · "))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                        if let pack {
-                            Label("Going into \(pack.name)", systemImage: "backpack")
-                                .font(.caption)
-                                .foregroundStyle(.tint)
-                        }
                     }
                 }
             }
@@ -305,7 +300,7 @@ struct CatalogAddDetailsView: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .navigationTitle("Details")
+        .navigationTitle(pack.map { "Add to \($0.name)" } ?? "Add to Pack")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Add") { add() }
