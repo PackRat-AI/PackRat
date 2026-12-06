@@ -48,7 +48,7 @@ export function SharedPackView() {
         {payload?.status === 'error' ? (
           <Unavailable
             title="We couldn't load this pack"
-            body="Something went wrong on our end. Check your connection and try again."
+            body="Something went wrong while loading it. Try again in a moment."
             retry
           />
         ) : null}
