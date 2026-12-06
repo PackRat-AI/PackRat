@@ -37,6 +37,9 @@ struct PackDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.weightUnit) private var weightUnit
     @State private var statusMessage: String?
+    /// iOS: the bar shows the pack's name only once the wrapping title at the
+    /// top of the page has scrolled away, so a long name is never cut off.
+    @State private var showsBarTitle = false
 
     // MARK: Packing mode
 
@@ -126,6 +129,20 @@ struct PackDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                #if os(iOS)
+                Text(currentPack.name)
+                    .font(.largeTitle.bold())
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal)
+                    .accessibilityAddTraits(.isHeader)
+                    .onGeometryChange(for: Bool.self) { proxy in
+                        proxy.frame(in: .scrollView).maxY < 0
+                    } action: { scrolledAway in
+                        showsBarTitle = scrolledAway
+                    }
+                #endif
+
                 if isPackingMode {
                     // "0 of 0 packed" at 0% is technically true and reads like a
                     // bug, so an empty pack gets the empty state instead of a
@@ -228,9 +245,11 @@ struct PackDetailView: View {
             .padding(.bottom)
             .readableWidth()
         }
-        .navigationTitle(currentPack.name)
         #if os(iOS)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationTitle(showsBarTitle ? currentPack.name : "")
+        .navigationBarTitleDisplayMode(.inline)
+        #else
+        .navigationTitle(currentPack.name)
         #endif
         .toolbar {
             if isPackingMode {

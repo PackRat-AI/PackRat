@@ -9,6 +9,7 @@ struct PackLinkPresenter: ViewModifier {
 
     @State private var presented: PresentedPack?
     @State private var failure: FeedAlert?
+    @State private var isOpening = false
 
     private struct PresentedPack: Identifiable {
         let id = UUID()
@@ -18,6 +19,17 @@ struct PackLinkPresenter: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task(id: appState.pendingPackLink) { await resolve() }
+            .overlay {
+                if isOpening {
+                    ProgressView("Opening Pack…")
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 18)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                        .transition(.opacity)
+                        .accessibilityIdentifier("pack_link_opening")
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: isOpening)
             .sheet(item: $presented) { presented in
                 LinkedPackSheet(pack: presented.pack, viewModel: appState.packsVM)
             }
@@ -44,6 +56,8 @@ struct PackLinkPresenter: ViewModifier {
             return
         }
 
+        isOpening = true
+        defer { isOpening = false }
         do {
             let pack = try await PackService.shared.getPack(packId)
             presented = PresentedPack(pack: pack)
