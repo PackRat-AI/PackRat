@@ -23,9 +23,9 @@ export function FilterChipRow({
 }) {
   const { colors } = useColorScheme();
   const chipColors = {
-    selectedContainerColor: colors.primary,
-    selectedLabelColor: '#FFFFFF',
-    selectedLeadingIconColor: '#FFFFFF',
+    selectedContainerColor: colors.secondary,
+    selectedLabelColor: colors.secondaryForeground,
+    selectedLeadingIconColor: colors.secondaryForeground,
     labelColor: colors.foreground,
   };
   if (options.length === 0) return null;

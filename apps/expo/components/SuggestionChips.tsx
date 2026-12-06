@@ -30,8 +30,8 @@ export function SuggestionChips({
               onClick={() => onPick(suggestion)}
               modifiers={[testIDModifier(testIDFor(suggestion))]}
               colors={{
-                selectedContainerColor: colors.primary,
-                selectedLabelColor: '#FFFFFF',
+                selectedContainerColor: colors.secondary,
+                selectedLabelColor: colors.secondaryForeground,
                 labelColor: colors.foreground,
               }}
             >

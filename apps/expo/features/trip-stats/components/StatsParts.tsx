@@ -307,8 +307,8 @@ export function ExtendedFab({
       className="absolute right-4 bottom-4 h-14 flex-row items-center gap-3 overflow-hidden rounded-2xl pr-5 pl-4"
       style={{ backgroundColor: colors.primary, elevation: 6 }}
     >
-      <Icon name={icon} size={24} color="#FFFFFF" />
-      <Text variant="callout" className="font-medium" style={{ color: '#FFFFFF' }}>
+      <Icon name={icon} size={24} color={colors.primaryForeground} />
+      <Text variant="callout" className="font-medium" style={{ color: colors.primaryForeground }}>
         {label}
       </Text>
     </Pressable>

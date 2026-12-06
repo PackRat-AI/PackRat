@@ -55,7 +55,7 @@ export const GearRow = memo(function GearRow({
       android_ripple={{ color: colors.grey5 }}
       className="min-h-[72px] flex-row items-center gap-4 px-4 py-2"
       style={[
-        selected ? { backgroundColor: `${colors.primary}1F` } : null,
+        selected ? { backgroundColor: colors.secondary } : null,
         disabled ? { opacity: 0.5 } : null,
       ]}
     >
@@ -64,9 +64,9 @@ export const GearRow = memo(function GearRow({
         {selected ? (
           <View
             className="absolute inset-0 items-center justify-center rounded-lg"
-            style={{ backgroundColor: `${colors.primary}CC` }}
+            style={{ backgroundColor: colors.primary }}
           >
-            <Icon name="check" size={28} color="#FFFFFF" />
+            <Icon name="check" size={28} color={colors.primaryForeground} />
           </View>
         ) : null}
       </View>
@@ -74,11 +74,21 @@ export const GearRow = memo(function GearRow({
         <Text variant="body" numberOfLines={1}>
           {item.name}
         </Text>
-        <Text variant="subhead" className="text-muted-foreground" numberOfLines={1}>
+        <Text
+          variant="subhead"
+          className="text-muted-foreground"
+          style={selected ? { color: colors.secondaryForeground } : undefined}
+          numberOfLines={1}
+        >
           {line2}
         </Text>
         {line3 ? (
-          <Text variant="footnote" className="text-muted-foreground" numberOfLines={1}>
+          <Text
+            variant="footnote"
+            className="text-muted-foreground"
+            style={selected ? { color: colors.secondaryForeground } : undefined}
+            numberOfLines={1}
+          >
             {line3}
           </Text>
         ) : null}
