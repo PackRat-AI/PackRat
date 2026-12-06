@@ -358,7 +358,7 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
   // Get pack by ID
   .get(
     '/:packId',
-    async ({ params }) => {
+    async ({ params, user }) => {
       const db = createDb();
       // Drop packItems.embedding (1536-dim). Wire-shape was already clean via
       // Zod strip (PackWithWeightsSchema doesn't declare embedding); this
@@ -395,7 +395,11 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
         },
       });
 
-      if (!pack) throw new NotFoundError('Pack not found');
+      // Someone else's private pack reads as missing, not forbidden, so a shared
+      // link to a pack made private gives nothing away about it.
+      if (!pack || (!pack.isPublic && pack.userId !== user.userId)) {
+        throw new NotFoundError('Pack not found');
+      }
       return PackWithWeightsSchema.parse(computePackWeights({ pack }));
     },
     {
