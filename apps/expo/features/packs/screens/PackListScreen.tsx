@@ -257,7 +257,7 @@ export function PackListScreen() {
                 <View className="px-4">
                   <SegmentedControl
                     enabled={isAuthenticated}
-                    values={['My Packs', 'All Packs']}
+                    values={['My Packs', 'Explore']}
                     selectedIndex={selectedTypeIndex}
                     onIndexChange={(index) => {
                       setSelectedTypeIndex(index);
