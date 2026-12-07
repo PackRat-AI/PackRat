@@ -65,11 +65,12 @@ export function GearInventoryScreen() {
   const snackbarRef = useRef<SnackbarHandle>(null);
   const packSheetRef = useRef<BottomSheetModal>(null);
   const categorySheetRef = useRef<BottomSheetModal>(null);
-  usePendingSnackbar('gear', snackbarRef);
+  usePendingSnackbar({ scope: 'gear', ref: snackbarRef });
 
   const all = gear ?? [];
   const visible = useMemo(
-    () => sortGear(filterGear(all, { query, categories, retired }), sort),
+    () =>
+      sortGear({ items: filterGear({ items: all, filter: { query, categories, retired } }), sort }),
     [all, query, categories, retired, sort],
   );
   const sections = useMemo(
@@ -128,7 +129,13 @@ export function GearInventoryScreen() {
   });
 
   /** Shows the snackbar and runs `undo` if its action is tapped. */
-  const confirmWithUndo = async (message: string, undo: () => Promise<unknown>) => {
+  const confirmWithUndo = async ({
+    message,
+    undo,
+  }: {
+    message: string;
+    undo: () => Promise<unknown>;
+  }) => {
     const result = await snackbarRef.current?.show({ message, actionLabel: t('gear.undo') });
     if (result !== 'actionPerformed') return;
     try {
@@ -151,7 +158,10 @@ export function GearInventoryScreen() {
     const items = selectedItems;
     clearSelection();
     run('delete', mutations.remove(items.map((item) => item.id)));
-    await confirmWithUndo(t('gear.deleted', nameOrCount(items)), () => mutations.restore(items));
+    await confirmWithUndo({
+      message: t('gear.deleted', nameOrCount(items)),
+      undo: () => mutations.restore(items),
+    });
   };
 
   const setStatusOfSelection = async () => {
@@ -160,11 +170,11 @@ export function GearInventoryScreen() {
     const ids = items.map((item) => item.id);
     clearSelection();
     run('status', mutations.updateMany({ ids, body: { status } }));
-    await confirmWithUndo(
-      t(retired ? 'gear.restoredDone' : 'gear.retiredDone', nameOrCount(items)),
-      () =>
+    await confirmWithUndo({
+      message: t(retired ? 'gear.restoredDone' : 'gear.retiredDone', nameOrCount(items)),
+      undo: () =>
         mutations.updateMany({ ids, body: { status: status === 'active' ? 'retired' : 'active' } }),
-    );
+    });
   };
 
   const moveSelection = async (category: string) => {
@@ -175,11 +185,13 @@ export function GearInventoryScreen() {
       'category',
       mutations.updateMany({ ids: items.map((item) => item.id), body: { category } }),
     );
-    await confirmWithUndo(t('gear.categoryChanged', { ...nameOrCount(items), category }), () =>
-      Promise.all(
-        items.map((item) => mutations.update({ id: item.id, body: { category: item.category } })),
-      ),
-    );
+    await confirmWithUndo({
+      message: t('gear.categoryChanged', { ...nameOrCount(items), category }),
+      undo: () =>
+        Promise.all(
+          items.map((item) => mutations.update({ id: item.id, body: { category: item.category } })),
+        ),
+    });
   };
 
   const addSelectionToPack = async (pack: PickedPack) => {
@@ -191,9 +203,10 @@ export function GearInventoryScreen() {
       void snackbarRef.current?.show({ message: t('gear.alreadyInPack', { pack: pack.name }) });
       return;
     }
-    await confirmWithUndo(t('gear.addedToPack', { count: ids.length, pack: pack.name }), () =>
-      undoAdd(ids),
-    );
+    await confirmWithUndo({
+      message: t('gear.addedToPack', { count: ids.length, pack: pack.name }),
+      undo: () => undoAdd(ids),
+    });
   };
 
   const sortMenu = (

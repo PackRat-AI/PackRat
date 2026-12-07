@@ -19,10 +19,13 @@ import { and, eq } from 'drizzle-orm';
 export type PurchaseTransition = 'purchase' | 'unpurchase' | 'none';
 
 /** Whether an update ticks the item off, unticks it, or leaves it alone. */
-export function purchaseTransition(
-  existing: Pick<ShoppingListItem, 'purchasedAt'>,
-  body: UpdateShoppingListItemBody,
-): PurchaseTransition {
+export function purchaseTransition({
+  existing,
+  body,
+}: {
+  existing: Pick<ShoppingListItem, 'purchasedAt'>;
+  body: UpdateShoppingListItemBody;
+}): PurchaseTransition {
   if (body.purchasedAt === undefined) return 'none';
   if (body.purchasedAt && !existing.purchasedAt) return 'purchase';
   if (body.purchasedAt === null && existing.purchasedAt) return 'unpurchase';
@@ -89,10 +92,13 @@ export async function listShoppingItems(userId: string): Promise<ShoppingListIte
     .where(and(eq(shoppingListItems.userId, userId), eq(shoppingListItems.deleted, false)));
 }
 
-export async function getShoppingItem(
-  userId: string,
-  id: string,
-): Promise<ShoppingListItem | null> {
+export async function getShoppingItem({
+  userId,
+  id,
+}: {
+  userId: string;
+  id: string;
+}): Promise<ShoppingListItem | null> {
   const db = createDb();
   const [row] = await db
     .tag('shopping.get')
@@ -108,10 +114,13 @@ export type CreateShoppingResult =
   | { ok: false; reason: 'conflict' };
 
 /** Idempotent on the client-minted id, like gear and pack creates. */
-export async function createShoppingItem(
-  userId: string,
-  body: CreateShoppingListItemBody,
-): Promise<CreateShoppingResult> {
+export async function createShoppingItem({
+  userId,
+  body,
+}: {
+  userId: string;
+  body: CreateShoppingListItemBody;
+}): Promise<CreateShoppingResult> {
   const db = createDb();
   await db
     .tag('shopping.create')
@@ -134,7 +143,7 @@ export async function createShoppingItem(
     })
     .onConflictDoNothing({ target: shoppingListItems.id });
 
-  const item = await getShoppingItem(userId, body.id);
+  const item = await getShoppingItem({ userId, id: body.id });
   if (!item) return { ok: false, reason: 'conflict' };
   return { ok: true, item };
 }
@@ -154,11 +163,11 @@ export async function updateShoppingItem({
   body: UpdateShoppingListItemBody;
 }): Promise<ShoppingListItem | null> {
   const db = createDb();
-  const existing = await getShoppingItem(userId, id);
+  const existing = await getShoppingItem({ userId, id });
   if (!existing) return null;
 
   const update: Partial<NewShoppingListItem> = shoppingUpdateFields(body);
-  const transition = purchaseTransition(existing, body);
+  const transition = purchaseTransition({ existing, body });
 
   if (transition === 'purchase' && body.purchasedAt) {
     const purchasedAt = new Date(body.purchasedAt);
@@ -201,5 +210,5 @@ export async function updateShoppingItem({
     .set({ ...update, updatedAt: new Date() })
     .where(and(eq(shoppingListItems.id, id), eq(shoppingListItems.userId, userId)));
 
-  return getShoppingItem(userId, id);
+  return getShoppingItem({ userId, id });
 }

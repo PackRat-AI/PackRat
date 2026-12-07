@@ -125,7 +125,7 @@ export function CatalogItemDetailScreen() {
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const packSheetRef = useRef<BottomSheetModal>(null);
   const snackbarRef = useRef<SnackbarHandle>(null);
-  usePendingSnackbar('catalog', snackbarRef);
+  usePendingSnackbar({ scope: 'catalog', ref: snackbarRef });
 
   const groupVariants = useAtomValue(catalogGroupVariantsAtom);
   // Show the variants section only when there are multiple variants for this
@@ -134,13 +134,20 @@ export function CatalogItemDetailScreen() {
     groupVariants.length > 1 ? groupVariants.filter((v) => v.id !== Number(id)) : [];
 
   const holdingPackIds = useMemo(
-    () => [...packsHoldingCatalogItem(packItems, item?.id)].filter((packId) => packNames[packId]),
+    () =>
+      [...packsHoldingCatalogItem({ packItems, catalogItemId: item?.id })].filter(
+        (packId) => packNames[packId],
+      ),
     [packItems, item?.id, packNames],
   );
-  const ownedGear = gearEnabled ? findGearForCatalogItem(gear, item?.id) : undefined;
-  const onList = shoppingEnabled ? findShoppingItemForCatalog(shoppingList, item?.id) : undefined;
+  const ownedGear = gearEnabled
+    ? findGearForCatalogItem({ items: gear, catalogItemId: item?.id })
+    : undefined;
+  const onList = shoppingEnabled
+    ? findShoppingItemForCatalog({ items: shoppingList, catalogItemId: item?.id })
+    : undefined;
 
-  const failed = (action: string, error: unknown) => {
+  const failed = ({ action, error }: { action: string; error: unknown }) => {
     Sentry.captureException(error, { tags: { feature: 'catalog', action } });
     void snackbarRef.current?.show({ message: t('catalog.addFailed') });
   };
@@ -167,13 +174,15 @@ export function CatalogItemDetailScreen() {
         image: product.images?.[0] ?? null,
         catalogItemId: product.id,
       })
-      .catch((error) => failed('addToGear', error));
+      .catch((error) => failed({ action: 'addToGear', error }));
     const result = await snackbarRef.current?.show({
       message: t('catalog.addedToGear', { name: product.name }),
       actionLabel: t('catalog.undo'),
     });
     if (result === 'actionPerformed') {
-      await gearMutations.remove([gearId]).catch((error) => failed('undoAddToGear', error));
+      await gearMutations
+        .remove([gearId])
+        .catch((error) => failed({ action: 'undoAddToGear', error }));
     }
   };
 
@@ -195,13 +204,15 @@ export function CatalogItemDetailScreen() {
         estimatedPrice: product.price,
         catalogItemId: product.id,
       })
-      .catch((error) => failed('addToShoppingList', error));
+      .catch((error) => failed({ action: 'addToShoppingList', error }));
     const result = await snackbarRef.current?.show({
       message: t('shoppingList.addedToList', { name: product.name }),
       actionLabel: t('catalog.undo'),
     });
     if (result === 'actionPerformed') {
-      await shoppingMutations.remove([itemId]).catch((error) => failed('undoShopping', error));
+      await shoppingMutations
+        .remove([itemId])
+        .catch((error) => failed({ action: 'undoShopping', error }));
     }
   };
 
@@ -388,7 +399,7 @@ export function CatalogItemDetailScreen() {
 
           {item.price ? (
             <Text className="mb-4 text-xl text-foreground">
-              {formatPrice(item.price, item.currency)}
+              {formatPrice({ value: item.price, currencyCode: item.currency })}
             </Text>
           ) : null}
 
@@ -502,7 +513,11 @@ export function CatalogItemDetailScreen() {
                 inset={false}
                 icon="storefront-outline"
                 title={item.seller || item.brand || t('catalog.sellerFallback')}
-                subtitle={item.price != null ? formatPrice(item.price, item.currency) : undefined}
+                subtitle={
+                  item.price != null
+                    ? formatPrice({ value: item.price, currencyCode: item.currency })
+                    : undefined
+                }
                 trailing={<Icon name="open-in-new" size={20} color={colors.grey} />}
                 onPress={() => void Linking.openURL(item.productUrl)}
                 testID={testIds.catalog.viewRetailerBtn}

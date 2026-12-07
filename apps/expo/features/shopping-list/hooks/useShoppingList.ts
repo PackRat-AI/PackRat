@@ -70,26 +70,26 @@ export function useShoppingListMutations() {
       const context = await snapshot();
       const { id, ...fields } = body;
       setItems((items) =>
-        upsertShoppingItem(
+        upsertShoppingItem({
           items,
-          buildOptimisticShoppingItem({
+          item: buildOptimisticShoppingItem({
             id,
             userId: userStore.id.peek() ?? '',
             now: new Date().toISOString(),
             fields,
           }),
-        ),
+        }),
       );
       return context;
     },
-    onSuccess: (item) => setItems((items) => upsertShoppingItem(items, item)),
+    onSuccess: (item) => setItems((items) => upsertShoppingItem({ items, item })),
     onError: rollback,
     onSettled: settle,
   });
 
   const update = useMutation({
     mutationFn: ({ id, body }: { id: string; body: UpdateShoppingListItemBody }) =>
-      updateShoppingItem(id, body),
+      updateShoppingItem({ id, body }),
     onMutate: async ({ id, body }) => {
       const context = await snapshot();
       const { deleted: _deleted, ...patch } = body;
@@ -106,12 +106,12 @@ export function useShoppingListMutations() {
    */
   const setPurchased = useMutation({
     mutationFn: ({ id, purchased }: { id: string; purchased: boolean }) =>
-      updateShoppingItem(
+      updateShoppingItem({
         id,
-        purchased
+        body: purchased
           ? { purchasedAt: new Date().toISOString(), gearItemId: nanoid() }
           : { purchasedAt: null },
-      ),
+      }),
     onMutate: async ({ id, purchased }) => {
       const context = await snapshot();
       setItems((items) =>
@@ -126,7 +126,7 @@ export function useShoppingListMutations() {
       );
       return context;
     },
-    onSuccess: (item) => setItems((items) => upsertShoppingItem(items, item)),
+    onSuccess: (item) => setItems((items) => upsertShoppingItem({ items, item })),
     onError: rollback,
     onSettled: async () => {
       await Promise.all([settle(), queryClient.invalidateQueries({ queryKey: GEAR_QUERY_KEY })]);
@@ -139,7 +139,7 @@ export function useShoppingListMutations() {
     },
     onMutate: async (ids: readonly string[]) => {
       const context = await snapshot();
-      setItems((items) => removeShoppingItems(items, ids));
+      setItems((items) => removeShoppingItems({ items, ids }));
       return context;
     },
     onError: rollback,
@@ -148,12 +148,14 @@ export function useShoppingListMutations() {
 
   const restore = useMutation({
     mutationFn: async (items: readonly ShoppingListItem[]) => {
-      await Promise.all(items.map((item) => updateShoppingItem(item.id, { deleted: false })));
+      await Promise.all(
+        items.map((item) => updateShoppingItem({ id: item.id, body: { deleted: false } })),
+      );
     },
     onMutate: async (restored: readonly ShoppingListItem[]) => {
       const context = await snapshot();
       setItems((items) =>
-        restored.reduce((list, item) => upsertShoppingItem(list, item), items ?? []),
+        restored.reduce((list, item) => upsertShoppingItem({ items: list, item }), items ?? []),
       );
       return context;
     },

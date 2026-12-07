@@ -66,7 +66,7 @@ export function ShoppingItemDetailScreen() {
   const purchased = !!item.purchasedAt;
   const cost = rowCost(item);
 
-  const failed = (action: string, error: unknown) => {
+  const failed = ({ action, error }: { action: string; error: unknown }) => {
     Sentry.captureException(error, { tags: { feature: 'shoppingList', action } });
     void snackbarRef.current?.show({ message: t('shoppingList.actionFailed') });
   };
@@ -74,7 +74,7 @@ export function ShoppingItemDetailScreen() {
   const togglePurchased = async () => {
     mutations
       .setPurchased({ id: item.id, purchased: !purchased })
-      .catch((error) => failed('setPurchased', error));
+      .catch((error) => failed({ action: 'setPurchased', error }));
     if (purchased) return;
     const result = await snackbarRef.current?.show({
       message: t(gearEnabled ? 'shoppingList.purchasedDone' : 'shoppingList.purchasedDoneNoGear', {
@@ -85,7 +85,7 @@ export function ShoppingItemDetailScreen() {
     if (result === 'actionPerformed') {
       await mutations
         .setPurchased({ id: item.id, purchased: false })
-        .catch((error) => failed('undoPurchase', error));
+        .catch((error) => failed({ action: 'undoPurchase', error }));
     }
   };
 
@@ -106,7 +106,11 @@ export function ShoppingItemDetailScreen() {
 
   const facts = [
     cost != null
-      ? { icon: 'cash', label: t('shoppingList.detail.estimatedPrice'), value: formatPrice(cost) }
+      ? {
+          icon: 'cash',
+          label: t('shoppingList.detail.estimatedPrice'),
+          value: formatPrice({ value: cost }),
+        }
       : null,
     { icon: 'counter', label: t('shoppingList.detail.quantity'), value: String(item.quantity) },
     item.category
@@ -213,7 +217,7 @@ export function ShoppingItemDetailScreen() {
               title={catalogItem?.seller || catalogItem?.brand || t('catalog.sellerFallback')}
               subtitle={
                 catalogItem?.price != null
-                  ? formatPrice(catalogItem.price, catalogItem.currency)
+                  ? formatPrice({ value: catalogItem.price, currencyCode: catalogItem.currency })
                   : undefined
               }
               trailing={<Icon name="open-in-new" size={20} color={colors.grey} />}

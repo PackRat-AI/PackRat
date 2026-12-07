@@ -34,10 +34,13 @@ export function gearRowGrams(item: Pick<GearItem, 'weight' | 'weightUnit' | 'qua
   return normalize({ weight: item.weight, unit: item.weightUnit }) * item.quantity;
 }
 
-export function matchesGearQuery(
-  item: Pick<GearItem, 'name' | 'brand' | 'category' | 'notes'>,
-  query: string,
-): boolean {
+export function matchesGearQuery({
+  item,
+  query,
+}: {
+  item: Pick<GearItem, 'name' | 'brand' | 'category' | 'notes'>;
+  query: string;
+}): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
   return [item.name, item.brand, item.category, item.notes].some((field) =>
@@ -45,17 +48,23 @@ export function matchesGearQuery(
   );
 }
 
-export function filterGear<T extends GearItem>(items: readonly T[], filter: GearFilter): T[] {
+export function filterGear<T extends GearItem>({
+  items,
+  filter,
+}: {
+  items: readonly T[];
+  filter: GearFilter;
+}): T[] {
   return items.filter(
     (item) =>
       !item.deleted &&
       (filter.retired ? item.status === 'retired' : item.status !== 'retired') &&
       (filter.categories.length === 0 || filter.categories.includes(categoryKey(item.category))) &&
-      matchesGearQuery(item, filter.query),
+      matchesGearQuery({ item, query: filter.query }),
   );
 }
 
-const byText = (a: string | null, b: string | null) => {
+const byText = ({ a, b }: { a: string | null; b: string | null }) => {
   // Blank values sort last whatever the direction of the rest.
   if (!a && !b) return 0;
   if (!a) return 1;
@@ -63,21 +72,27 @@ const byText = (a: string | null, b: string | null) => {
   return a.localeCompare(b, undefined, { sensitivity: 'base' });
 };
 
-export function sortGear<T extends GearItem>(items: readonly T[], sort: GearSort): T[] {
+export function sortGear<T extends GearItem>({
+  items,
+  sort,
+}: {
+  items: readonly T[];
+  sort: GearSort;
+}): T[] {
   const sorted = [...items];
-  const byName = (a: T, b: T) => byText(a.name, b.name);
+  const byName = ({ a, b }: { a: T; b: T }) => byText({ a: a.name, b: b.name });
   switch (sort) {
     case 'name':
-      return sorted.sort(byName);
+      return sorted.sort((a, b) => byName({ a, b }));
     case 'weight':
       // Heaviest first: the question a weight sort answers is "what is costing me grams?".
-      return sorted.sort((a, b) => gearRowGrams(b) - gearRowGrams(a) || byName(a, b));
+      return sorted.sort((a, b) => gearRowGrams(b) - gearRowGrams(a) || byName({ a, b }));
     case 'category':
-      return sorted.sort((a, b) => byText(a.category, b.category) || byName(a, b));
+      return sorted.sort((a, b) => byText({ a: a.category, b: b.category }) || byName({ a, b }));
     case 'brand':
-      return sorted.sort((a, b) => byText(a.brand, b.brand) || byName(a, b));
+      return sorted.sort((a, b) => byText({ a: a.brand, b: b.brand }) || byName({ a, b }));
     case 'dateAdded':
-      return sorted.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || byName(a, b));
+      return sorted.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || byName({ a, b }));
   }
 }
 
@@ -102,7 +117,7 @@ export function groupGearByCategory<T extends GearItem>(items: readonly T[]): Ge
     else groups.set(key, [item]);
   }
   return [...groups.entries()]
-    .sort(([a], [b]) => byText(a || null, b || null))
+    .sort(([a], [b]) => byText({ a: a || null, b: b || null }))
     .map(([key, data]) => ({
       key,
       data,
@@ -125,14 +140,17 @@ export function gearCategories(items: readonly Pick<GearItem, 'category'>[]): st
     const key = categoryKey(item.category);
     if (key) set.add(key);
   }
-  return [...set].sort((a, b) => byText(a, b));
+  return [...set].sort((a, b) => byText({ a, b }));
 }
 
 /** The owned (not deleted) inventory item for a catalog product, if there is one. */
-export function findGearForCatalogItem<T extends GearItem>(
-  items: readonly T[] | undefined,
-  catalogItemId: number | null | undefined,
-): T | undefined {
+export function findGearForCatalogItem<T extends GearItem>({
+  items,
+  catalogItemId,
+}: {
+  items: readonly T[] | undefined;
+  catalogItemId: number | null | undefined;
+}): T | undefined {
   if (catalogItemId == null || !items) return undefined;
   return items.find((item) => !item.deleted && item.catalogItemId === catalogItemId);
 }
@@ -158,7 +176,13 @@ export function isGearInPack({
 
 // ── Optimistic cache edits ────────────────────────────────────────────────────────────────────
 
-export function upsertGear(items: readonly GearItem[] | undefined, item: GearItem): GearItem[] {
+export function upsertGear({
+  items,
+  item,
+}: {
+  items: readonly GearItem[] | undefined;
+  item: GearItem;
+}): GearItem[] {
   const list = items ?? [];
   return list.some((existing) => existing.id === item.id)
     ? list.map((existing) => (existing.id === item.id ? item : existing))
@@ -177,7 +201,13 @@ export function patchGear({
   return (items ?? []).map((item) => (ids.includes(item.id) ? { ...item, ...patch } : item));
 }
 
-export function removeGear(items: readonly GearItem[] | undefined, ids: readonly string[]) {
+export function removeGear({
+  items,
+  ids,
+}: {
+  items: readonly GearItem[] | undefined;
+  ids: readonly string[];
+}) {
   return (items ?? []).filter((item) => !ids.includes(item.id));
 }
 

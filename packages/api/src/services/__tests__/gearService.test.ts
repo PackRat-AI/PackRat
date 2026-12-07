@@ -260,7 +260,7 @@ describe('listGear', () => {
 describe('getGear', () => {
   it('returns null when the item is not the caller’s', async () => {
     fake.current?.queue([]);
-    await expect(getGear('u1', 'nope')).resolves.toBeNull();
+    await expect(getGear({ userId: 'u1', id: 'nope' })).resolves.toBeNull();
   });
 });
 
@@ -269,7 +269,7 @@ describe('createGear', () => {
 
   it('inserts idempotently and returns the stored row with defaults', async () => {
     fake.current?.queue(undefined, [gearRow()], []);
-    const result = await createGear('u1', body);
+    const result = await createGear({ userId: 'u1', body });
 
     expect(result).toEqual({ ok: true, item: expect.objectContaining({ id: 'g1', packIds: [] }) });
     expect(fake.current?.argsOf('gear.create', 'values')?.[0]).toMatchObject({
@@ -283,13 +283,16 @@ describe('createGear', () => {
 
   it('keeps provided optional fields', async () => {
     fake.current?.queue(undefined, [gearRow()], []);
-    await createGear('u1', {
-      ...body,
-      quantity: 3,
-      status: 'retired',
-      purchaseDate: '2026-01-02T00:00:00.000Z',
-      catalogItemId: 9,
-      brand: 'Nemo',
+    await createGear({
+      userId: 'u1',
+      body: {
+        ...body,
+        quantity: 3,
+        status: 'retired',
+        purchaseDate: '2026-01-02T00:00:00.000Z',
+        catalogItemId: 9,
+        brand: 'Nemo',
+      },
     });
     expect(fake.current?.argsOf('gear.create', 'values')?.[0]).toMatchObject({
       quantity: 3,
@@ -302,7 +305,10 @@ describe('createGear', () => {
 
   it('reports a conflict when the id belongs to someone else', async () => {
     fake.current?.queue(undefined, []);
-    await expect(createGear('u1', body)).resolves.toEqual({ ok: false, reason: 'conflict' });
+    await expect(createGear({ userId: 'u1', body })).resolves.toEqual({
+      ok: false,
+      reason: 'conflict',
+    });
   });
 });
 

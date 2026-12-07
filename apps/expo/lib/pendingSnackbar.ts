@@ -32,7 +32,13 @@ export function takeSnackbar(scope: string): PendingSnackbar | null {
 }
 
 /** Shows any snackbar queued for `scope` each time the screen comes into focus. */
-export function usePendingSnackbar(scope: string, ref: RefObject<SnackbarHandle | null>) {
+export function usePendingSnackbar({
+  scope,
+  ref,
+}: {
+  scope: string;
+  ref: RefObject<SnackbarHandle | null>;
+}) {
   useFocusEffect(
     useCallback(() => {
       const next = takeSnackbar(scope);

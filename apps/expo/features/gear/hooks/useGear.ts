@@ -63,25 +63,26 @@ export function useGearMutations() {
       const context = await snapshot();
       const { id, ...fields } = body;
       setGear((items) =>
-        upsertGear(
+        upsertGear({
           items,
-          buildOptimisticGear({
+          item: buildOptimisticGear({
             id,
             userId: userStore.id.peek() ?? '',
             now: new Date().toISOString(),
             fields,
           }),
-        ),
+        }),
       );
       return context;
     },
-    onSuccess: (item) => setGear((items) => upsertGear(items, item)),
+    onSuccess: (item) => setGear((items) => upsertGear({ items, item })),
     onError: rollback,
     onSettled: settle,
   });
 
   const update = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: UpdateGearItemBody }) => updateGear(id, body),
+    mutationFn: ({ id, body }: { id: string; body: UpdateGearItemBody }) =>
+      updateGear({ id, body }),
     onMutate: async ({ id, body }) => {
       const context = await snapshot();
       const { deleted: _deleted, ...patch } = body;
@@ -98,7 +99,7 @@ export function useGearMutations() {
     },
     onMutate: async (ids: readonly string[]) => {
       const context = await snapshot();
-      setGear((items) => removeGear(items, ids));
+      setGear((items) => removeGear({ items, ids }));
       return context;
     },
     onError: rollback,
@@ -108,11 +109,13 @@ export function useGearMutations() {
   /** Undo for a delete: puts the rows back at once, then restores them on the server. */
   const restore = useMutation({
     mutationFn: async (items: readonly GearItem[]) => {
-      await Promise.all(items.map((item) => updateGear(item.id, { deleted: false })));
+      await Promise.all(items.map((item) => updateGear({ id: item.id, body: { deleted: false } })));
     },
     onMutate: async (restored: readonly GearItem[]) => {
       const context = await snapshot();
-      setGear((items) => restored.reduce((list, item) => upsertGear(list, item), items ?? []));
+      setGear((items) =>
+        restored.reduce((list, item) => upsertGear({ items: list, item }), items ?? []),
+      );
       return context;
     },
     onError: rollback,
@@ -122,7 +125,7 @@ export function useGearMutations() {
   /** Writes several items the same way, e.g. retire or recategorise a selection. */
   const updateMany = useMutation({
     mutationFn: async ({ ids, body }: { ids: readonly string[]; body: UpdateGearItemBody }) => {
-      await Promise.all(ids.map((id) => updateGear(id, body)));
+      await Promise.all(ids.map((id) => updateGear({ id, body })));
     },
     onMutate: async ({ ids, body }) => {
       const context = await snapshot();

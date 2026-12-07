@@ -44,7 +44,13 @@ export async function createGear(body: CreateGearItemBody): Promise<GearItem> {
   return GearItemSchema.parse(data);
 }
 
-export async function updateGear(id: string, body: UpdateGearItemBody): Promise<GearItem> {
+export async function updateGear({
+  id,
+  body,
+}: {
+  id: string;
+  body: UpdateGearItemBody;
+}): Promise<GearItem> {
   Sentry.addBreadcrumb({
     category: 'gearInventory',
     message: 'Update gear',

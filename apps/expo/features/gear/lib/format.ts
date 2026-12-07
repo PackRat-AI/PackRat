@@ -13,7 +13,13 @@ export function useFormatGrams() {
 
 const currency = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' });
 
-export function formatPrice(value: number, currencyCode?: string | null): string {
+export function formatPrice({
+  value,
+  currencyCode,
+}: {
+  value: number;
+  currencyCode?: string | null;
+}): string {
   if (currencyCode && currencyCode !== 'USD') {
     try {
       return new Intl.NumberFormat(undefined, { style: 'currency', currency: currencyCode }).format(

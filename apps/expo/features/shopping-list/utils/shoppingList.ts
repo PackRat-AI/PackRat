@@ -8,10 +8,13 @@ import type { ShoppingListItem } from '@packrat/schemas/shoppingList';
 export const SHOPPING_SORTS = Object.freeze(['category', 'price', 'name', 'dateAdded'] as const);
 export type ShoppingSort = (typeof SHOPPING_SORTS)[number];
 
-export function matchesShoppingQuery(
-  item: Pick<ShoppingListItem, 'name' | 'brand' | 'notes'>,
-  query: string,
-): boolean {
+export function matchesShoppingQuery({
+  item,
+  query,
+}: {
+  item: Pick<ShoppingListItem, 'name' | 'brand' | 'notes'>;
+  query: string;
+}): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
   return [item.name, item.brand, item.notes].some((field) => field?.toLowerCase().includes(q));
@@ -30,7 +33,7 @@ export function splitShoppingList<T extends ShoppingListItem>(
   };
 }
 
-const byText = (a: string | null, b: string | null) => {
+const byText = ({ a, b }: { a: string | null; b: string | null }) => {
   if (!a && !b) return 0;
   if (!a) return 1;
   if (!b) return -1;
@@ -42,29 +45,32 @@ export function rowCost(item: Pick<ShoppingListItem, 'estimatedPrice' | 'quantit
   return item.estimatedPrice == null ? null : item.estimatedPrice * item.quantity;
 }
 
-export function sortShoppingItems<T extends ShoppingListItem>(
-  items: readonly T[],
-  sort: ShoppingSort,
-): T[] {
+export function sortShoppingItems<T extends ShoppingListItem>({
+  items,
+  sort,
+}: {
+  items: readonly T[];
+  sort: ShoppingSort;
+}): T[] {
   const sorted = [...items];
-  const byName = (a: T, b: T) => byText(a.name, b.name);
+  const byName = ({ a, b }: { a: T; b: T }) => byText({ a: a.name, b: b.name });
   switch (sort) {
     case 'category':
-      return sorted.sort((a, b) => byText(a.category, b.category) || byName(a, b));
+      return sorted.sort((a, b) => byText({ a: a.category, b: b.category }) || byName({ a, b }));
     case 'price':
       // Cheapest first, unpriced items last.
       return sorted.sort((a, b) => {
         const ca = rowCost(a);
         const cb = rowCost(b);
-        if (ca == null && cb == null) return byName(a, b);
+        if (ca == null && cb == null) return byName({ a, b });
         if (ca == null) return 1;
         if (cb == null) return -1;
-        return ca - cb || byName(a, b);
+        return ca - cb || byName({ a, b });
       });
     case 'name':
-      return sorted.sort(byName);
+      return sorted.sort((a, b) => byName({ a, b }));
     case 'dateAdded':
-      return sorted.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || byName(a, b));
+      return sorted.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || byName({ a, b }));
   }
 }
 
@@ -86,7 +92,7 @@ export function groupShoppingByCategory<T extends ShoppingListItem>(
     else groups.set(key, [item]);
   }
   return [...groups.entries()]
-    .sort(([a], [b]) => byText(a || null, b || null))
+    .sort(([a], [b]) => byText({ a: a || null, b: b || null }))
     .map(([key, data]) => ({ key, data }));
 }
 
@@ -96,10 +102,13 @@ export function estimatedTotal(items: readonly ShoppingListItem[]): number {
 }
 
 /** The live, not-yet-bought entry for a catalog product, if it is on the list. */
-export function findShoppingItemForCatalog<T extends ShoppingListItem>(
-  items: readonly T[] | undefined,
-  catalogItemId: number | null | undefined,
-): T | undefined {
+export function findShoppingItemForCatalog<T extends ShoppingListItem>({
+  items,
+  catalogItemId,
+}: {
+  items: readonly T[] | undefined;
+  catalogItemId: number | null | undefined;
+}): T | undefined {
   if (catalogItemId == null || !items) return undefined;
   return items.find(
     (item) => !item.deleted && !item.purchasedAt && item.catalogItemId === catalogItemId,
@@ -113,10 +122,13 @@ export function toBuyCount(items: readonly ShoppingListItem[] | undefined): numb
 
 // ── Optimistic cache edits ────────────────────────────────────────────────────────────────────
 
-export function upsertShoppingItem(
-  items: readonly ShoppingListItem[] | undefined,
-  item: ShoppingListItem,
-): ShoppingListItem[] {
+export function upsertShoppingItem({
+  items,
+  item,
+}: {
+  items: readonly ShoppingListItem[] | undefined;
+  item: ShoppingListItem;
+}): ShoppingListItem[] {
   const list = items ?? [];
   return list.some((existing) => existing.id === item.id)
     ? list.map((existing) => (existing.id === item.id ? item : existing))
@@ -135,10 +147,13 @@ export function patchShoppingItems({
   return (items ?? []).map((item) => (ids.includes(item.id) ? { ...item, ...patch } : item));
 }
 
-export function removeShoppingItems(
-  items: readonly ShoppingListItem[] | undefined,
-  ids: readonly string[],
-): ShoppingListItem[] {
+export function removeShoppingItems({
+  items,
+  ids,
+}: {
+  items: readonly ShoppingListItem[] | undefined;
+  ids: readonly string[];
+}): ShoppingListItem[] {
   return (items ?? []).filter((item) => !ids.includes(item.id));
 }
 

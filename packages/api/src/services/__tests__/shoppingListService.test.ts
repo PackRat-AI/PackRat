@@ -46,15 +46,24 @@ beforeEach(() => {
 
 describe('purchaseTransition', () => {
   it('detects ticking off, unticking, and no change', () => {
-    expect(purchaseTransition({ purchasedAt: null }, { purchasedAt: PURCHASED })).toBe('purchase');
-    expect(purchaseTransition({ purchasedAt: new Date() }, { purchasedAt: null })).toBe(
-      'unpurchase',
-    );
-    expect(purchaseTransition({ purchasedAt: new Date() }, { purchasedAt: PURCHASED })).toBe(
+    expect(
+      purchaseTransition({ existing: { purchasedAt: null }, body: { purchasedAt: PURCHASED } }),
+    ).toBe('purchase');
+    expect(
+      purchaseTransition({ existing: { purchasedAt: new Date() }, body: { purchasedAt: null } }),
+    ).toBe('unpurchase');
+    expect(
+      purchaseTransition({
+        existing: { purchasedAt: new Date() },
+        body: { purchasedAt: PURCHASED },
+      }),
+    ).toBe('none');
+    expect(
+      purchaseTransition({ existing: { purchasedAt: null }, body: { purchasedAt: null } }),
+    ).toBe('none');
+    expect(purchaseTransition({ existing: { purchasedAt: null }, body: { name: 'x' } })).toBe(
       'none',
     );
-    expect(purchaseTransition({ purchasedAt: null }, { purchasedAt: null })).toBe('none');
-    expect(purchaseTransition({ purchasedAt: null }, { name: 'x' })).toBe('none');
   });
 });
 
@@ -122,14 +131,16 @@ describe('listShoppingItems / getShoppingItem', () => {
 
   it('returns null for an item that is not the caller’s', async () => {
     fake.current?.queue([]);
-    await expect(getShoppingItem('u1', 'x')).resolves.toBeNull();
+    await expect(getShoppingItem({ userId: 'u1', id: 'x' })).resolves.toBeNull();
   });
 });
 
 describe('createShoppingItem', () => {
   it('inserts idempotently with defaults', async () => {
     fake.current?.queue(undefined, [row()]);
-    await expect(createShoppingItem('u1', { id: 's1', name: 'Stove' })).resolves.toEqual({
+    await expect(
+      createShoppingItem({ userId: 'u1', body: { id: 's1', name: 'Stove' } }),
+    ).resolves.toEqual({
       ok: true,
       item: row(),
     });
@@ -143,14 +154,17 @@ describe('createShoppingItem', () => {
 
   it('keeps provided fields', async () => {
     fake.current?.queue(undefined, [row()]);
-    await createShoppingItem('u1', {
-      id: 's1',
-      name: 'Stove',
-      quantity: 2,
-      estimatedPrice: 10,
-      packId: 'p',
-      packItemId: 'pi',
-      catalogItemId: 4,
+    await createShoppingItem({
+      userId: 'u1',
+      body: {
+        id: 's1',
+        name: 'Stove',
+        quantity: 2,
+        estimatedPrice: 10,
+        packId: 'p',
+        packItemId: 'pi',
+        catalogItemId: 4,
+      },
     });
     expect(fake.current?.argsOf('shopping.create', 'values')?.[0]).toMatchObject({
       quantity: 2,
@@ -163,7 +177,9 @@ describe('createShoppingItem', () => {
 
   it('reports a conflict when the id belongs to someone else', async () => {
     fake.current?.queue(undefined, []);
-    await expect(createShoppingItem('u1', { id: 's1', name: 'x' })).resolves.toEqual({
+    await expect(
+      createShoppingItem({ userId: 'u1', body: { id: 's1', name: 'x' } }),
+    ).resolves.toEqual({
       ok: false,
       reason: 'conflict',
     });

@@ -96,7 +96,7 @@ export const ShoppingRow = memo(function ShoppingRow({
           className={purchased ? 'text-muted-foreground' : 'font-medium'}
           style={{ fontVariant: ['tabular-nums'] }}
         >
-          {formatPrice(cost)}
+          {formatPrice({ value: cost })}
         </Text>
       ) : null}
     </Pressable>

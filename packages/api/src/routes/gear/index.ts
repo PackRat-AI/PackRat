@@ -38,7 +38,7 @@ export const gearRoutes = new Elysia({ prefix: '/gear' })
   .post(
     '/',
     async ({ body, user }) => {
-      const result = await createGear(user.userId, body);
+      const result = await createGear({ userId: user.userId, body });
       if (!result.ok) return status(409, { error: 'Gear item id already in use' });
       return GearItemSchema.parse(result.item);
     },
@@ -62,7 +62,7 @@ export const gearRoutes = new Elysia({ prefix: '/gear' })
   .get(
     '/:gearItemId',
     async ({ params, user }) => {
-      const item = await getGear(user.userId, params.gearItemId);
+      const item = await getGear({ userId: user.userId, id: params.gearItemId });
       if (!item) return status(404, { error: 'Gear item not found' });
       return GearItemSchema.parse(item);
     },

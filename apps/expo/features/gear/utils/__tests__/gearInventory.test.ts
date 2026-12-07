@@ -66,56 +66,78 @@ describe('gearRowGrams', () => {
 
 describe('matchesGearQuery', () => {
   it('matches name, brand, category and notes case-insensitively', () => {
-    expect(matchesGearQuery(tent, 'agnes')).toBe(true);
-    expect(matchesGearQuery(stove, 'CANISTER')).toBe(true);
-    expect(matchesGearQuery(stove, 'kitchen')).toBe(true);
-    expect(matchesGearQuery(tent, 'stove')).toBe(false);
-    expect(matchesGearQuery(tent, '  ')).toBe(true);
+    expect(matchesGearQuery({ item: tent, query: 'agnes' })).toBe(true);
+    expect(matchesGearQuery({ item: stove, query: 'CANISTER' })).toBe(true);
+    expect(matchesGearQuery({ item: stove, query: 'kitchen' })).toBe(true);
+    expect(matchesGearQuery({ item: tent, query: 'stove' })).toBe(false);
+    expect(matchesGearQuery({ item: tent, query: '  ' })).toBe(true);
   });
 });
 
 describe('filterGear', () => {
   it('hides retired and deleted gear by default', () => {
-    expect(filterGear(all, { query: '', categories: [], retired: false }).map((g) => g.id)).toEqual(
-      ['tent', 'stove', 'socks'],
-    );
+    expect(
+      filterGear({ items: all, filter: { query: '', categories: [], retired: false } }).map(
+        (g) => g.id,
+      ),
+    ).toEqual(['tent', 'stove', 'socks']);
   });
   it('shows only retired gear when the Retired filter is on', () => {
-    expect(filterGear(all, { query: '', categories: [], retired: true }).map((g) => g.id)).toEqual([
-      'pad',
-    ]);
+    expect(
+      filterGear({ items: all, filter: { query: '', categories: [], retired: true } }).map(
+        (g) => g.id,
+      ),
+    ).toEqual(['pad']);
   });
   it('narrows by category, including uncategorized, and by query', () => {
     expect(
-      filterGear(all, { query: '', categories: ['Shelter', ''], retired: false }).map((g) => g.id),
+      filterGear({
+        items: all,
+        filter: { query: '', categories: ['Shelter', ''], retired: false },
+      }).map((g) => g.id),
     ).toEqual(['tent', 'socks']);
-    expect(filterGear(all, { query: 'msr', categories: [], retired: false })).toEqual([stove]);
+    expect(
+      filterGear({ items: all, filter: { query: 'msr', categories: [], retired: false } }),
+    ).toEqual([stove]);
   });
 });
 
 describe('sortGear', () => {
   const items = [tent, stove, socks];
   it('sorts by name ignoring case', () => {
-    expect(sortGear(items, 'name').map((g) => g.id)).toEqual(['socks', 'stove', 'tent']);
+    expect(sortGear({ items, sort: 'name' }).map((g) => g.id)).toEqual(['socks', 'stove', 'tent']);
   });
   it('sorts heaviest first', () => {
-    expect(sortGear(items, 'weight').map((g) => g.id)).toEqual(['tent', 'socks', 'stove']);
+    expect(sortGear({ items, sort: 'weight' }).map((g) => g.id)).toEqual([
+      'tent',
+      'socks',
+      'stove',
+    ]);
   });
   it('sorts by weight then name on ties', () => {
     const a = gear({ id: 'a', name: 'B' });
     const b = gear({ id: 'b', name: 'A' });
-    expect(sortGear([a, b], 'weight').map((g) => g.id)).toEqual(['b', 'a']);
+    expect(sortGear({ items: [a, b], sort: 'weight' }).map((g) => g.id)).toEqual(['b', 'a']);
   });
   it('sorts by category and brand with blanks last', () => {
-    expect(sortGear(items, 'category').map((g) => g.id)).toEqual(['stove', 'tent', 'socks']);
-    expect(sortGear(items, 'brand').map((g) => g.id)).toEqual(['tent', 'stove', 'socks']);
-    expect(sortGear([socks, gear({ id: 'x', name: 'Socks' })], 'brand').map((g) => g.id)).toEqual([
+    expect(sortGear({ items, sort: 'category' }).map((g) => g.id)).toEqual([
+      'stove',
+      'tent',
       'socks',
-      'x',
     ]);
+    expect(sortGear({ items, sort: 'brand' }).map((g) => g.id)).toEqual(['tent', 'stove', 'socks']);
+    expect(
+      sortGear({ items: [socks, gear({ id: 'x', name: 'Socks' })], sort: 'brand' }).map(
+        (g) => g.id,
+      ),
+    ).toEqual(['socks', 'x']);
   });
   it('sorts newest first by date added', () => {
-    expect(sortGear(items, 'dateAdded').map((g) => g.id)).toEqual(['tent', 'stove', 'socks']);
+    expect(sortGear({ items, sort: 'dateAdded' }).map((g) => g.id)).toEqual([
+      'tent',
+      'stove',
+      'socks',
+    ]);
   });
 });
 
@@ -142,10 +164,10 @@ describe('findGearForCatalogItem', () => {
   const owned = gear({ id: 'owned', catalogItemId: 7 });
   const deleted = gear({ id: 'del', catalogItemId: 8, deleted: true });
   it('finds live gear by catalog id', () => {
-    expect(findGearForCatalogItem([owned, deleted], 7)).toBe(owned);
-    expect(findGearForCatalogItem([owned, deleted], 8)).toBeUndefined();
-    expect(findGearForCatalogItem([owned], null)).toBeUndefined();
-    expect(findGearForCatalogItem(undefined, 7)).toBeUndefined();
+    expect(findGearForCatalogItem({ items: [owned, deleted], catalogItemId: 7 })).toBe(owned);
+    expect(findGearForCatalogItem({ items: [owned, deleted], catalogItemId: 8 })).toBeUndefined();
+    expect(findGearForCatalogItem({ items: [owned], catalogItemId: null })).toBeUndefined();
+    expect(findGearForCatalogItem({ items: undefined, catalogItemId: 7 })).toBeUndefined();
   });
 });
 
@@ -163,15 +185,15 @@ describe('isGearInPack', () => {
 
 describe('optimistic edits', () => {
   it('upserts, patches, removes and links', () => {
-    expect(upsertGear(undefined, tent)).toEqual([tent]);
+    expect(upsertGear({ items: undefined, item: tent })).toEqual([tent]);
     const renamed = { ...tent, name: 'Tarp' };
-    expect(upsertGear([tent, stove], renamed)).toEqual([renamed, stove]);
+    expect(upsertGear({ items: [tent, stove], item: renamed })).toEqual([renamed, stove]);
     expect(
       patchGear({ items: [tent, stove], ids: ['stove'], patch: { quantity: 2 } })[1]?.quantity,
     ).toBe(2);
     expect(patchGear({ items: undefined, ids: ['x'], patch: {} })).toEqual([]);
-    expect(removeGear([tent, stove], ['tent'])).toEqual([stove]);
-    expect(removeGear(undefined, ['tent'])).toEqual([]);
+    expect(removeGear({ items: [tent, stove], ids: ['tent'] })).toEqual([stove]);
+    expect(removeGear({ items: undefined, ids: ['tent'] })).toEqual([]);
     const linked = linkGearToPack({ items: [tent, stove], gearIds: ['tent'], packId: 'p1' });
     expect(linked[0]?.packIds).toEqual(['p1']);
     expect(linked[1]?.packIds).toEqual([]);
@@ -202,8 +224,8 @@ describe('sortGear tie-breaks', () => {
   it('falls back to name when category, brand or date tie', () => {
     const a = gear({ id: 'a', name: 'Alpha', category: 'X', brand: 'Y' });
     const b = gear({ id: 'b', name: 'Bravo', category: 'X', brand: 'Y' });
-    expect(sortGear([b, a], 'category').map((g) => g.id)).toEqual(['a', 'b']);
-    expect(sortGear([b, a], 'brand').map((g) => g.id)).toEqual(['a', 'b']);
-    expect(sortGear([b, a], 'dateAdded').map((g) => g.id)).toEqual(['a', 'b']);
+    expect(sortGear({ items: [b, a], sort: 'category' }).map((g) => g.id)).toEqual(['a', 'b']);
+    expect(sortGear({ items: [b, a], sort: 'brand' }).map((g) => g.id)).toEqual(['a', 'b']);
+    expect(sortGear({ items: [b, a], sort: 'dateAdded' }).map((g) => g.id)).toEqual(['a', 'b']);
   });
 });

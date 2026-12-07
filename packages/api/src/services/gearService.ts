@@ -232,7 +232,13 @@ export async function listGear(userId: string): Promise<GearItemWithPacks[]> {
   return rows.map((row) => ({ ...row, packIds: links.get(row.id) ?? [] }));
 }
 
-export async function getGear(userId: string, id: string): Promise<GearItemWithPacks | null> {
+export async function getGear({
+  userId,
+  id,
+}: {
+  userId: string;
+  id: string;
+}): Promise<GearItemWithPacks | null> {
   const db = createDb();
   const [row] = await db
     .tag('gear.get')
@@ -251,10 +257,13 @@ export type CreateGearResult =
 
 /** Idempotent on the client-minted id: a replayed create returns the caller's
  * existing row; an id owned by someone else is a conflict. */
-export async function createGear(
-  userId: string,
-  body: CreateGearItemBody,
-): Promise<CreateGearResult> {
+export async function createGear({
+  userId,
+  body,
+}: {
+  userId: string;
+  body: CreateGearItemBody;
+}): Promise<CreateGearResult> {
   const db = createDb();
   await db
     .tag('gear.create')
@@ -277,7 +286,7 @@ export async function createGear(
     })
     .onConflictDoNothing({ target: gearItems.id });
 
-  const item = await getGear(userId, body.id);
+  const item = await getGear({ userId, id: body.id });
   if (!item) return { ok: false, reason: 'conflict' };
   return { ok: true, item };
 }
@@ -294,7 +303,7 @@ export async function updateGear({
   body: UpdateGearItemBody;
 }): Promise<GearItemWithPacks | null> {
   const db = createDb();
-  const existing = await getGear(userId, id);
+  const existing = await getGear({ userId, id });
   if (!existing) return null;
   await db
     .tag('gear.update')
@@ -310,5 +319,5 @@ export async function updateGear({
       .set({ ...mirror, updatedAt: new Date() })
       .where(and(eq(packItems.userId, userId), eq(packItems.gearItemId, id)));
   }
-  return getGear(userId, id);
+  return getGear({ userId, id });
 }

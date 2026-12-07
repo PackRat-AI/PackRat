@@ -70,14 +70,16 @@ export function AddCatalogItemDetailsScreen() {
   }, [catalogItem]);
 
   const duplicate = useMemo(
-    () => findDuplicatePackItem(packItems, { packId, catalogItemId: catalogItem?.id }),
+    () => findDuplicatePackItem({ packItems, packId, catalogItemId: catalogItem?.id }),
     [packItems, packId, catalogItem?.id],
   );
   const suggestions = useMemo(
     () => categorySuggestions({ catalogCategories: catalogItem?.categories, packItems, packId }),
     [catalogItem?.categories, packItems, packId],
   );
-  const owned = gearEnabled ? findGearForCatalogItem(gear, catalogItem?.id) : undefined;
+  const owned = gearEnabled
+    ? findGearForCatalogItem({ items: gear, catalogItemId: catalogItem?.id })
+    : undefined;
 
   const submit = async (bump: boolean) => {
     if (!catalogItem || adding) return;

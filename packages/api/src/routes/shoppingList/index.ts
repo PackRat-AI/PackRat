@@ -40,7 +40,7 @@ export const shoppingListRoutes = new Elysia({ prefix: '/shopping-list' })
   .post(
     '/',
     async ({ body, user }) => {
-      const result = await createShoppingItem(user.userId, body);
+      const result = await createShoppingItem({ userId: user.userId, body });
       if (!result.ok) return status(409, { error: 'Shopping list item id already in use' });
       return ShoppingListItemSchema.parse(result.item);
     },
@@ -54,7 +54,7 @@ export const shoppingListRoutes = new Elysia({ prefix: '/shopping-list' })
   .get(
     '/:itemId',
     async ({ params, user }) => {
-      const item = await getShoppingItem(user.userId, params.itemId);
+      const item = await getShoppingItem({ userId: user.userId, id: params.itemId });
       if (!item) return status(404, { error: 'Shopping list item not found' });
       return ShoppingListItemSchema.parse(item);
     },

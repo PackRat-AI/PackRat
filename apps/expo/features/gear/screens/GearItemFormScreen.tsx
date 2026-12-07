@@ -66,7 +66,13 @@ const emptyDraft = (name = ''): Draft => ({
   catalogItemId: null,
 });
 
-const draftFromGear = (item: GearItem, nameOverride?: string): Draft => ({
+const draftFromGear = ({
+  item,
+  nameOverride,
+}: {
+  item: GearItem;
+  nameOverride?: string;
+}): Draft => ({
   name: nameOverride ?? item.name,
   brand: item.brand ?? '',
   category: item.category ?? '',
@@ -118,11 +124,14 @@ export function GearItemFormScreen() {
   useEffect(() => {
     if (initialised) return;
     if (editing) {
-      setDraft(draftFromGear(editing));
+      setDraft(draftFromGear({ item: editing }));
       setInitialised(true);
     } else if (duplicateSource) {
       setDraft(
-        draftFromGear(duplicateSource, t('gear.form.copyName', { name: duplicateSource.name })),
+        draftFromGear({
+          item: duplicateSource,
+          nameOverride: t('gear.form.copyName', { name: duplicateSource.name }),
+        }),
       );
       setInitialised(true);
     } else if (catalogItem) {
@@ -140,7 +149,10 @@ export function GearItemFormScreen() {
     }
   }, [initialised, editing, duplicateSource, catalogItem, t]);
 
-  const owned = !isEdit && !addSeparately ? findGearForCatalogItem(gear, catalogId) : undefined;
+  const owned =
+    !isEdit && !addSeparately
+      ? findGearForCatalogItem({ items: gear, catalogItemId: catalogId })
+      : undefined;
   const categories = useMemo(() => gearCategories(gear ?? []), [gear]);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>

@@ -25,10 +25,12 @@ export function ShoppingCatalogSearchScreen() {
             : t('shoppingList.search.addManually')
         }
         badgeFor={(item) =>
-          findShoppingItemForCatalog(data, item.id) ? t('shoppingList.search.onList') : null
+          findShoppingItemForCatalog({ items: data, catalogItemId: item.id })
+            ? t('shoppingList.search.onList')
+            : null
         }
         onPick={(item) => {
-          const existing = findShoppingItemForCatalog(data, item.id);
+          const existing = findShoppingItemForCatalog({ items: data, catalogItemId: item.id });
           if (existing) {
             router.replace({ pathname: '/shopping-list/[id]', params: { id: existing.id } });
             return;

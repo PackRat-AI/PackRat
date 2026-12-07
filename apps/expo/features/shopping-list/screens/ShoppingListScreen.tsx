@@ -48,7 +48,7 @@ export function ShoppingListScreen() {
   const { data, isLoading, isError, refetch, isRefetching } = useShoppingList();
   const mutations = useShoppingListMutations();
   const snackbarRef = useRef<SnackbarHandle>(null);
-  usePendingSnackbar('shoppingList', snackbarRef);
+  usePendingSnackbar({ scope: 'shoppingList', ref: snackbarRef });
 
   const [query, setQuery] = useState('');
   const [sort, setSort] = useAtom(shoppingSortAtom);
@@ -57,14 +57,14 @@ export function ShoppingListScreen() {
   const { toBuy, purchased } = useMemo(() => splitShoppingList(data), [data]);
   const visibleToBuy = useMemo(
     () =>
-      sortShoppingItems(
-        toBuy.filter((item) => matchesShoppingQuery(item, query)),
+      sortShoppingItems({
+        items: toBuy.filter((item) => matchesShoppingQuery({ item, query })),
         sort,
-      ),
+      }),
     [toBuy, query, sort],
   );
   const visiblePurchased = useMemo(
-    () => purchased.filter((item) => matchesShoppingQuery(item, query)),
+    () => purchased.filter((item) => matchesShoppingQuery({ item, query })),
     [purchased, query],
   );
   const total = estimatedTotal(toBuy);
@@ -92,7 +92,7 @@ export function ShoppingListScreen() {
       : toBuySections;
   }, [sort, visibleToBuy, visiblePurchased, showPurchased, t]);
 
-  const failed = (action: string, error: unknown) => {
+  const failed = ({ action, error }: { action: string; error: unknown }) => {
     Sentry.captureException(error, { tags: { feature: 'shoppingList', action } });
     void snackbarRef.current?.show({ message: t('shoppingList.actionFailed') });
   };
@@ -101,7 +101,7 @@ export function ShoppingListScreen() {
     const purchasing = !item.purchasedAt;
     mutations
       .setPurchased({ id: item.id, purchased: purchasing })
-      .catch((error) => failed('setPurchased', error));
+      .catch((error) => failed({ action: 'setPurchased', error }));
     if (!purchasing) return;
     const result = await snackbarRef.current?.show({
       message: t(gearEnabled ? 'shoppingList.purchasedDone' : 'shoppingList.purchasedDoneNoGear', {
@@ -112,7 +112,7 @@ export function ShoppingListScreen() {
     if (result === 'actionPerformed') {
       await mutations
         .setPurchased({ id: item.id, purchased: false })
-        .catch((error) => failed('undoPurchase', error));
+        .catch((error) => failed({ action: 'undoPurchase', error }));
     }
   };
 
@@ -120,13 +120,13 @@ export function ShoppingListScreen() {
     const items = purchased;
     mutations
       .remove(items.map((item) => item.id))
-      .catch((error) => failed('clearPurchased', error));
+      .catch((error) => failed({ action: 'clearPurchased', error }));
     const result = await snackbarRef.current?.show({
       message: t('shoppingList.clearedPurchased', { count: items.length }),
       actionLabel: t('shoppingList.undo'),
     });
     if (result === 'actionPerformed') {
-      await mutations.restore(items).catch((error) => failed('undoClear', error));
+      await mutations.restore(items).catch((error) => failed({ action: 'undoClear', error }));
     }
   };
 
@@ -222,7 +222,7 @@ export function ShoppingListScreen() {
             {total > 0
               ? t('shoppingList.toBuyWithTotal', {
                   count: toBuy.length,
-                  total: formatPrice(total),
+                  total: formatPrice({ value: total }),
                 })
               : t('shoppingList.toBuy', { count: toBuy.length })}
           </Text>

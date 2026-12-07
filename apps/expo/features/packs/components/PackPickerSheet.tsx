@@ -45,7 +45,7 @@ export const PackPickerSheet = forwardRef<BottomSheetModal, PackPickerSheetProps
     const [creating, setCreating] = useState(false);
     const [newName, setNewName] = useState('');
 
-    const ordered = useMemo(() => orderPacksForPicker(packs, query), [packs, query]);
+    const ordered = useMemo(() => orderPacksForPicker({ packs, query }), [packs, query]);
 
     const reset = () => {
       setQuery('');

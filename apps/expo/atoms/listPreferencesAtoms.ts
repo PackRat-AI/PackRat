@@ -6,7 +6,7 @@ import {
 import { atomWithAsyncStorage } from './atomWithAsyncStorage';
 
 const oneOf =
-  <T extends string>(options: readonly T[], fallback: T) =>
+  <T extends string>({ options, fallback }: { options: readonly T[]; fallback: T }) =>
   (raw: unknown): T =>
     options.find((option) => option === raw) ?? fallback;
 
@@ -14,7 +14,7 @@ const oneOf =
 export const gearSortAtom = atomWithAsyncStorage<GearSort>({
   key: 'gearInventory.sort',
   initialValue: 'name',
-  deserialize: oneOf(GEAR_SORTS, 'name'),
+  deserialize: oneOf({ options: GEAR_SORTS, fallback: 'name' }),
 });
 
 /** Whether Gear Inventory groups by category, kept across launches. */
@@ -28,5 +28,5 @@ export const gearGroupedAtom = atomWithAsyncStorage<boolean>({
 export const shoppingSortAtom = atomWithAsyncStorage<ShoppingSort>({
   key: 'shoppingList.sort',
   initialValue: 'category',
-  deserialize: oneOf(SHOPPING_SORTS, 'category'),
+  deserialize: oneOf({ options: SHOPPING_SORTS, fallback: 'category' }),
 });

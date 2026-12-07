@@ -20,17 +20,24 @@ const items = [
 
 describe('packsHoldingCatalogItem', () => {
   it('collects packs with a live entry for the product', () => {
-    expect([...packsHoldingCatalogItem(items, 9)].sort()).toEqual(['p1', 'p3']);
-    expect(packsHoldingCatalogItem(items, null).size).toBe(0);
+    expect([...packsHoldingCatalogItem({ packItems: items, catalogItemId: 9 })].sort()).toEqual([
+      'p1',
+      'p3',
+    ]);
+    expect(packsHoldingCatalogItem({ packItems: items, catalogItemId: null }).size).toBe(0);
   });
 });
 
 describe('findDuplicatePackItem', () => {
   it('finds the live entry in the given pack only', () => {
-    expect(findDuplicatePackItem(items, { packId: 'p1', catalogItemId: 9 })?.id).toBe('a');
-    expect(findDuplicatePackItem(items, { packId: 'p2', catalogItemId: 9 })).toBeUndefined();
+    expect(findDuplicatePackItem({ packItems: items, packId: 'p1', catalogItemId: 9 })?.id).toBe(
+      'a',
+    );
     expect(
-      findDuplicatePackItem(items, { packId: 'p1', catalogItemId: undefined }),
+      findDuplicatePackItem({ packItems: items, packId: 'p2', catalogItemId: 9 }),
+    ).toBeUndefined();
+    expect(
+      findDuplicatePackItem({ packItems: items, packId: 'p1', catalogItemId: undefined }),
     ).toBeUndefined();
   });
 });
@@ -69,10 +76,10 @@ describe('orderPacksForPicker', () => {
     { id: '5', name: 'Able' },
   ];
   it('orders most recently edited first, undated by name', () => {
-    expect(orderPacksForPicker(packs).map((p) => p.id)).toEqual(['3', '2', '1', '5', '4']);
+    expect(orderPacksForPicker({ packs }).map((p) => p.id)).toEqual(['3', '2', '1', '5', '4']);
   });
   it('filters by name', () => {
-    expect(orderPacksForPicker(packs, ' ALP ').map((p) => p.id)).toEqual(['2', '4']);
+    expect(orderPacksForPicker({ packs, query: ' ALP ' }).map((p) => p.id)).toEqual(['2', '4']);
   });
 });
 
@@ -88,11 +95,11 @@ describe('clampQuantity', () => {
 
 describe('keepChars', () => {
   it('keeps only the allowed characters, in order', () => {
-    expect(keepChars('a1b2-3', '0123456789')).toBe('123');
+    expect(keepChars({ value: 'a1b2-3', allowed: '0123456789' })).toBe('123');
   });
 
   it('returns an empty string when nothing is allowed', () => {
-    expect(keepChars('abc', '0123456789')).toBe('');
+    expect(keepChars({ value: 'abc', allowed: '0123456789' })).toBe('');
   });
 });
 

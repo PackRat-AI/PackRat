@@ -48,10 +48,13 @@ export async function createShoppingItem(
   return ShoppingListItemSchema.parse(data);
 }
 
-export async function updateShoppingItem(
-  id: string,
-  body: UpdateShoppingListItemBody,
-): Promise<ShoppingListItem> {
+export async function updateShoppingItem({
+  id,
+  body,
+}: {
+  id: string;
+  body: UpdateShoppingListItemBody;
+}): Promise<ShoppingListItem> {
   Sentry.addBreadcrumb({
     category: 'shoppingList',
     message: 'Update item',

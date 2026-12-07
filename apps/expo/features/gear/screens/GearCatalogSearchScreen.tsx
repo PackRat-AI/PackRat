@@ -22,7 +22,11 @@ export function GearCatalogSearchScreen() {
         manualLabel={(query) =>
           query ? t('gear.search.addManuallyNamed', { name: query }) : t('gear.search.addManually')
         }
-        badgeFor={(item) => (findGearForCatalogItem(gear, item.id) ? t('gear.search.owned') : null)}
+        badgeFor={(item) =>
+          findGearForCatalogItem({ items: gear, catalogItemId: item.id })
+            ? t('gear.search.owned')
+            : null
+        }
         onPick={(item) =>
           router.push({
             pathname: '/gear-inventory/form',

@@ -49,7 +49,10 @@ export function GearPickerScreen() {
   const sections = useMemo(
     () =>
       groupGearByCategory(
-        sortGear(filterGear(active, { query, categories, retired: false }), 'name'),
+        sortGear({
+          items: filterGear({ items: active, filter: { query, categories, retired: false } }),
+          sort: 'name',
+        }),
       ),
     [active, query, categories],
   );

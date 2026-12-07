@@ -68,7 +68,7 @@ export function GearItemDetailScreen() {
   const itemPacks = packs.filter((pack) => item.packIds.includes(pack.id));
   const retired = item.status === 'retired';
 
-  const fail = (action: string, error: unknown) => {
+  const fail = ({ action, error }: { action: string; error: unknown }) => {
     Sentry.captureException(error, { tags: { feature: 'gearInventory', action } });
     void snackbarRef.current?.show({ message: t('gear.actionFailed') });
   };
@@ -76,14 +76,16 @@ export function GearItemDetailScreen() {
   const toggleRetired = async () => {
     const status = retired ? 'active' : 'retired';
     // The cache changes at once; the banner does not wait on the network.
-    mutations.update({ id: item.id, body: { status } }).catch((error) => fail('status', error));
+    mutations
+      .update({ id: item.id, body: { status } })
+      .catch((error) => fail({ action: 'status', error }));
     const result = await snackbarRef.current?.show({
       message: t(retired ? 'gear.restoredDone' : 'gear.retiredDone', { count: 1, name: item.name }),
       actionLabel: t('gear.undo'),
     });
     if (result === 'actionPerformed') {
       await mutations.update({ id: item.id, body: { status: item.status } }).catch((error) => {
-        fail('undoStatus', error);
+        fail({ action: 'undoStatus', error });
       });
     }
   };
@@ -114,7 +116,8 @@ export function GearItemDetailScreen() {
       message: t('gear.addedToPack', { count: 1, pack: pack.name }),
       actionLabel: t('gear.undo'),
     });
-    if (result === 'actionPerformed') await undoAdd(ids).catch((error) => fail('undoAdd', error));
+    if (result === 'actionPerformed')
+      await undoAdd(ids).catch((error) => fail({ action: 'undoAdd', error }));
   };
 
   const facts: { icon: string; label: string; value: string }[] = [
@@ -136,7 +139,7 @@ export function GearItemDetailScreen() {
           {
             icon: 'cash',
             label: t('gear.detail.purchasePrice'),
-            value: formatPrice(item.purchasePrice),
+            value: formatPrice({ value: item.purchasePrice }),
           },
         ]
       : []),

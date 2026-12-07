@@ -49,10 +49,10 @@ const all = [quilt, spork, tape, boughtOld, boughtNew, deleted];
 
 describe('matchesShoppingQuery', () => {
   it('matches name, brand and notes', () => {
-    expect(matchesShoppingQuery(quilt, 'enlight')).toBe(true);
-    expect(matchesShoppingQuery(spork, 'TITAN')).toBe(true);
-    expect(matchesShoppingQuery(spork, 'quilt')).toBe(false);
-    expect(matchesShoppingQuery(spork, ' ')).toBe(true);
+    expect(matchesShoppingQuery({ item: quilt, query: 'enlight' })).toBe(true);
+    expect(matchesShoppingQuery({ item: spork, query: 'TITAN' })).toBe(true);
+    expect(matchesShoppingQuery({ item: spork, query: 'quilt' })).toBe(false);
+    expect(matchesShoppingQuery({ item: spork, query: ' ' })).toBe(true);
   });
 });
 
@@ -77,26 +77,37 @@ describe('rowCost and estimatedTotal', () => {
 describe('sortShoppingItems', () => {
   const items = [quilt, spork, tape];
   it('sorts by category with blanks last', () => {
-    expect(sortShoppingItems(items, 'category').map((i) => i.id)).toEqual([
+    expect(sortShoppingItems({ items, sort: 'category' }).map((i) => i.id)).toEqual([
       'spork',
       'quilt',
       'tape',
     ]);
   });
   it('sorts cheapest first, unpriced last', () => {
-    expect(sortShoppingItems(items, 'price').map((i) => i.id)).toEqual(['spork', 'quilt', 'tape']);
+    expect(sortShoppingItems({ items, sort: 'price' }).map((i) => i.id)).toEqual([
+      'spork',
+      'quilt',
+      'tape',
+    ]);
     expect(
-      sortShoppingItems([tape, item({ id: 'a', name: 'A' })], 'price').map((i) => i.id),
-    ).toEqual(['a', 'tape']);
-    expect(
-      sortShoppingItems([item({ id: 'b', name: 'B', estimatedPrice: 5 }), spork], 'price').map(
+      sortShoppingItems({ items: [tape, item({ id: 'a', name: 'A' })], sort: 'price' }).map(
         (i) => i.id,
       ),
+    ).toEqual(['a', 'tape']);
+    expect(
+      sortShoppingItems({
+        items: [item({ id: 'b', name: 'B', estimatedPrice: 5 }), spork],
+        sort: 'price',
+      }).map((i) => i.id),
     ).toEqual(['b', 'spork']);
   });
   it('sorts by name and by newest', () => {
-    expect(sortShoppingItems(items, 'name').map((i) => i.id)).toEqual(['quilt', 'spork', 'tape']);
-    expect(sortShoppingItems(items, 'dateAdded').map((i) => i.id)).toEqual([
+    expect(sortShoppingItems({ items, sort: 'name' }).map((i) => i.id)).toEqual([
+      'quilt',
+      'spork',
+      'tape',
+    ]);
+    expect(sortShoppingItems({ items, sort: 'dateAdded' }).map((i) => i.id)).toEqual([
       'quilt',
       'spork',
       'tape',
@@ -119,26 +130,26 @@ describe('groupShoppingByCategory', () => {
 
 describe('findShoppingItemForCatalog', () => {
   it('finds only live, unbought entries', () => {
-    expect(findShoppingItemForCatalog(all, 4)).toBe(spork);
-    expect(findShoppingItemForCatalog(all, 5)).toBeUndefined();
-    expect(findShoppingItemForCatalog(all, 6)).toBeUndefined();
-    expect(findShoppingItemForCatalog(all, null)).toBeUndefined();
-    expect(findShoppingItemForCatalog(undefined, 4)).toBeUndefined();
+    expect(findShoppingItemForCatalog({ items: all, catalogItemId: 4 })).toBe(spork);
+    expect(findShoppingItemForCatalog({ items: all, catalogItemId: 5 })).toBeUndefined();
+    expect(findShoppingItemForCatalog({ items: all, catalogItemId: 6 })).toBeUndefined();
+    expect(findShoppingItemForCatalog({ items: all, catalogItemId: null })).toBeUndefined();
+    expect(findShoppingItemForCatalog({ items: undefined, catalogItemId: 4 })).toBeUndefined();
   });
 });
 
 describe('optimistic edits', () => {
   it('upserts, patches and removes', () => {
-    expect(upsertShoppingItem(undefined, tape)).toEqual([tape]);
+    expect(upsertShoppingItem({ items: undefined, item: tape })).toEqual([tape]);
     const renamed = { ...tape, name: 'Duct tape' };
-    expect(upsertShoppingItem([quilt, tape], renamed)).toEqual([quilt, renamed]);
+    expect(upsertShoppingItem({ items: [quilt, tape], item: renamed })).toEqual([quilt, renamed]);
     expect(
       patchShoppingItems({ items: [quilt, tape], ids: ['tape'], patch: { quantity: 4 } })[1]
         ?.quantity,
     ).toBe(4);
     expect(patchShoppingItems({ items: undefined, ids: ['x'], patch: {} })).toEqual([]);
-    expect(removeShoppingItems([quilt, tape], ['quilt'])).toEqual([tape]);
-    expect(removeShoppingItems(undefined, ['quilt'])).toEqual([]);
+    expect(removeShoppingItems({ items: [quilt, tape], ids: ['quilt'] })).toEqual([tape]);
+    expect(removeShoppingItems({ items: undefined, ids: ['quilt'] })).toEqual([]);
   });
 });
 
@@ -147,11 +158,22 @@ describe('sortShoppingItems tie-breaks', () => {
   const b = item({ id: 'b', name: 'Bravo', category: null, estimatedPrice: 5 });
   const c = item({ id: 'c', name: 'Charlie', estimatedPrice: 1 });
   it('falls back to name when the sort key ties', () => {
-    expect(sortShoppingItems([b, a], 'category').map((i) => i.id)).toEqual(['a', 'b']);
-    expect(sortShoppingItems([b, a], 'price').map((i) => i.id)).toEqual(['a', 'b']);
-    expect(sortShoppingItems([b, a], 'dateAdded').map((i) => i.id)).toEqual(['a', 'b']);
+    expect(sortShoppingItems({ items: [b, a], sort: 'category' }).map((i) => i.id)).toEqual([
+      'a',
+      'b',
+    ]);
+    expect(sortShoppingItems({ items: [b, a], sort: 'price' }).map((i) => i.id)).toEqual([
+      'a',
+      'b',
+    ]);
+    expect(sortShoppingItems({ items: [b, a], sort: 'dateAdded' }).map((i) => i.id)).toEqual([
+      'a',
+      'b',
+    ]);
     expect(
-      sortShoppingItems([tape, c, item({ id: 'z', name: 'Zed' })], 'price').map((i) => i.id),
+      sortShoppingItems({ items: [tape, c, item({ id: 'z', name: 'Zed' })], sort: 'price' }).map(
+        (i) => i.id,
+      ),
     ).toEqual(['c', 'tape', 'z']);
   });
   it('groups uncategorized items together, after named groups', () => {
