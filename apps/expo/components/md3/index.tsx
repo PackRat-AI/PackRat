@@ -317,3 +317,46 @@ export function useCategoryPalette(): string[] {
     ? ['#ADC7FF', '#FFB68E', '#8DD5A8', '#E3B9FF', '#9FB0C8']
     : ['#0058BA', '#9D3D00', '#1E6B44', '#7A3FA0', '#5B6478'];
 }
+
+/**
+ * An MD3 empty or error state: an icon in a tonal circle, a headline, one supporting sentence,
+ * and at most one action.
+ */
+export function EmptyState({
+  icon,
+  title,
+  body,
+  action,
+  tone = 'neutral',
+}: {
+  icon: string;
+  title: string;
+  body?: string;
+  action?: ReactNode;
+  tone?: 'neutral' | 'error';
+}) {
+  const { colors } = useColorScheme();
+  return (
+    <View className="flex-1 items-center justify-center px-8 py-12">
+      <View
+        className="mb-4 h-20 w-20 items-center justify-center rounded-full"
+        style={{ backgroundColor: tone === 'error' ? colors.grey6 : colors.secondary }}
+      >
+        <Icon
+          name={icon}
+          size={36}
+          color={tone === 'error' ? colors.destructive : colors.secondaryForeground}
+        />
+      </View>
+      <Text variant="title3" className="mb-2 text-center font-medium">
+        {title}
+      </Text>
+      {body ? (
+        <Text variant="body" className="mb-6 text-center text-muted-foreground">
+          {body}
+        </Text>
+      ) : null}
+      {action}
+    </View>
+  );
+}

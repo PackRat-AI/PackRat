@@ -106,11 +106,7 @@ export function PackCard({
             <Text variant="callout" className="flex-1 font-medium" numberOfLines={2}>
               {pack.name}
             </Text>
-            <OverflowMenu
-              actions={actions}
-              accessibilityLabel={`More actions for ${pack.name}`}
-              testID={testIds.packs.moreActionsBtn}
-            />
+            <OverflowMenu actions={actions} accessibilityLabel={`More actions for ${pack.name}`} />
           </View>
           <MetaRow
             items={[
