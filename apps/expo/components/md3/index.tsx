@@ -1,0 +1,319 @@
+import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
+import { Text } from '@packrat/ui/src/text';
+import { Icon } from 'expo-app/components/Icon';
+import { cn } from 'expo-app/lib/cn';
+import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
+import type { ReactNode } from 'react';
+import { Image, Pressable, View } from 'react-native';
+
+/**
+ * The Material 3 building blocks every list card and detail screen in packs, catalog, templates
+ * and trips is assembled from, so all of them share one shape, spacing and type scale.
+ *
+ * Cards are MD3 elevated cards: surfaceContainerLow fill, 12dp corners, elevation 1, a ripple
+ * clipped to the corners, 16dp inner padding and 8dp between cards. Lists follow the pattern of
+ * Google Files and Play: a 56dp leading tile, a one-line title, supporting lines in
+ * onSurfaceVariant, and a trailing overflow menu.
+ */
+
+export function ListCard({
+  onPress,
+  onLongPress,
+  testID,
+  className,
+  selected = false,
+  children,
+}: {
+  onPress?: () => void;
+  onLongPress?: () => void;
+  testID?: string;
+  className?: string;
+  selected?: boolean;
+  children: ReactNode;
+}) {
+  const { colors } = useColorScheme();
+  return (
+    <View
+      className={cn('mb-2 overflow-hidden rounded-xl', className)}
+      style={{
+        backgroundColor: selected ? colors.secondary : colors.card,
+        elevation: selected ? 0 : 1,
+        borderWidth: selected ? 1 : 0,
+        borderColor: colors.primary,
+      }}
+    >
+      <Pressable
+        onPress={onPress}
+        onLongPress={onLongPress}
+        testID={testID}
+        accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityState={{ selected }}
+        android_ripple={{ color: colors.grey5 }}
+        className="p-4"
+      >
+        {children}
+      </Pressable>
+    </View>
+  );
+}
+
+/** A square leading visual: the photo when there is one, otherwise an icon on a tonal tile. */
+export function LeadingTile({
+  image,
+  icon,
+  size = 56,
+  renderImage,
+}: {
+  image?: string | null;
+  icon: string;
+  size?: number;
+  /** For callers whose images need their own resolver (signed URLs, local files). */
+  renderImage?: (style: { width: number; height: number; borderRadius: number }) => ReactNode;
+}) {
+  const { colors } = useColorScheme();
+  const style = { width: size, height: size, borderRadius: 12 };
+  if (renderImage) return <View style={style}>{renderImage(style)}</View>;
+  if (image) return <Image source={{ uri: image }} style={style} resizeMode="cover" />;
+  return (
+    <View
+      style={[style, { backgroundColor: colors.secondary }]}
+      className="items-center justify-center"
+    >
+      <Icon name={icon} size={Math.round(size * 0.46)} color={colors.secondaryForeground} />
+    </View>
+  );
+}
+
+/** A row of icon + label facts in onSurfaceVariant, wrapping when it runs out of room. */
+export function MetaRow({
+  items,
+  className,
+}: {
+  items: Array<{ icon: string; label: string; key?: string } | null | false | undefined>;
+  className?: string;
+}) {
+  const { colors } = useColorScheme();
+  const visible = items.filter((item): item is { icon: string; label: string; key?: string } =>
+    Boolean(item),
+  );
+  if (visible.length === 0) return null;
+  return (
+    <View className={cn('flex-row flex-wrap items-center gap-x-4 gap-y-1', className)}>
+      {visible.map((item) => (
+        <View key={item.key ?? item.label} className="flex-row items-center gap-1">
+          <Icon name={item.icon} size={16} color={colors.grey2} />
+          <Text variant="footnote" className="text-muted-foreground">
+            {item.label}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+type ChipTone = 'neutral' | 'primary' | 'tertiary' | 'error';
+
+/** A small non-interactive label chip, MD3 "assist chip" shape at 24dp. */
+export function TonalChip({
+  label,
+  tone = 'neutral',
+  icon,
+  testID,
+}: {
+  label: string;
+  tone?: ChipTone;
+  icon?: string;
+  testID?: string;
+}) {
+  const { colors } = useColorScheme();
+  const palette: Record<ChipTone, { bg: string; fg: string }> = {
+    neutral: { bg: colors.grey5, fg: colors.grey2 },
+    primary: { bg: colors.secondary, fg: colors.secondaryForeground },
+    tertiary: { bg: colors.grey6, fg: colors.primary },
+    error: { bg: colors.grey6, fg: colors.destructive },
+  };
+  const { bg, fg } = palette[tone];
+  return (
+    <View
+      testID={testID}
+      className="h-6 flex-row items-center gap-1 rounded-md px-2"
+      style={{ backgroundColor: bg }}
+    >
+      {icon ? <Icon name={icon} size={14} color={fg} /> : null}
+      <Text variant="caption1" className="font-medium" style={{ color: fg }}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+export type OverflowAction = {
+  key: string;
+  title: string;
+  destructive?: boolean;
+  onPress: () => void;
+};
+
+/** The trailing ⋮ on a card or row: an MD3 dropdown menu with a 48dp touch target. */
+export function OverflowMenu({
+  actions,
+  accessibilityLabel,
+  testID,
+}: {
+  actions: OverflowAction[];
+  accessibilityLabel: string;
+  testID?: string;
+}) {
+  const { colors } = useColorScheme();
+  if (actions.length === 0) return null;
+  return (
+    <DropdownMenu
+      items={actions.map((action) =>
+        createDropdownItem({
+          actionKey: action.key,
+          title: action.title,
+          destructive: action.destructive,
+        }),
+      )}
+      onItemPress={(item) => actions.find((action) => action.key === item.actionKey)?.onPress()}
+    >
+      <View
+        testID={testID}
+        className="-my-3 -mr-3 h-12 w-12 items-center justify-center"
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+      >
+        <Icon name="dots-vertical" size={22} color={colors.grey2} />
+      </View>
+    </DropdownMenu>
+  );
+}
+
+/** MD3 list subheader: titleSmall in primary, 16dp side inset. */
+export function SectionHeader({
+  title,
+  trailing,
+  className,
+}: {
+  title: string;
+  trailing?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <View className={cn('flex-row items-center justify-between px-4 pb-2 pt-6', className)}>
+      <Text variant="subhead" className="font-medium text-primary">
+        {title}
+      </Text>
+      {trailing}
+    </View>
+  );
+}
+
+/** A summary of key figures on a filled surface, as in Google Fit and Play's "About" row. */
+export function StatGrid({
+  stats,
+  className,
+}: {
+  stats: Array<{ label: string; value: string; key?: string; testID?: string } | null | false>;
+  className?: string;
+}) {
+  const { colors } = useColorScheme();
+  const visible = stats.filter(
+    (stat): stat is { label: string; value: string; key?: string; testID?: string } =>
+      Boolean(stat),
+  );
+  if (visible.length === 0) return null;
+  return (
+    <View
+      className={cn('mx-4 flex-row rounded-xl py-4', className)}
+      style={{ backgroundColor: colors.card }}
+    >
+      {visible.map((stat, index) => (
+        <View
+          key={stat.key ?? stat.label}
+          testID={stat.testID}
+          className="flex-1 items-center gap-1 px-2"
+          style={index > 0 ? { borderLeftWidth: 1, borderLeftColor: colors.grey5 } : undefined}
+        >
+          <Text variant="title3" className="font-semibold" numberOfLines={1}>
+            {stat.value}
+          </Text>
+          <Text variant="caption1" className="text-muted-foreground" numberOfLines={1}>
+            {stat.label}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Label/value rows for a detail screen's facts section, MD3 two-line list items. */
+export function FactList({
+  facts,
+}: {
+  facts: Array<{ icon: string; label: string; value: string; key?: string } | null | false>;
+}) {
+  const { colors } = useColorScheme();
+  const visible = facts.filter(
+    (fact): fact is { icon: string; label: string; value: string; key?: string } => Boolean(fact),
+  );
+  return (
+    <View>
+      {visible.map((fact) => (
+        <View
+          key={fact.key ?? fact.label}
+          className="min-h-[56px] flex-row items-center gap-4 px-4 py-2"
+        >
+          <Icon name={fact.icon} size={24} color={colors.grey2} />
+          <View className="flex-1">
+            <Text variant="footnote" className="text-muted-foreground">
+              {fact.label}
+            </Text>
+            <Text variant="body">{fact.value}</Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Proportional bar of weight by category, the pattern LighterPack and PackLight popularised.
+ * Segments take the categorical palette in order; anything past five folds into the last.
+ */
+export function WeightSplitBar({
+  segments,
+  height = 6,
+  className,
+}: {
+  segments: Array<{ key: string; grams: number }>;
+  height?: number;
+  className?: string;
+}) {
+  const palette = useCategoryPalette();
+  const total = segments.reduce((sum, s) => sum + s.grams, 0);
+  if (total <= 0) return null;
+  return (
+    <View
+      className={cn('flex-row overflow-hidden', className)}
+      style={{ height, borderRadius: height / 2, gap: 2 }}
+    >
+      {segments.map((segment, index) => (
+        <View
+          key={segment.key}
+          style={{
+            flex: segment.grams / total,
+            backgroundColor: palette[Math.min(index, palette.length - 1)],
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
+export function useCategoryPalette(): string[] {
+  const { isDarkColorScheme } = useColorScheme();
+  return isDarkColorScheme
+    ? ['#ADC7FF', '#FFB68E', '#8DD5A8', '#E3B9FF', '#9FB0C8']
+    : ['#0058BA', '#9D3D00', '#1E6B44', '#7A3FA0', '#5B6478'];
+}

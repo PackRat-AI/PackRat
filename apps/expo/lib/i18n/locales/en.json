@@ -1799,6 +1799,8 @@
     "noItemsFound": "No items found",
     "baseWeight": "BASE WEIGHT",
     "totalWeight": "TOTAL WEIGHT",
+    "base": "Base",
+    "total": "Total",
     "itemsLabel": "ITEMS",
     "itemDetails": "Item Details",
     "deleteItem": "Delete Item?",
