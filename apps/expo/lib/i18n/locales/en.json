@@ -180,6 +180,9 @@
     "signOutConfirm": "Sign Out"
   },
   "profile": {
+    "changePhoto": "Change profile photo",
+    "packsStat": "Packs",
+    "tripsStat": "Trips",
     "profile": "Profile",
     "editProfile": "Edit Profile",
     "accountInformation": "Account Information",

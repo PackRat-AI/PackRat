@@ -614,6 +614,7 @@ export const testIds = Object.freeze({
 
   // ── Profile ───────────────────────────────────────────────────────────────
   profile: Object.freeze({
+    avatarBtn: 'profile:avatar',
     signOutBtn: 'sign-out-button', // keep Maestro value
     firstNameInput: 'profile:first-name-input',
     lastNameInput: 'profile:last-name-input',
