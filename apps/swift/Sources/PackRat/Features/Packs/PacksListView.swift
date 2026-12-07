@@ -12,6 +12,9 @@ struct PacksListView: View {
     @State private var isLoadingPublic = false
     @State private var packPendingDeletion: Pack?
     @State private var showingDeleteConfirmation = false
+    @State private var duplicateRequest: Pack?
+    /// Compact iOS: a duplicated pack pushed onto this stack.
+    @State private var openedCopyId: String?
     @Environment(\.modelContext) private var modelContext
     @Environment(AppState.self) private var appState
     #if os(iOS)
@@ -123,6 +126,19 @@ struct PacksListView: View {
         .navigationDestination(isPresented: $showingRecentPacks) {
             RecentPacksView(packs: viewModel.packs)
         }
+        .navigationDestination(item: $openedCopyId) { id in
+            if let pack = viewModel.pack(withId: id) {
+                PackDetailView(pack: pack, viewModel: viewModel)
+            }
+        }
+        .duplicatesPacks(request: $duplicateRequest, viewModel: viewModel) { copy in
+            openDuplicatedPack(copy.id, afterPop: false)
+        }
+        // A duplicate made from a pack's own screen hands the copy over here.
+        .onAppear { consumeDuplicatedPack() }
+        .onChange(of: appState.duplicatedPackId) { _, id in
+            if id != nil { consumeDuplicatedPack() }
+        }
         .focusedSceneValue(\.newPackAction, $showingCreateSheet)
         .focusedSceneValue(\.refreshAction, $needsRefresh)
         .onChange(of: needsRefresh) { _, new in
@@ -209,6 +225,9 @@ struct PacksListView: View {
                     OpenWindowButton(id: "pack", value: pack.id, label: "Open in New Window")
                     Divider()
                     #endif
+                    if isExplore && PackDuplication.isOffered {
+                        duplicateButton(pack)
+                    }
                     if !isExplore {
                         Button("Delete", systemImage: "trash", role: .destructive) {
                             requestDelete(pack)
@@ -221,6 +240,10 @@ struct PacksListView: View {
                             requestDelete(pack)
                         }
                         .accessibilityIdentifier("pack_delete_button_\(pack.id)")
+                    }
+                    if isExplore && PackDuplication.isOffered {
+                        duplicateButton(pack)
+                            .tint(.accentColor)
                     }
                 }
                 .task {
@@ -270,6 +293,40 @@ struct PacksListView: View {
         // confusing, so land the user on their own list first.
         isExplore = false
         showingCreateSheet = true
+    }
+
+    // MARK: - Duplicate
+
+    private func duplicateButton(_ pack: Pack) -> some View {
+        Button("Duplicate", systemImage: "plus.square.on.square") {
+            duplicateRequest = pack
+        }
+        .accessibilityIdentifier("pack_duplicate_button_\(pack.id)")
+    }
+
+    private func consumeDuplicatedPack() {
+        guard let id = appState.duplicatedPackId else { return }
+        appState.duplicatedPackId = nil
+        openDuplicatedPack(id, afterPop: true)
+    }
+
+    /// Lands on My Packs with the copy open. On compact iOS the copy is pushed;
+    /// `afterPop` waits out the pop of the pack it was copied from first, since
+    /// a push started mid-pop is dropped.
+    private func openDuplicatedPack(_ id: String, afterPop: Bool) {
+        isExplore = false
+        if isCompact {
+            if afterPop {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(450))
+                    openedCopyId = id
+                }
+            } else {
+                openedCopyId = id
+            }
+        } else {
+            selectedId = id
+        }
     }
 
     // MARK: - Delete

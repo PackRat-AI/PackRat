@@ -14,6 +14,28 @@ final class PackService: Sendable {
         return try await api.send(endpoint)
     }
 
+    /// Explore: other people's public packs, newest first. Never includes the
+    /// caller's own packs, public or private — those live in My Packs.
+    func explorePacks(limit: Int = 50, offset: Int = 0) async throws -> [Pack] {
+        try await api.send(Self.exploreEndpoint(limit: limit, offset: offset))
+    }
+
+    /// Copies a pack into a new private pack the caller owns, items included.
+    ///
+    /// `newId` is caller-supplied so a retried request replays the same copy
+    /// instead of making a second one.
+    func duplicatePack(_ packId: String, newId: String) async throws -> Pack {
+        try await api.send(Self.duplicateEndpoint(packId: packId, newId: newId))
+    }
+
+    static func exploreEndpoint(limit: Int, offset: Int) -> Endpoint {
+        Endpoint(.get, "/api/packs/explore", query: ["limit": "\(limit)", "offset": "\(offset)"])
+    }
+
+    static func duplicateEndpoint(packId: String, newId: String) -> Endpoint {
+        Endpoint(.post, "/api/packs/\(packId)/duplicate", body: DuplicatePackRequest(id: newId))
+    }
+
     /// One pack with its items. Someone else's pack only comes back while it is
     /// public; otherwise the server answers not found.
     func getPack(_ packId: String) async throws -> Pack {
@@ -112,4 +134,8 @@ final class PackService: Sendable {
                                 body: Body(destination: destination, tripType: tripType, duration: duration))
         return try await api.send(endpoint)
     }
+}
+
+struct DuplicatePackRequest: Encodable, Sendable {
+    let id: String
 }

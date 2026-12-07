@@ -61,10 +61,39 @@ final class PacksViewModel {
     /// Loads Explore's public packs. Keeps the last good list when offline.
     func loadPublicPacks() async {
         do {
-            publicPacks = try await service.listPacks(page: 1, limit: 30, includePublic: true)
-                .activePacks
+            publicPacks = try await service.explorePacks(limit: 50).activePacks
             Self.lastPublicPacks = publicPacks
         } catch {}
+    }
+
+    /// Copies someone else's pack into My Packs and returns the copy.
+    ///
+    /// Needs the server: the copy is made there, items included. `newId` is
+    /// reused across retries of the same tap so a request that landed but whose
+    /// response was lost replays the same copy rather than making another.
+    func duplicatePack(
+        _ sourceId: String,
+        newId: String,
+        context: ModelContext? = nil
+    ) async throws -> Pack {
+        let copy = try await service.duplicatePack(sourceId, newId: newId)
+        adoptDuplicatedPack(copy, context: context)
+        return copy
+    }
+
+    /// Puts a freshly duplicated pack at the top of My Packs. A replayed
+    /// duplicate returns a pack already in the list, so it replaces that entry
+    /// rather than appearing twice.
+    func adoptDuplicatedPack(_ copy: Pack, context: ModelContext? = nil) {
+        packs.removeAll { $0.id == copy.id }
+        packs.insert(copy, at: 0)
+        upsertCachedPack(copy, context: context)
+    }
+
+    /// Drops a pack from Explore, e.g. once it stops being public.
+    func removePublicPack(_ packId: String) {
+        publicPacks.removeAll { $0.id == packId }
+        Self.lastPublicPacks = publicPacks
     }
 
     func adoptExternalRevisions() {
