@@ -92,7 +92,7 @@ export function sharedPostDescription(post: Pick<SharedPost, 'caption' | 'author
   return post.caption?.trim() || `Photos from ${post.authorName}'s adventure, shared on PackRat.`;
 }
 
-type MetaTag = { property: string; content: string } | { name: string; content: string };
+export type MetaTag = { property: string; content: string } | { name: string; content: string };
 
 /** Link-preview tags for a post: Open Graph for Messages, WhatsApp, Facebook and Slack; Twitter for X. */
 export function sharedPostMetaTags(post: SharedPost): MetaTag[] {
@@ -140,10 +140,15 @@ export function renderMetaTags(tags: MetaTag[]): string {
     .join('');
 }
 
+/** A value as a JSON `<script>`. `<` is escaped so user text cannot close the tag early. */
+export function renderJsonScript({ id, value }: { id: string; value: unknown }): string {
+  const json = safeJsonStringify(value).replaceAll('<', '\\u003c');
+  return `<script id="${id}" type="application/json">${json}</script>`;
+}
+
 /** The payload as a JSON `<script>`. `<` is escaped so a caption cannot close the tag early. */
 export function renderPayloadScript(payload: SharedPostPayload): string {
-  const json = safeJsonStringify(payload).replaceAll('<', '\\u003c');
-  return `<script id="${SHARED_POST_DATA_ID}" type="application/json">${json}</script>`;
+  return renderJsonScript({ id: SHARED_POST_DATA_ID, value: payload });
 }
 
 /** Shown until the first photo loads; most trail photos are landscape. */

@@ -9,6 +9,12 @@ extension AppState {
             navItem = .home
             return true
         case .pack(let id):
+            // A shared link to someone else's pack has no row in the Packs
+            // list to select, so it opens over whatever is on screen.
+            guard packsVM.packs.contains(where: { $0.id == id }) else {
+                pendingPackLink = id
+                return true
+            }
             navItem = .packs
             selectedPackId = id
             return true

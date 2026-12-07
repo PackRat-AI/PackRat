@@ -19,7 +19,12 @@ struct PackItemDetailView: View {
     @State private var similarItems: [CatalogItem] = []
     @State private var isLoadingSimilar = false
 
-    init(item: PackItem, packId: String, viewModel: PacksViewModel) {
+    /// False for someone else's pack, opened from Explore or a shared link:
+    /// the item can be looked at but not edited or deleted.
+    private let isEditable: Bool
+
+    init(item: PackItem, packId: String, viewModel: PacksViewModel, isEditable: Bool = true) {
+        self.isEditable = isEditable
         self.initialItem = item
         self.packId = packId
         self.viewModel = viewModel
@@ -103,6 +108,7 @@ struct PackItemDetailView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
                 }
+                if isEditable {
                 ToolbarItem(placement: .primaryAction) {
                     // A menu rather than a bare Edit button: deleting an item was
                     // previously only reachable by swiping or long-pressing its row
@@ -128,6 +134,7 @@ struct PackItemDetailView: View {
                             .labelStyle(.iconOnly)
                     }
                     .accessibilityIdentifier("pack_item_detail_more_menu")
+                }
                 }
             }
             .alert("Delete \(item.name)?", isPresented: $showingDeleteConfirmation) {

@@ -3,6 +3,7 @@ import { adminAuthPlugin, authPlugin } from '@packrat/api/middleware/auth';
 import { ImageDetectionService, PackService } from '@packrat/api/services';
 import { applyPackTemplate } from '@packrat/api/services/applyPackTemplateService';
 import { generateEmbedding } from '@packrat/api/services/embeddingService';
+import { getPublicPack } from '@packrat/api/services/publicPackService';
 import {
   computePackBreakdown,
   computePacksWeights,
@@ -30,6 +31,7 @@ import {
   GapAnalysisRequestSchema,
   PackItemSchema,
   PackWithWeightsSchema,
+  PublicPackSchema,
   UpdatePackItemRequestSchema,
   UpdatePackRequestSchema,
 } from '@packrat/schemas/packs';
@@ -93,6 +95,23 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
   })
   .use(authPlugin)
   .use(adminAuthPlugin)
+
+  // public-route: shared pack links on packratai.com; returns public, non-deleted packs only
+  .get(
+    '/public/:packId',
+    async ({ params, set }) => {
+      const pack = await getPublicPack({ packId: params.packId });
+      if (!pack) return status(404, { error: 'Pack not found' });
+      // A pack made private must stop showing promptly.
+      set.headers['cache-control'] = 'public, max-age=60';
+      return pack;
+    },
+    {
+      params: z.object({ packId: z.string().min(1).max(64) }),
+      response: { 200: PublicPackSchema, 404: z.object({ error: z.string() }) },
+      detail: { tags: ['Packs'], summary: 'Get a shared pack for its public page' },
+    },
+  )
 
   // List packs
   .get(
@@ -339,7 +358,7 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
   // Get pack by ID
   .get(
     '/:packId',
-    async ({ params }) => {
+    async ({ params, user }) => {
       const db = createDb();
       // Drop packItems.embedding (1536-dim). Wire-shape was already clean via
       // Zod strip (PackWithWeightsSchema doesn't declare embedding); this
@@ -376,12 +395,16 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
         },
       });
 
-      if (!pack) throw new NotFoundError('Pack not found');
+      // Someone else's private pack reads as missing, not forbidden, so a shared
+      // link to a pack made private gives nothing away about it.
+      if (!pack || (!pack.isPublic && pack.userId !== user.userId)) {
+        return status(404, { error: 'Pack not found' });
+      }
       return PackWithWeightsSchema.parse(computePackWeights({ pack }));
     },
     {
       params: z.object({ packId: z.string() }),
-      response: { 200: 'packs.PackWithWeights' },
+      response: { 200: 'packs.PackWithWeights', 404: 'packs.ErrorResponse' },
       isAuthenticated: true,
       detail: { tags: ['Packs'], summary: 'Get pack by ID', security: [{ bearerAuth: [] }] },
     },

@@ -14,6 +14,12 @@ final class PackService: Sendable {
         return try await api.send(endpoint)
     }
 
+    /// One pack with its items. Someone else's pack only comes back while it is
+    /// public; otherwise the server answers not found.
+    func getPack(_ packId: String) async throws -> Pack {
+        try await api.send(Endpoint(.get, "/api/packs/\(packId)"))
+    }
+
     /// `id` is caller-supplied so an offline-created pack keeps the same identity
     /// when the outbox replays its create against the server.
     func createPack(id: String = UUID().uuidString.lowercased(), name: String, description: String? = nil, category: String? = nil, isPublic: Bool = false) async throws -> Pack {
