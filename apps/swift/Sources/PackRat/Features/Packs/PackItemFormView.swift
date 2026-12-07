@@ -164,42 +164,58 @@ struct PackItemFormView: View {
 
     private var hasPhoto: Bool { pickedPhoto != nil || savedPhoto != nil }
 
+    /// Contacts-style header: the photo centred above the form, with a text
+    /// button under it that opens the source menu. The photo opens the same menu.
     private var photoSection: some View {
         Section {
-            HStack(spacing: 16) {
-                photoThumbnail
-                    .frame(width: 72, height: 72)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .accessibilityHidden(true)
-
-                Menu {
-                    Button("Choose from Library", systemImage: "photo.on.rectangle") {
-                        showingPhotoLibrary = true
-                    }
-                    #if os(iOS)
-                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                        Button("Take Photo", systemImage: "camera") { showingCamera = true }
-                    }
-                    #elseif os(macOS)
-                    Button("Choose File…", systemImage: "folder") { showingFileImporter = true }
-                    #endif
-                    if hasPhoto {
-                        Divider()
-                        Button("Remove Photo", systemImage: "trash", role: .destructive) {
-                            pickedPhoto = nil
-                            savedPhoto = nil
-                            removedPhoto = true
-                        }
-                    }
-                } label: {
-                    Label(hasPhoto ? "Change Photo" : "Add Photo", systemImage: "camera")
+            VStack(spacing: 12) {
+                photoMenu {
+                    photoThumbnail
+                        .frame(width: 120, height: 120)
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 }
-                .fixedSize()
-                .accessibilityIdentifier("pack_item_photo")
+                .accessibilityHidden(true)
 
-                Spacer(minLength: 0)
+                photoMenu {
+                    Text(hasPhoto ? "Change Photo" : "Add Photo")
+                        .font(.body.weight(.semibold))
+                }
+                .accessibilityIdentifier("pack_item_photo")
             }
+            .frame(maxWidth: .infinity)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
         }
+    }
+
+    private func photoMenu<Label: View>(@ViewBuilder label: () -> Label) -> some View {
+        Menu {
+            Button("Choose from Library", systemImage: "photo.on.rectangle") {
+                showingPhotoLibrary = true
+            }
+            #if os(iOS)
+            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                Button("Take Photo", systemImage: "camera") { showingCamera = true }
+            }
+            #elseif os(macOS)
+            Button("Choose File…", systemImage: "folder") { showingFileImporter = true }
+            #endif
+            if hasPhoto {
+                Divider()
+                Button("Remove Photo", systemImage: "trash", role: .destructive) {
+                    pickedPhoto = nil
+                    savedPhoto = nil
+                    removedPhoto = true
+                }
+            }
+        } label: {
+            label()
+        }
+        .menuStyle(.button)
+        .buttonStyle(.borderless)
+        .menuIndicator(.hidden)
+        .fixedSize()
     }
 
     @ViewBuilder
@@ -213,7 +229,7 @@ struct PackItemFormView: View {
                 ZStack {
                     Rectangle().fill(.fill.secondary)
                     Image(systemName: "photo")
-                        .font(.title2)
+                        .font(.system(size: 36))
                         .foregroundStyle(.secondary)
                 }
             }
