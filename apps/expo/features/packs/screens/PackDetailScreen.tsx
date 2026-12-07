@@ -27,6 +27,7 @@ import { useMemo, useState } from 'react';
 import { Image, Platform, ScrollView, Share, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AddPackItemActions from '../components/AddPackItemActions';
+import { SharePackSheet } from '../components/SharePackSheet';
 import {
   PackUnavailableError,
   usePackDetailsFromApi,
@@ -34,9 +35,10 @@ import {
   usePackGapAnalysis,
 } from '../hooks';
 import { usePackOwnershipCheck } from '../hooks/usePackOwnershipCheck';
+import { packsStore } from '../store';
 import { packingModeStore } from '../store/packingMode';
 import type { Pack, PackCategory, PackItem } from '../types';
-import { packShareUrl } from '../utils/packShareUrl';
+import { packLinkUrl } from '../utils/packLinkUrl';
 
 export function PackDetailScreen() {
   const { t } = useTranslation();
@@ -91,6 +93,7 @@ export function PackDetailScreen() {
 
   const bottomSheetRef = useSheetRef();
   const addItemActionsRef = useSheetRef();
+  const shareSheetRef = useSheetRef();
 
   const { run: runBottomSheetAction, handleDismiss: handleBottomSheetDismiss } =
     useBottomSheetAction(bottomSheetRef);
@@ -305,47 +308,28 @@ export function PackDetailScreen() {
   const handleAddItem = () => {
     addItemActionsRef.current?.present();
   };
-  const handleSharePack = async () => {
+  const shareLink = async () => {
+    const url = packLinkUrl(pack.id);
     try {
-      // A public pack goes out as its link, which opens the pack in PackRat or
-      // on the web; a private pack has no link, so it goes out as a list.
-      const url = packShareUrl(pack);
-      if (url) {
-        await Share.share({ message: url, url });
-        return;
-      }
-      const lines: string[] = [pack.name];
-      if (pack.category) lines.push(pack.category);
-      if (pack.description) lines.push(`\n${pack.description}`);
-      lines.push(`\n${pack.items?.length || 0} items · ${pack.totalWeight || 0}g`);
-
-      const items = pack.items ?? [];
-      if (items.length > 0) {
-        const byCategory = items.reduce<Record<string, typeof items>>((acc, item) => {
-          const cat = item.category || 'Other';
-          if (!acc[cat]) acc[cat] = [];
-          acc[cat].push(item);
-          return acc;
-        }, {});
-
-        for (const [cat, catItems] of Object.entries(byCategory)) {
-          lines.push(`\n${cat}`);
-          for (const item of catItems) {
-            const flags = [item.worn && 'worn', item.consumable && 'consumable']
-              .filter(Boolean)
-              .join(', ');
-            const flagSuffix = flags ? ` (${flags})` : '';
-            lines.push(
-              `  • ${item.quantity}x ${item.name} — ${item.weight}${item.weightUnit}${flagSuffix}`,
-            );
-          }
-        }
-      }
-
-      await Share.share({ message: lines.join('\n') });
+      await Share.share({ message: url, url });
     } catch {
-      // ignore
+      // The share sheet was dismissed or unavailable; nothing to undo.
     }
+  };
+
+  // Someone else's pack is public, so its link goes straight out. Your own pack
+  // opens the sheet that decides who can see it first.
+  const handleSharePack = () => {
+    if (isOwnedByUser) shareSheetRef.current?.present();
+    else void shareLink();
+  };
+
+  const handleChangeAccess = (isPublic: boolean) => {
+    if (pack.isPublic === isPublic) return;
+    obs({ store: packsStore, id: pack.id }).assign({
+      isPublic,
+      localUpdatedAt: new Date().toISOString(),
+    });
   };
 
   // Prepare bottom sheet actions with consistent structure
@@ -781,6 +765,20 @@ export function PackDetailScreen() {
           </View>
         </SheetView>
       </Sheet>
+
+      {isOwnedByUser ? (
+        <SharePackSheet
+          sheetRef={shareSheetRef}
+          name={pack.name}
+          itemCount={pack.items?.length ?? 0}
+          isPublic={pack.isPublic}
+          onChangeAccess={handleChangeAccess}
+          onShareLink={() => {
+            shareSheetRef.current?.dismiss();
+            void shareLink();
+          }}
+        />
+      ) : null}
 
       {/* Add Item Options Sheet */}
       <AddPackItemActions ref={addItemActionsRef} packId={pack.id} />
