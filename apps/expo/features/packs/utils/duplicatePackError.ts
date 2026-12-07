@@ -1,3 +1,5 @@
+import { isObject, isString } from '@packrat/guards';
+
 /**
  * Why a `POST /packs/:packId/duplicate` call failed, reduced to the two outcomes the UI treats
  * differently:
@@ -8,9 +10,9 @@
 export type DuplicatePackFailure = 'unavailable' | 'failed';
 
 function errorCodeOf(value: unknown): string | undefined {
-  if (typeof value !== 'object' || value === null || !('code' in value)) return undefined;
+  if (!isObject(value) || !('code' in value)) return undefined;
   const { code } = value;
-  return typeof code === 'string' ? code : undefined;
+  return isString(code) ? code : undefined;
 }
 
 export function classifyDuplicatePackFailure({
