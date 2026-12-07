@@ -27,6 +27,7 @@ struct PackDetailView: View {
     @State private var error: String?
     @State private var dropTargetCategory: String?
     @State private var triggerShare = false
+    @State private var showingShareSheet = false
     @State private var itemPendingDeletion: PackItem?
     @State private var showingDeleteConfirmation = false
     /// Separate from `showingDeleteConfirmation`, which is the *item* alert — the two
@@ -103,7 +104,7 @@ struct PackDetailView: View {
     }
 
     private var packShareURL: URL? {
-        URL(string: "\(Post.shareBaseURL)/packs/\(currentPack.id)")
+        SharePackSheet.linkURL(for: currentPack.id)
     }
 
     /// The ways to add gear, shared by the toolbar's Add Item menu and the
@@ -327,12 +328,10 @@ struct PackDetailView: View {
                         }
                         .disabled(items.isEmpty)
 
-                        if currentPack.isPublic == true, let shareURL = packShareURL {
-                            ShareLink(item: shareURL, subject: Text(currentPack.name),
-                                      message: Text("Check out my pack on PackRat")) {
-                                Label("Share", systemImage: "square.and.arrow.up")
-                            }
+                        Button("Share…", systemImage: "square.and.arrow.up") {
+                            showingShareSheet = true
                         }
+                        .accessibilityIdentifier("pack_detail_share")
 
                         Divider()
 
@@ -354,6 +353,9 @@ struct PackDetailView: View {
                     .accessibilityLabel("More")
                 }
             }
+        }
+        .sheet(isPresented: $showingShareSheet) {
+            SharePackSheet(pack: currentPack, viewModel: viewModel)
         }
         .sheet(isPresented: $showingEditSheet) {
             PackFormView(viewModel: viewModel, existingPack: currentPack)
@@ -441,12 +443,17 @@ struct PackDetailView: View {
         }
         .focusedSceneValue(\.sharePackAction, $triggerShare)
         .onChange(of: triggerShare) { _, new in
-            if new, currentPack.isPublic == true, let url = packShareURL {
+            guard new else { return }
+            triggerShare = false
+            // Your own pack opens the sheet that decides who can see it; someone
+            // else's pack is public, so its link is copied straight away.
+            if isOwnPack {
+                showingShareSheet = true
+            } else if let url = packShareURL {
                 #if os(macOS)
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(url.absoluteString, forType: .string)
                 #endif
-                triggerShare = false
             }
         }
         .safeAreaInset(edge: .bottom) {
