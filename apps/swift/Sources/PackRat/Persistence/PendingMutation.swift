@@ -22,6 +22,13 @@ enum OutboxEntityType: String, Codable, Sendable {
     case tripStatsSettings
     /// Park visits and summits added by hand, through `TripGoalsViewModel`.
     case tripStatsEntry
+    /// Owned gear, through `GearInventoryViewModel`. Updates carry the full
+    /// record, so a restore after delete (Undo) is an update with `deleted: false`.
+    case gearItem
+    /// Shopping List entries, through `ShoppingListViewModel`. Marking one
+    /// purchased is an update carrying `purchasedAt` and the client-minted
+    /// `gearItemId` the server creates the owned gear under.
+    case shoppingListItem
 }
 
 /// The write being replayed. `create` and `update` carry a payload; `delete` does not.
@@ -128,6 +135,9 @@ struct PackItemMutationPayload: Codable, Sendable {
     /// neither field, still decode instead of stranding in the outbox.
     var catalogItemId: Int?
     var image: String?
+    /// The Gear Inventory item the pack entry links to. Optional so payloads
+    /// queued before gear existed still decode.
+    var gearItemId: String? = nil
 
     init(
         name: String,
@@ -139,7 +149,8 @@ struct PackItemMutationPayload: Codable, Sendable {
         worn: Bool,
         notes: String? = nil,
         catalogItemId: Int? = nil,
-        image: String? = nil
+        image: String? = nil,
+        gearItemId: String? = nil
     ) {
         self.name = name
         self.weight = weight
@@ -151,6 +162,7 @@ struct PackItemMutationPayload: Codable, Sendable {
         self.notes = notes
         self.catalogItemId = catalogItemId
         self.image = image
+        self.gearItemId = gearItemId
     }
 }
 

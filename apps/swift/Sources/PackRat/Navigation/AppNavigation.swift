@@ -5,7 +5,7 @@ enum NavItem: String, CaseIterable, Identifiable {
     // Order matters: first entries are the primary iPhone tab bar destinations.
     case home, packs, trips, weather, chat
     case catalog, templates, trailConditions, feed
-    case guides, gearInventory, wildlife, tripStats
+    case guides, gearInventory, shoppingList, wildlife, tripStats
 
     var id: String { rawValue }
     var label: String {
@@ -21,6 +21,7 @@ enum NavItem: String, CaseIterable, Identifiable {
         case .feed:          return "Feed"
         case .guides:        return "Guides"
         case .gearInventory: return "Gear Inventory"
+        case .shoppingList:  return "Shopping List"
         case .wildlife:      return "Wildlife"
         case .tripStats:     return "Trip Stats"
         }
@@ -38,6 +39,7 @@ enum NavItem: String, CaseIterable, Identifiable {
         case .feed:          return "newspaper"
         case .guides:        return "book"
         case .gearInventory: return "shippingbox"
+        case .shoppingList:  return "cart"
         case .wildlife:      return "pawprint"
         case .tripStats:     return "chart.bar.xaxis"
         }
@@ -66,6 +68,8 @@ enum NavItem: String, CaseIterable, Identifiable {
         case .feed: return FeatureFlagStore.shared.isEnabled("enableFeed")
         case .wildlife: return FeatureFlagStore.shared.isEnabled("enableWildlifeIdentification")
         case .tripStats: return FeatureFlagStore.shared.isEnabled("enableTripStats")
+        case .gearInventory: return FeatureFlagStore.shared.isEnabled("enableGearInventory")
+        case .shoppingList: return FeatureFlagStore.shared.isEnabled("enableShoppingList")
         default: return true
         }
     }
@@ -207,6 +211,7 @@ private struct AppNavigationContent: View {
 
     var body: some View {
         navigationBody
+            .signOutConfirmation()
             .onOpenURL { url in
                 appState.apply(DeepLink.parse(url))
             }
@@ -338,12 +343,15 @@ private struct AppNavigationContent: View {
             .frame(minWidth: 480, idealWidth: 540, minHeight: 560, idealHeight: 680)
             #endif
         }
+        #if os(iOS)
+        // On Mac the View menu's Search… owns ⌘F.
         .background {
             Button("") { state.isGlobalSearchPresented.toggle() }
                 .keyboardShortcut("f", modifiers: .command)
                 .frame(width: 0, height: 0)
                 .hidden()
         }
+        #endif
         .focusedSceneValue(\.globalSearchAction, $state.isGlobalSearchPresented)
         #if os(iOS)
         .watchCompanionSync(appState)
@@ -379,18 +387,26 @@ private struct AppNavigationContent: View {
         @Bindable var state = appState
         // Trip Stats leaves the sidebar once the user turns it off; Settings turns it back on.
         let items = NavItem.allCases.filter { $0.isFeatureEnabled }
-        return List(items) { item in
-            Button {
-                state.navItem = item
-            } label: {
-                Label(item.label, systemImage: item.symbol)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+        return List {
+            ForEach(items) { item in
+                Button {
+                    state.navItem = item
+                } label: {
+                    Label(item.label, systemImage: item.symbol)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("nav_\(item.rawValue)")
+                .badge(item == .weather ? activeWeatherAlertCount : 0)
+                .listRowBackground(state.navItem == item ? Color.accentColor.opacity(0.16) : Color.clear)
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("nav_\(item.rawValue)")
-            .badge(item == .weather ? activeWeatherAlertCount : 0)
-            .listRowBackground(state.navItem == item ? Color.accentColor.opacity(0.16) : Color.clear)
+            #if os(macOS)
+            // Gear dragged out of the inventory table drops onto a pack here.
+            if appState.navItem == .gearInventory {
+                SidebarPackDropSection(appState: appState)
+            }
+            #endif
         }
         .accessibilityIdentifier("app_sidebar")
         .navigationTitle("PackRat")
@@ -463,7 +479,10 @@ private struct AppNavigationContent: View {
             // Its own stack so a guide pushes its article in the column.
             NavigationStack { GuidesView() }
         case .gearInventory:
-            GearInventoryView().environment(appState)
+            // Its own stack so an item's packs and catalog page can push.
+            NavigationStack { GearInventoryView().environment(appState) }
+        case .shoppingList:
+            NavigationStack { ShoppingListView().environment(appState) }
         case .wildlife:
             // Wildlife ID is the feature carrying a real early-access window,
             // and the server enforces the same gate on /wildlife/identify — so
@@ -661,6 +680,7 @@ private struct AppNavigationContent: View {
         case .feed:            FeedView(viewModel: appState.feedVM)
         case .guides:          GuidesView()
         case .gearInventory:   GearInventoryView().environment(appState)
+        case .shoppingList:    ShoppingListView().environment(appState)
         case .wildlife:
             // Same gate as the split-view path above. Both destinations have to
             // wrap it: the phone and the iPad/Mac layouts render the feature
@@ -752,7 +772,7 @@ private struct AppNavigationContent: View {
                 }
                 if authManager.isAuthenticated {
                     Button("Sign Out", role: .destructive) {
-                        Task { try? await authManager.logout() }
+                        SignOutConfirmation.shared.request()
                     }
                 } else {
                     Button {

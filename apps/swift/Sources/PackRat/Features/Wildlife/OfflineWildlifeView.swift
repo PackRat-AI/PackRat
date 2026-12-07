@@ -107,10 +107,16 @@ struct OfflineWildlifeView: View {
         }
     }
 
+    #if os(macOS)
+    private static let captureHint = "Choose a photo of a plant or animal."
+    #else
+    private static let captureHint = "Point your camera at a plant or animal."
+    #endif
+
     private var emptyState: some View {
         UnavailableStateView(
             title: "Identify wildlife",
-            subtitle: "Point your camera at a plant or animal. Recognition happens on this device, so it works with no signal.\n\n\(viewModel.coverageSummary)",
+            subtitle: "\(Self.captureHint) Recognition happens on this device, so it works with no signal.\n\n\(viewModel.coverageSummary)",
             systemImage: "camera.viewfinder"
         ) {
             captureButtons

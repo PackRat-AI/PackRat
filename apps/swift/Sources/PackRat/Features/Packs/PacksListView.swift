@@ -82,7 +82,10 @@ struct PacksListView: View {
                 if !isExplore {
                     Button("New Pack", systemImage: "plus") { showingCreateSheet = true }
                         .accessibilityIdentifier("packs_new_pack_button")
+                        #if os(iOS)
+                        // On Mac the File menu's New Pack owns ⌘N.
                         .keyboardShortcut("n", modifiers: .command)
+                        #endif
                 }
                 // Only a refresh over a list already on screen; a first load
                 // shows its own spinner in the column.

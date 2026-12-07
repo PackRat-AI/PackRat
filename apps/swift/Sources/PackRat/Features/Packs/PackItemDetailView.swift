@@ -9,6 +9,9 @@ struct PackItemDetailView: View {
     @Environment(AuthManager.self) private var authManager
     @Environment(\.weightUnit) private var weightUnit
     @Environment(\.modelContext) private var modelContext
+    /// Optional: a pack window opened on its own carries no app state.
+    @Environment(AppState.self) private var appState: AppState?
+    @State private var shoppingBanner: ActionBanner?
     @State private var showingEdit = false
     @State private var showingDeleteConfirmation = false
     @State private var deleteError: String?
@@ -55,6 +58,32 @@ struct PackItemDetailView: View {
             ?? initialItem
     }
 
+    /// Puts this pack entry on the Shopping List, linked to this pack, so
+    /// buying it links the entry to the new gear.
+    private func addToShoppingList(_ appState: AppState) {
+        let entry = ShoppingListItem(
+            name: item.name,
+            category: item.category,
+            quantity: item.quantity,
+            weight: item.weight > 0 ? item.weight : nil,
+            weightUnit: item.weight > 0 ? item.weightUnit : nil,
+            image: item.image,
+            notes: item.notes,
+            catalogItemId: item.catalogItemId,
+            packId: packId,
+            packItemId: item.id
+        )
+        UserAction.start {
+            if !appState.shoppingVM.hasLoaded { await appState.shoppingVM.load(context: modelContext) }
+            if let catalogId = item.catalogItemId, appState.shoppingVM.existing(catalogItemId: catalogId) != nil {
+                shoppingBanner = ActionBanner(message: "It’s already on your Shopping List.", systemImage: "cart.fill")
+                return
+            }
+            await appState.shoppingVM.add(entry, context: modelContext)
+            shoppingBanner = ActionBanner(message: "Added to your Shopping List.", systemImage: "cart.fill")
+        }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -74,6 +103,7 @@ struct PackItemDetailView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .actionBanner($shoppingBanner)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
@@ -86,6 +116,14 @@ struct PackItemDetailView: View {
                     Menu {
                         Button("Edit", systemImage: "pencil") { showingEdit = true }
                             .accessibilityIdentifier("pack_item_detail_edit_button")
+
+                        if let appState, authManager.isAuthenticated,
+                           FeatureFlagStore.shared.isEnabled("enableShoppingList") {
+                            Button("Add to Shopping List", systemImage: "cart.badge.plus") {
+                                addToShoppingList(appState)
+                            }
+                            .accessibilityIdentifier("pack_item_detail_add_to_shopping_list")
+                        }
 
                         Button("Delete Item", systemImage: "trash", role: .destructive) {
                             showingDeleteConfirmation = true
@@ -382,7 +420,7 @@ struct PackItemDetailView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
             } else {
-                ScrollView(.horizontal, showsIndicators: false) {
+                ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
                     HStack(spacing: 12) {
                         ForEach(similarItems) { catalogItem in
                             SimilarItemCard(item: catalogItem, packsViewModel: viewModel)

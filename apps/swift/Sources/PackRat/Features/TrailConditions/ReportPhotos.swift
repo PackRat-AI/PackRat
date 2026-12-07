@@ -67,7 +67,7 @@ struct ReportPhotoStrip: View {
                 }
             }
         }
-        .scrollIndicators(.hidden)
+        .stripScrollIndicators()
         #if os(iOS)
         .fullScreenCover(item: $viewerStart) { start in
             PhotoViewer(images: photos, selection: start.index)
@@ -116,7 +116,7 @@ struct ReportPhotoPickerSection: View {
                 }
                 .padding(.vertical, 4)
             }
-            .scrollIndicators(.hidden)
+            .stripScrollIndicators()
             if let error {
                 InlineErrorView(message: error)
             }

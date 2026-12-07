@@ -21,6 +21,7 @@ struct PackDetailView: View {
     @State private var showingWeightAnalysis = false
     @State private var showingAskAI = false
     @State private var showingCatalogBrowser = false
+    @State private var showingGearPicker = false
     @State private var showingItemsScan = false
     @State private var editingItem: PackItem?
     @State private var detailItem: PackItem?
@@ -111,7 +112,19 @@ struct PackDetailView: View {
     /// empty pack's button.
     @ViewBuilder
     private var addItemOptions: some View {
-        Button("Add Manually", systemImage: "square.and.pencil") {
+        if FeatureFlagStore.shared.isEnabled("enableGearInventory"), KeychainService.shared.sessionToken != nil {
+            Button("From Gear Inventory", systemImage: "shippingbox") {
+                showingGearPicker = true
+            }
+            .accessibilityIdentifier("pack_detail_add_from_gear")
+        }
+
+        Button("From Catalog", systemImage: "magnifyingglass") {
+            showingCatalogBrowser = true
+        }
+        .accessibilityIdentifier("pack_detail_add_from_catalog")
+
+        Button("New Item", systemImage: "square.and.pencil") {
             showingAddItemSheet = true
         }
         .accessibilityIdentifier("pack_detail_add_manually")
@@ -120,11 +133,6 @@ struct PackDetailView: View {
             showingItemsScan = true
         }
         .accessibilityIdentifier("pack_detail_scan_photo")
-
-        Button("Add from Catalog", systemImage: "magnifyingglass") {
-            showingCatalogBrowser = true
-        }
-        .accessibilityIdentifier("pack_detail_add_from_catalog")
     }
 
     var body: some View {
@@ -153,8 +161,11 @@ struct PackDetailView: View {
                             .padding(.horizontal)
                     }
                 } else {
-                    weightSummary
-                        .padding(.horizontal)
+                    VStack(spacing: 10) {
+                        weightSummary
+                        weightAnalysisLink
+                    }
+                    .padding(.horizontal)
 
                     PackWeightChart(pack: currentPack)
 
@@ -320,7 +331,6 @@ struct PackDetailView: View {
                         Button("Weight Analysis", systemImage: "chart.bar.fill") {
                             showingWeightAnalysis = true
                         }
-                        .disabled(items.isEmpty)
 
                         Button("Gap Analysis", systemImage: "sparkle.magnifyingglass") {
                             showingGapAnalysis = true
@@ -413,6 +423,11 @@ struct PackDetailView: View {
                 }
             )
         }
+        .sheet(isPresented: $showingGearPicker) {
+            PackGearPickerSheet(packId: currentPack.id) { added, failed in
+                statusMessage = addedStatusMessage(added: added, failed: failed, source: "your gear")
+            }
+        }
         .sheet(isPresented: $showingItemsScan) {
             PackItemsScanSheet(
                 packId: currentPack.id,
@@ -425,7 +440,7 @@ struct PackDetailView: View {
             )
         }
         .navigationDestination(isPresented: $showingWeightAnalysis) {
-            PackWeightAnalysisView(pack: currentPack)
+            PackWeightAnalysisView(pack: currentPack, viewModel: viewModel)
         }
         // ⌘I opens the manual add form directly. It can't live on the Add Item
         // toolbar Menu — the shortcut would merely open the menu — and a
@@ -440,7 +455,8 @@ struct PackDetailView: View {
                 .opacity(0)
                 .accessibilityHidden(true)
         }
-        .focusedSceneValue(\.sharePackAction, $triggerShare)
+        // Only a public pack has a link, so a private one leaves the menu item off.
+        .focusedSceneValue(\.sharePackAction, currentPack.isPublic == true && packShareURL != nil ? $triggerShare : nil)
         .onChange(of: triggerShare) { _, new in
             guard new else { return }
             triggerShare = false
@@ -709,6 +725,30 @@ struct PackDetailView: View {
         }
     }
 
+    /// The way into Weight Analysis, as its own row so it reads as a link
+    /// rather than leaving the summary cards to look tappable.
+    private var weightAnalysisLink: some View {
+        Button { showingWeightAnalysis = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "chart.bar.fill")
+                    .foregroundStyle(.tint)
+                Text("Weight Analysis")
+                    .fontWeight(.medium)
+                    .foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("pack_detail_weight_analysis_link")
+    }
+
     private var weightSummary: some View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
             // `currentPack`, not the captured `pack`: the latter is a stale snapshot
@@ -716,8 +756,8 @@ struct PackDetailView: View {
             // the live pack no longer has (empty list next to a non-zero total).
             weightCard("Total", value: currentPack.totalWeight, color: .blue)
             weightCard("Base", value: currentPack.baseWeight, color: .green)
-            weightCard("Worn", value: currentPack.wornWeight, color: .orange)
-            weightCard("Consumable", value: currentPack.consumableWeight, color: .purple)
+            weightCard("Worn", value: currentPack.derivedWornWeight, color: .orange)
+            weightCard("Consumable", value: currentPack.derivedConsumableWeight, color: .purple)
         }
     }
 

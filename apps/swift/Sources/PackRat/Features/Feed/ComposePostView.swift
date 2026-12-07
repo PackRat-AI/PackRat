@@ -228,7 +228,7 @@ struct ComposePostView: View {
                 }
                 .padding(.vertical, 4)
             }
-            .scrollIndicators(.hidden)
+            .stripScrollIndicators()
         } header: {
             HStack {
                 Text("Photos")

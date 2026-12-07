@@ -862,6 +862,7 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
           deleted: true,
           isAIGenerated: true,
           templateItemId: true,
+          gearItemId: true,
           createdAt: true,
           updatedAt: true,
         },
@@ -920,6 +921,7 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
           id: itemId,
           packId,
           catalogItemId: data.catalogItemId ? Number(data.catalogItemId) : null,
+          gearItemId: data.gearItemId ?? null,
           name: data.name,
           description: data.description,
           weight: data.weight,
@@ -1060,6 +1062,7 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
       if ('worn' in data) updateData.worn = data.worn;
       if ('image' in data) updateData.image = data.image;
       if ('notes' in data) updateData.notes = data.notes;
+      if ('gearItemId' in data) updateData.gearItemId = data.gearItemId ?? null;
       if ('deleted' in data) updateData.deleted = data.deleted;
 
       if (newEmbeddingText !== oldEmbeddingText) {

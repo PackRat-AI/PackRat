@@ -53,7 +53,7 @@ struct ReportTrailPickerView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         #if os(macOS)
-        .sheetSearchField(text: $query, prompt: "Search trails")
+        .pushedSheetSearchField(text: $query, prompt: "Search trails")
         #else
         .searchable(text: $query, prompt: "Search trails")
         #endif
@@ -78,6 +78,7 @@ struct ReportTrailPickerView: View {
                 Label("Drop a Pin Instead", systemImage: "mappin.and.ellipse")
             }
             .accessibilityIdentifier("trail_picker_drop_pin")
+            .listRowSeparator(.hidden)
         } footer: {
             Text("For a stretch with no name, or a trail PackRat doesn't have yet.")
         }

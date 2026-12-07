@@ -8,7 +8,7 @@ struct CatalogCategoryChips: View {
     let onSelect: (String?) -> Void
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
             HStack(spacing: 8) {
                 chip(label: "All", isSelected: selected == nil) {
                     onSelect(nil)

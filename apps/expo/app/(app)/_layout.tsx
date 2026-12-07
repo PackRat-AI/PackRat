@@ -148,11 +148,6 @@ export default function AppLayout() {
         />
         <Stack.Screen name="item/[id]/edit" options={getItemEditOptions(t)} />
         <Stack.Screen name="item/new" options={getItemNewOptions(t)} />
-        <Stack.Screen name="catalog/add-to-pack/index" options={getPackSelectionOptions(t)} />
-        <Stack.Screen
-          name="catalog/add-to-pack/details"
-          options={getCatalogAddToPackItemDetailsOptions(t)}
-        />
         <Stack.Screen name="ai-chat" />
         <Stack.Screen name="catalog/[id]" options={getCatalogItemDetailOptions(t)} />
         <Stack.Screen
@@ -191,6 +186,10 @@ export default function AppLayout() {
           'trip/[id]/check-in',
           'trip/[id]/running-late',
           'emergency-contacts/edit',
+          'gear-inventory/form',
+          'gear-inventory/pick',
+          'shopping-list/form',
+          'catalog/add-to-pack/details',
         ].map((name) => (
           <Stack.Screen
             key={name}
@@ -224,20 +223,6 @@ export default function AppLayout() {
             animation: 'slide_from_bottom',
             // The nested stack owns the headers for the list, detail and submit routes.
             headerShown: false,
-          }}
-        />
-        <Stack.Screen
-          name="gear-inventory"
-          options={{
-            presentation: 'card',
-            animation: 'slide_from_bottom',
-          }}
-        />
-        <Stack.Screen
-          name="shopping-list"
-          options={{
-            presentation: 'modal',
-            animation: 'slide_from_bottom',
           }}
         />
         <Stack.Screen
@@ -402,19 +387,6 @@ const getItemNewOptions = (t: TranslationFunction) =>
   ({
     title: t('items.itemName'),
     presentation: 'modal',
-    animation: 'fade_from_bottom', // for android
-  }) as const;
-
-const getPackSelectionOptions = (t: TranslationFunction) =>
-  ({
-    title: t('packs.packName'),
-    presentation: 'modal',
-    animation: 'fade_from_bottom', // for android
-  }) as const;
-
-const getCatalogAddToPackItemDetailsOptions = (t: TranslationFunction) =>
-  ({
-    title: t('items.itemDetails'),
     animation: 'fade_from_bottom', // for android
   }) as const;
 

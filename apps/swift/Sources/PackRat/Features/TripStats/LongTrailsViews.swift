@@ -213,6 +213,7 @@ struct LongTrailDetailView: View {
                 }
             }
         }
+        .macReadableList()
         .navigationTitle(LongTrails.trail(code: code)?.name ?? "Long Trail")
         .toolbar {
             if let goal {

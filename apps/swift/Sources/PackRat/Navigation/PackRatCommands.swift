@@ -48,12 +48,16 @@ struct PackRatCommands: Commands {
                 .keyboardShortcut("f", modifiers: .command)
         }
 
-        CommandGroup(replacing: .saveItem) {
+        // After New Trip rather than in place of Save: an app with no
+        // documents draws no Save group, so items replacing it never appear.
+        CommandGroup(after: .newItem) {
+            Divider()
+
             Button("Refresh") { needsRefresh = true }
                 .keyboardShortcut("r", modifiers: .command)
                 .disabled(needsRefresh == nil)
 
-            Button("Share Pack…") { triggerShare = true }
+            Button("Copy Pack Link") { triggerShare = true }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
                 .disabled(triggerShare == nil)
         }
@@ -67,8 +71,8 @@ struct PackRatCommands: Commands {
 
         CommandGroup(after: .appInfo) {
             Divider()
-            Button("Sign Out", role: .destructive) {
-                Task { try? await authManager.logout() }
+            Button("Sign Out…", role: .destructive) {
+                SignOutConfirmation.shared.request()
             }
             .disabled(!authManager.isAuthenticated)
         }
