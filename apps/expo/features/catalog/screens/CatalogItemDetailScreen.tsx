@@ -6,8 +6,8 @@ import { Text } from '@packrat/ui/src/text';
 import * as Sentry from '@sentry/react-native';
 import { catalogGroupVariantsAtom } from 'expo-app/atoms/catalogGroupAtom';
 import { Icon } from 'expo-app/components/Icon';
-import { Chip } from 'expo-app/components/initial/Chip';
 import { ExpandableText } from 'expo-app/components/initial/ExpandableText';
+import { StatGrid, TonalChip } from 'expo-app/components/md3';
 import { useWeightUnit } from 'expo-app/features/auth/hooks/useWeightUnit';
 import { ItemLinks } from 'expo-app/features/catalog/components/ItemLinks';
 import { ItemReviews } from 'expo-app/features/catalog/components/ItemReviews';
@@ -40,15 +40,7 @@ import { NotFoundScreen } from 'expo-app/screens/NotFoundScreen';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAtomValue } from 'jotai';
 import { useMemo, useRef, useState } from 'react';
-import {
-  Linking,
-  Pressable,
-  Text as RNText,
-  ScrollView,
-  Share,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Linking, Pressable, ScrollView, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CatalogItemImage } from '../components/CatalogItemImage';
 import { ImageViewerModal } from '../components/ImageViewerModal';
@@ -320,138 +312,118 @@ export function CatalogItemDetailScreen() {
         onClose={() => setViewerIndex(null)}
       />
       <ScrollView contentContainerClassName="pb-24">
-        {/* Hero image — tap to open full-screen viewer */}
-        <TouchableOpacity
-          activeOpacity={0.92}
+        {/* Product stage: a large photo on white, as in Google Shopping and the App Store */}
+        <Pressable
           onPress={() => (item.images?.length ?? 0) > 0 && setViewerIndex(0)}
+          className="mx-4 mt-2 overflow-hidden rounded-3xl bg-white"
+          accessibilityRole="imagebutton"
+          accessibilityLabel={item.name}
         >
-          <View>
-            <CatalogItemImage
-              imageUrl={item.images?.[0]}
-              resizeMode="contain"
-              className="h-64 w-full"
-            />
-            {(item.images?.length ?? 0) > 0 && (
-              <View
-                style={{
-                  position: 'absolute',
-                  bottom: 8,
-                  right: 8,
-                  backgroundColor: 'rgba(0,0,0,0.45)',
-                  borderRadius: 14,
-                  padding: 6,
-                }}
-              >
-                <Icon name="fullscreen" size={16} color="#fff" />
-              </View>
-            )}
-          </View>
-        </TouchableOpacity>
-
-        {/* Thumbnail strip — shown when there are multiple images */}
-        {(item.images?.length ?? 0) > 1 && (
+          <CatalogItemImage
+            imageUrl={item.images?.[0]}
+            resizeMode="contain"
+            className="h-72 w-full"
+          />
+          {(item.images?.length ?? 0) > 0 ? (
+            <View
+              className="absolute right-3 bottom-3 h-8 w-8 items-center justify-center rounded-full"
+              style={{ backgroundColor: 'rgba(0,0,0,0.45)' }}
+            >
+              <Icon name="fullscreen" size={18} color="#fff" />
+            </View>
+          ) : null}
+        </Pressable>
+        {(item.images?.length ?? 0) > 1 ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 6, paddingHorizontal: 16, paddingVertical: 8 }}
+            contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingTop: 8 }}
           >
             {item.images?.map((uri, i) => (
-              <TouchableOpacity
+              <Pressable
                 key={`${uri}-${i}`}
                 onPress={() => setViewerIndex(i)}
-                style={{
-                  width: 56,
-                  height: 56,
-                  borderRadius: 8,
-                  overflow: 'hidden',
-                  borderWidth: 1.5,
-                  borderColor: colors.grey4,
-                }}
+                className="h-14 w-14 overflow-hidden rounded-xl bg-white"
+                accessibilityRole="imagebutton"
               >
-                <CatalogItemImage imageUrl={uri} resizeMode="cover" className="h-full w-full" />
-              </TouchableOpacity>
+                <CatalogItemImage imageUrl={uri} resizeMode="contain" className="h-full w-full" />
+              </Pressable>
             ))}
           </ScrollView>
-        )}
+        ) : null}
 
-        <View className="bg-background p-4">
-          <View className="mb-2">
-            <View className="flex-row items-baseline justify-between">
-              <View className="flex-1">
-                <Text className="text-2xl font-bold text-foreground">{item.name}</Text>
-              </View>
-              {item.ratingValue ? (
-                <View className="flex-row items-center">
-                  <Icon name="star" size={16} color={colors.yellow} />
-                  <Text className="ml-1 text-sm text-muted-foreground">
-                    {item.ratingValue.toFixed(1)}
-                    {item.reviewCount ? ` (${item.reviewCount})` : ''}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-            {item.brand || item.model ? (
-              <Text className="text-sm text-muted-foreground">
-                {[item.brand, item.model].filter(Boolean).join(' · ')}
-              </Text>
-            ) : null}
-          </View>
-
+        <View className="gap-1 px-4 pt-4">
+          {item.brand || item.model ? (
+            <Text variant="subhead" className="font-medium text-primary">
+              {[item.brand, item.model].filter(Boolean).join(' · ')}
+            </Text>
+          ) : null}
+          <Text variant="title1" className="font-semibold">
+            {item.name}
+          </Text>
           {item.price ? (
-            <Text className="mb-4 text-xl text-foreground">
+            <Text variant="title2" className="pt-1 font-semibold">
               {formatPrice({ value: item.price, currencyCode: item.currency })}
             </Text>
           ) : null}
+        </View>
 
-          {item.categories && item.categories.length > 0 && (
-            <View className="mb-4">
-              <Text className="mb-2 text-xs uppercase text-muted-foreground">
-                {t('catalog.categoriesLabel')}
-              </Text>
-              <View className="flex-row flex-wrap gap-2">
-                {item.categories.map((category: string) => (
-                  <Chip key={category} textClassName="text-xs" variant="outline">
-                    <Text> {decodeHtmlEntities(category)}</Text>
-                  </Chip>
-                ))}
-              </View>
-            </View>
-          )}
-
-          <View className="mb-4 flex-row flex-wrap gap-1">
-            <View className="mb-2 mr-4">
-              <Text className="text-xs uppercase text-muted-foreground">
-                {t('catalog.weightLabel')}
-              </Text>
-              <Chip textClassName="text-center" variant="secondary">
-                <RNText>
-                  {item.weight != null
+        {/* At a glance, like the rating / size / age row on a Google Play listing */}
+        <View className="pt-4">
+          <StatGrid
+            stats={[
+              item.ratingValue
+                ? {
+                    key: 'rating',
+                    label: item.reviewCount
+                      ? t('catalog.reviewsCount', { count: item.reviewCount })
+                      : t('catalog.rating'),
+                    value: `${item.ratingValue.toFixed(1)} ★`,
+                  }
+                : null,
+              {
+                key: 'weight',
+                label: t('catalog.weight'),
+                value:
+                  item.weight != null
                     ? `${convertWeight({ weight: item.weight, fromUnit: item.weightUnit ?? 'g' })} ${unit}`
-                    : t('catalog.notSpecified')}
-                </RNText>
-              </Chip>
+                    : '—',
+              },
+              item.usageCount && item.usageCount > 0
+                ? {
+                    key: 'packs',
+                    label: t('catalog.inPacksLabel'),
+                    value: String(item.usageCount),
+                  }
+                : null,
+            ]}
+          />
+        </View>
+
+        <View className="p-4">
+          {item.categories && item.categories.length > 0 ? (
+            <View className="mb-4 flex-row flex-wrap gap-2">
+              {item.categories.map((category: string) => (
+                <TonalChip key={category} label={decodeHtmlEntities(category)} />
+              ))}
             </View>
-
-            {item.material && (
-              <View className="mb-2 mr-4">
-                <Text className="text-xs uppercase text-muted-foreground">
-                  {t('catalog.materialLabel')}
-                </Text>
-                {item.material.length < MATERIAL_LENGTH_THRESHOLD ? (
-                  <Chip textClassName="text-center" variant="secondary">
-                    <RNText>{item.material}</RNText>
-                  </Chip>
-                ) : (
-                  <ExpandableText text={item.material} />
-                )}
-              </View>
-            )}
-          </View>
-
+          ) : null}
+          {item.material ? (
+            <View className="mb-4 gap-1">
+              <Text variant="callout" className="font-medium" accessibilityRole="header">
+                {t('catalog.material')}
+              </Text>
+              {item.material.length < MATERIAL_LENGTH_THRESHOLD ? (
+                <Text variant="body">{item.material}</Text>
+              ) : (
+                <ExpandableText text={item.material} />
+              )}
+            </View>
+          ) : null}
           {/* Yours: the user's own relationship to this product. */}
           {hasYours ? (
             <View className="mb-4 gap-2">
-              <Text variant="callout" accessibilityRole="header">
+              <Text variant="callout" className="font-medium" accessibilityRole="header">
                 {t('catalog.yours')}
               </Text>
               <View className="flex-row flex-wrap gap-2">
@@ -506,7 +478,7 @@ export function CatalogItemDetailScreen() {
           {/* Where to buy */}
           {item.productUrl ? (
             <View className="mb-4 gap-1">
-              <Text variant="callout" accessibilityRole="header">
+              <Text variant="callout" className="font-medium" accessibilityRole="header">
                 {t('catalog.whereToBuy')}
               </Text>
               <StatsRow
@@ -527,7 +499,7 @@ export function CatalogItemDetailScreen() {
 
           {description ? (
             <View className="mb-4 gap-2">
-              <Text variant="callout" accessibilityRole="header">
+              <Text variant="callout" className="font-medium" accessibilityRole="header">
                 {t('catalog.description')}
               </Text>
               <Text className="text-foreground">{description}</Text>
@@ -536,14 +508,24 @@ export function CatalogItemDetailScreen() {
 
           {item.techs && Object.keys(item.techs).length > 0 && (
             <View className="mt-4">
-              <Text variant="callout" className="mb-2">
+              <Text variant="callout" className="mb-2 font-medium" accessibilityRole="header">
                 {t('catalog.specifications')}
               </Text>
-              <View className="rounded-lg p-3 py-0 gap-4">
-                {Object.entries(item.techs).map(([key, value]) => (
-                  <View key={key} className="gap-1">
-                    <Text className="text-xs text-muted-foreground uppercase">{key}</Text>
-                    <Text className="font-medium text-foreground">{String(value)}</Text>
+              <View className="overflow-hidden rounded-xl" style={{ backgroundColor: colors.card }}>
+                {Object.entries(item.techs).map(([key, value], index) => (
+                  <View
+                    key={key}
+                    className="flex-row gap-4 px-4 py-3"
+                    style={
+                      index > 0 ? { borderTopWidth: 1, borderTopColor: colors.grey5 } : undefined
+                    }
+                  >
+                    <Text variant="subhead" className="w-2/5 text-muted-foreground">
+                      {key}
+                    </Text>
+                    <Text variant="subhead" className="flex-1">
+                      {String(value)}
+                    </Text>
                   </View>
                 ))}
               </View>
@@ -553,7 +535,9 @@ export function CatalogItemDetailScreen() {
           {/* Variants Section */}
           {otherVariants.length > 0 && (
             <View className="mt-8">
-              <Text variant="callout">{t('catalog.variantsSection')}</Text>
+              <Text variant="callout" className="font-medium" accessibilityRole="header">
+                {t('catalog.variantsSection')}
+              </Text>
               <View>
                 {otherVariants.map((variant) => (
                   <VariantRow key={variant.id} variant={variant} />
@@ -573,17 +557,6 @@ export function CatalogItemDetailScreen() {
           )}
 
           <ItemQuestions qas={item.qas} faqs={item.faqs} />
-
-          {item.usageCount && item.usageCount > 0 ? (
-            <View className="mt-8">
-              <StatsRow
-                inset={false}
-                icon="account-group-outline"
-                title={t('catalog.usedInOtherPacks', { count: item.usageCount })}
-                subtitle={t('catalog.usedInOtherPacksBody')}
-              />
-            </View>
-          ) : null}
 
           {/* Similar Items Section */}
           <SimilarItems
