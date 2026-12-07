@@ -52,8 +52,7 @@ struct SharePackSheet: View {
 
                 Section {
                     if isPublic, let url = Self.linkURL(for: pack.id) {
-                        ShareLink(item: url, subject: Text(pack.name),
-                                  message: Text("Check out my pack on PackRat")) {
+                        ShareLink(item: url) {
                             Label("Share Link", systemImage: "link")
                                 .frame(maxWidth: .infinity)
                         }

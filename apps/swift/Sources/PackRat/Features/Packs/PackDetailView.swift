@@ -268,8 +268,7 @@ struct PackDetailView: View {
                         .disabled(items.isEmpty)
 
                         if currentPack.isPublic == true, let shareURL = packShareURL {
-                            ShareLink(item: shareURL, subject: Text(currentPack.name),
-                                      message: Text("Check out this pack on PackRat")) {
+                            ShareLink(item: shareURL) {
                                 Label("Share", systemImage: "square.and.arrow.up")
                             }
                         }
