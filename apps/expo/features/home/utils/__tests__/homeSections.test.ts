@@ -11,6 +11,7 @@ import {
 const allOff: HomeFeatureFlags = {
   enableTrips: false,
   enablePackTemplates: false,
+  enableGearInventory: false,
   enableShoppingList: false,
   enableSharedPacks: false,
   enableFeed: false,
@@ -30,7 +31,7 @@ describe('buildHomeSections', () => {
   it('shows only the always-on rows when every flag is off', () => {
     expect(buildHomeSections(allOff).map((s) => s.rows)).toEqual([
       ['weather', 'season-suggestions', 'ask-packrat-ai'],
-      ['my-packs', 'gear-inventory'],
+      ['my-packs'],
       ['guides', 'catalog'],
     ]);
   });

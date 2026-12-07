@@ -46,6 +46,7 @@ function makePackItem(
     notes: null,
     catalogItemId: null,
     templateItemId: null,
+    gearItemId: null,
     embedding: null,
     createdAt: new Date(),
     updatedAt: new Date(),

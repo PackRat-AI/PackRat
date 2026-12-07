@@ -19,6 +19,7 @@ final class PacksViewModel {
 
     let service: PackService
     private let outbox: OutboxService
+    private let lane = SyncLane()
 
     // `OutboxService.shared` is main-actor isolated, and a default argument is
     // evaluated in the *caller's* context rather than the callee's — which is a
@@ -414,14 +415,16 @@ final class PacksViewModel {
         }
     }
 
+    @discardableResult
     func addItem(to packId: String, name: String, weight: Double?, weightUnit: String?,
                  quantity: Int?, category: String?, consumable: Bool, worn: Bool, notes: String?,
-                 catalogItemId: Int? = nil, image: String? = nil, userId: String? = nil,
-                 context: ModelContext? = nil) async throws {
+                 catalogItemId: Int? = nil, image: String? = nil, gearItemId: String? = nil,
+                 userId: String? = nil,
+                 context: ModelContext? = nil) async throws -> PackItem {
         let localItem = makeLocalItem(
             packId: packId, name: name, weight: weight, weightUnit: weightUnit,
             quantity: quantity, category: category, consumable: consumable, worn: worn, notes: notes,
-            catalogItemId: catalogItemId, image: image, userId: userId
+            catalogItemId: catalogItemId, image: image, gearItemId: gearItemId, userId: userId
         )
         // A create carries the complete record: the API requires a weight, so a
         // name-only item queues as weighing nothing rather than leaving it out.
@@ -429,7 +432,8 @@ final class PacksViewModel {
             name: name, weight: weight ?? 0, weightUnit: weightUnit ?? WeightUnit.g.rawValue,
             quantity: quantity ?? 1,
             category: category, consumable: consumable, worn: worn, notes: notes,
-            catalogItemId: catalogItemId, image: image, photoOwnerId: userId
+            catalogItemId: catalogItemId, image: image, gearItemId: gearItemId,
+            photoOwnerId: userId
         )
         func queueCreate() {
             outbox.enqueue(
@@ -442,32 +446,36 @@ final class PacksViewModel {
             )
         }
 
-        let item: PackItem
-        if canUseRemotePersonalStore {
+        // Shown at once; the send to the server runs behind on the lane.
+        var stored = localItem
+        stored.gearItemId = gearItemId
+        if let idx = packs.firstIndex(where: { $0.id == packId }) {
+            var items = packs[idx].items ?? []
+            items.append(stored)
+            packs[idx] = rebuildPack(packs[idx], items: items)
+            upsertCachedPack(packs[idx], context: context)
+        }
+        lane.run { [self] in
+            guard canUseRemotePersonalStore else { return queueCreate() }
             do {
                 // A photo saved on the device uploads first; without signal the
                 // whole create queues with the photo still on disk.
                 let sentImage = try await PackItemPhotoUpload.resolve(image, ownerId: userId)
-                item = try await service.addItem(
+                var saved = try await service.addItem(
                     to: packId, id: localItem.id, name: name, weight: weight, weightUnit: weightUnit,
                     quantity: quantity, category: category, consumable: consumable, worn: worn, notes: notes,
-                    catalogItemId: catalogItemId, image: sentImage
+                    catalogItemId: catalogItemId, image: sentImage, gearItemId: gearItemId
                 )
                 if sentImage != image { PendingItemPhotos.remove(image) }
+                // The server echoes the link once it knows the column; until every
+                // deployment does, keep the one this client asked for.
+                if saved.gearItemId == nil { saved.gearItemId = gearItemId }
+                replaceItem(saved, in: packId, ifUnchangedFrom: stored, context: context)
             } catch {
-                item = localItem
                 queueCreate()
             }
-        } else {
-            item = localItem
-            queueCreate()
         }
-        if let idx = packs.firstIndex(where: { $0.id == packId }) {
-            var items = packs[idx].items ?? []
-            items.append(item)
-            packs[idx] = rebuildPack(packs[idx], items: items)
-            upsertCachedPack(packs[idx], context: context)
-        }
+        return stored
     }
 
     /// Adds several catalog items to a pack in one pass.
@@ -568,6 +576,7 @@ final class PacksViewModel {
             case .set(let value): value
             case .remove: nil
             }
+            let photoOwnerId = current?.userId ?? userId
             let localUpdated = makeLocalItem(
                 id: itemId,
                 packId: packId,
@@ -584,7 +593,8 @@ final class PacksViewModel {
                 // catalog-added item erases its catalog link and image.
                 catalogItemId: current?.catalogItemId,
                 image: image,
-                userId: current?.userId ?? userId
+                gearItemId: current?.gearItemId,
+                userId: photoOwnerId
             )
             let payload = PackItemMutationPayload(
                 name: name,
@@ -598,7 +608,7 @@ final class PacksViewModel {
                 catalogItemId: current?.catalogItemId,
                 image: image,
                 clearsImage: photoEdit == .remove,
-                photoOwnerId: current?.userId ?? userId
+                photoOwnerId: photoOwnerId
             )
             func queueUpdate() {
                 outbox.enqueue(
@@ -611,32 +621,32 @@ final class PacksViewModel {
                 )
             }
 
-            let updated: PackItem
-            if canUseRemotePersonalStore {
+            var items = packs[packIdx].items ?? []
+            var stored = localUpdated
+            if stored.gearItemId == nil { stored.gearItemId = current?.gearItemId }
+            items[itemIdx] = stored
+            packs[packIdx] = rebuildPack(packs[packIdx], items: items)
+            upsertCachedPack(packs[packIdx], context: context)
+            lane.run { [self] in
+                guard canUseRemotePersonalStore else { return queueUpdate() }
                 do {
                     var sentEdit = photoEdit
                     if case .set(let value) = photoEdit {
-                        let sent = try await PackItemPhotoUpload.resolve(value, ownerId: current?.userId ?? userId)
+                        let sent = try await PackItemPhotoUpload.resolve(value, ownerId: photoOwnerId)
                         sentEdit = sent.map(PackItemPhotoEdit.set) ?? .remove
                     }
-                    updated = try await service.updateItem(
+                    var saved = try await service.updateItem(
                         itemId, in: packId, name: name, weight: weight, weightUnit: weightUnit,
                         quantity: quantity, category: category, consumable: consumable, worn: worn, notes: notes,
                         image: sentEdit
                     )
                     if sentEdit != photoEdit, case .set(let value) = photoEdit { PendingItemPhotos.remove(value) }
+                    if saved.gearItemId == nil { saved.gearItemId = current?.gearItemId }
+                    replaceItem(saved, in: packId, ifUnchangedFrom: stored, context: context)
                 } catch {
-                    updated = localUpdated
                     queueUpdate()
                 }
-            } else {
-                updated = localUpdated
-                queueUpdate()
             }
-            var items = packs[packIdx].items ?? []
-            items[itemIdx] = updated
-            packs[packIdx] = rebuildPack(packs[packIdx], items: items)
-            upsertCachedPack(packs[packIdx], context: context)
         }
     }
 
@@ -660,15 +670,27 @@ final class PacksViewModel {
             )
         }
 
-        guard canUseRemotePersonalStore else {
-            queueDelete()
-            return
+        lane.run { [self] in
+            guard canUseRemotePersonalStore else { return queueDelete() }
+            do {
+                try await service.deleteItem(itemId, from: packId)
+            } catch {
+                queueDelete()
+            }
         }
-        do {
-            try await service.deleteItem(itemId, from: packId)
-        } catch {
-            queueDelete()
-        }
+    }
+
+    /// Swaps in the server's copy of an item, unless the user changed or
+    /// removed it locally while the send was in flight.
+    private func replaceItem(_ saved: PackItem, in packId: String, ifUnchangedFrom sent: PackItem,
+                             context: ModelContext?) {
+        guard let packIdx = packs.firstIndex(where: { $0.id == packId }),
+              let itemIdx = packs[packIdx].items?.firstIndex(where: { $0.id == saved.id }),
+              packs[packIdx].items?[itemIdx].updatedAt == sent.updatedAt else { return }
+        var items = packs[packIdx].items ?? []
+        items[itemIdx] = saved
+        packs[packIdx] = rebuildPack(packs[packIdx], items: items)
+        upsertCachedPack(packs[packIdx], context: context)
     }
 
     private func makeLocalPack(name: String, description: String?, category: String?, isPublic: Bool) -> Pack {
@@ -698,6 +720,7 @@ final class PacksViewModel {
         notes: String?,
         catalogItemId: Int? = nil,
         image: String? = nil,
+        gearItemId: String? = nil,
         userId: String? = nil
     ) -> PackItem {
         let now = Date.iso8601Now()
@@ -720,7 +743,8 @@ final class PacksViewModel {
             isAIGenerated: false,
             templateItemId: nil,
             createdAt: now,
-            updatedAt: now
+            updatedAt: now,
+            gearItemId: gearItemId
         )
     }
 

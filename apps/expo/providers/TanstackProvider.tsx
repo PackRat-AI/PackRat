@@ -3,7 +3,9 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { isSessionExpiredError, requestReauthPrompt } from 'expo-app/features/auth/lib/session';
+import { GEAR_QUERY_KEY } from 'expo-app/features/gear/api';
 import { FEATURE_ACCESS_QUERY_KEY } from 'expo-app/features/purchases/hooks/useFeatureAccess';
+import { SHOPPING_LIST_QUERY_KEY } from 'expo-app/features/shopping-list/api';
 import { useRefreshFeatureStatesOnForeground } from 'expo-app/hooks/useRefreshFeatureStatesOnForeground';
 import AsyncStorage from 'expo-app/lib/asyncStorage';
 import type React from 'react';
@@ -25,7 +27,12 @@ function getHttpMeta(error: unknown): {
 // explicit allowlist so we persist small, safe config — not large or sensitive
 // payloads. `feature-access` config powers the early-access gate: persisting it
 // lets the gate resolve which features are gated without a network round-trip.
-const PERSISTED_QUERY_KEYS: readonly (readonly unknown[])[] = [FEATURE_ACCESS_QUERY_KEY];
+// The gear inventory and shopping list are small, per-user lists the user expects to see offline.
+const PERSISTED_QUERY_KEYS: readonly (readonly unknown[])[] = [
+  FEATURE_ACCESS_QUERY_KEY,
+  GEAR_QUERY_KEY,
+  SHOPPING_LIST_QUERY_KEY,
+];
 
 function isPersistedQuery(queryKey: readonly unknown[]): boolean {
   return PERSISTED_QUERY_KEYS.some(

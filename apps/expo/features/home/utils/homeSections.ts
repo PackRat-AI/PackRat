@@ -23,6 +23,7 @@ export type HomeSection = { id: HomeSectionId; rows: HomeRowId[] };
 export type HomeFeatureFlags = {
   enableTrips: boolean;
   enablePackTemplates: boolean;
+  enableGearInventory: boolean;
   enableShoppingList: boolean;
   enableSharedPacks: boolean;
   enableFeed: boolean;
@@ -51,7 +52,7 @@ export function buildHomeSections(flags: HomeFeatureFlags): HomeSection[] {
         HomeRowId.MyPacks,
         ...(flags.enableSharedPacks ? [HomeRowId.SharedPacks] : []),
         ...(flags.enablePackTemplates ? [HomeRowId.PackTemplates] : []),
-        HomeRowId.GearInventory,
+        ...(flags.enableGearInventory ? [HomeRowId.GearInventory] : []),
         ...(flags.enableShoppingList ? [HomeRowId.ShoppingList] : []),
       ],
     },

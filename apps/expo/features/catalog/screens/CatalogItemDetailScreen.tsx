@@ -1,6 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Button } from '@packrat/ui/src/button';
+import type { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
+import { use$ } from '@legendapp/state/react';
+import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
+import { Snackbar, type SnackbarHandle } from '@packrat/ui/src/snackbar';
 import { Text } from '@packrat/ui/src/text';
+import * as Sentry from '@sentry/react-native';
 import { catalogGroupVariantsAtom } from 'expo-app/atoms/catalogGroupAtom';
 import { Icon } from 'expo-app/components/Icon';
 import { Chip } from 'expo-app/components/initial/Chip';
@@ -9,38 +12,65 @@ import { useWeightUnit } from 'expo-app/features/auth/hooks/useWeightUnit';
 import { ItemLinks } from 'expo-app/features/catalog/components/ItemLinks';
 import { ItemReviews } from 'expo-app/features/catalog/components/ItemReviews';
 import { SimilarItems } from 'expo-app/features/catalog/components/SimilarItems';
+import { newGearId, useGearItems, useGearMutations } from 'expo-app/features/gear/hooks/useGear';
+import { formatPrice } from 'expo-app/features/gear/lib/format';
+import { findGearForCatalogItem } from 'expo-app/features/gear/utils/gearInventory';
+import { PackPickerSheet } from 'expo-app/features/packs/components/PackPickerSheet';
+import { packItemsStore, packsStore } from 'expo-app/features/packs/store';
+import {
+  newShoppingItemId,
+  useShoppingList,
+  useShoppingListMutations,
+} from 'expo-app/features/shopping-list/hooks/useShoppingList';
+import { findShoppingItemForCatalog } from 'expo-app/features/shopping-list/utils/shoppingList';
+import {
+  ExtendedFab,
+  FAB_CLEARANCE,
+  StatsRow,
+} from 'expo-app/features/trip-stats/components/StatsParts';
+import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
+import { usePendingSnackbar } from 'expo-app/lib/pendingSnackbar';
 import { testIds } from 'expo-app/lib/testIds';
 import { decodeHtmlEntities } from 'expo-app/lib/utils/decodeHtmlEntities';
 import { ErrorScreen } from 'expo-app/screens/ErrorScreen';
 import { LoadingSpinnerScreen } from 'expo-app/screens/LoadingSpinnerScreen';
 import { NotFoundScreen } from 'expo-app/screens/NotFoundScreen';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAtomValue } from 'jotai';
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Linking,
   Pressable,
   Text as RNText,
   ScrollView,
+  Share,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CatalogItemImage } from '../components/CatalogItemImage';
 import { ImageViewerModal } from '../components/ImageViewerModal';
+import { ItemQuestions } from '../components/ItemQuestions';
 import { useCatalogItemDetails } from '../hooks';
 import { normalizeDescription } from '../lib/normalizeDescription';
 import type { CatalogItem } from '../types';
+import { defaultCategory, packsHoldingCatalogItem } from '../utils/addToPack';
 
 function VariantRow({ variant }: { variant: CatalogItem }) {
-  const { t } = useTranslation();
   const { colors } = useColorScheme();
   const { unit, convertWeight } = useWeightUnit();
   const label = [variant.size, variant.color].filter(Boolean).join(' · ');
+  const url = variant.productUrl;
   return (
-    <View className="flex-row items-center justify-between border-b border-border py-3">
+    <Pressable
+      onPress={url ? () => void Linking.openURL(url) : undefined}
+      disabled={!url}
+      accessibilityRole={url ? 'link' : undefined}
+      android_ripple={{ color: colors.grey5 }}
+      className="flex-row items-center justify-between border-b border-border py-3"
+    >
       <CatalogItemImage
         imageUrl={variant.images?.[0]}
         className="h-12 w-12 rounded-lg shrink-0 mr-3"
@@ -61,36 +91,10 @@ function VariantRow({ variant }: { variant: CatalogItem }) {
               {unit}
             </Text>
           )}
-          {variant.availability && (
-            <View className="flex-row items-center gap-0.5">
-              <Ionicons
-                name={
-                  variant.availability === 'in_stock'
-                    ? 'checkmark-circle-outline'
-                    : 'close-circle-outline'
-                }
-                size={12}
-                color={variant.availability === 'in_stock' ? colors.green : colors.destructive}
-              />
-              <Text className="text-xs text-muted-foreground">
-                {variant.availability === 'in_stock'
-                  ? t('catalog.inStock')
-                  : t('catalog.outOfStock')}
-              </Text>
-            </View>
-          )}
         </View>
       </View>
-      {variant.productUrl ? (
-        <Pressable
-          onPress={() => Linking.openURL(variant.productUrl as string)}
-          className="ml-3 flex-row items-center gap-1 rounded-md border border-border px-3 py-1.5"
-        >
-          <Text className="text-xs text-foreground">{t('catalog.viewOnRetailerSite')}</Text>
-          <Icon name="open-in-new" size={11} color={colors.foreground} />
-        </Pressable>
-      ) : null}
-    </View>
+      {url ? <Icon name="open-in-new" size={20} color={colors.grey} /> : null}
+    </Pressable>
   );
 }
 
@@ -103,7 +107,25 @@ export function CatalogItemDetailScreen() {
   const { unit, convertWeight } = useWeightUnit();
   const MATERIAL_LENGTH_THRESHOLD = 60;
 
+  const gearEnabled = useFeatureFlag('enableGearInventory');
+  const shoppingEnabled = useFeatureFlag('enableShoppingList');
+  const { data: gear } = useGearItems();
+  const gearMutations = useGearMutations();
+  const { data: shoppingList } = useShoppingList();
+  const shoppingMutations = useShoppingListMutations();
+  const packItems = use$(() => Object.values(packItemsStore.get()));
+  const packNames = use$(() => {
+    const names: Record<string, string> = {};
+    for (const pack of Object.values(packsStore.get())) {
+      if (!pack.deleted) names[pack.id] = pack.name;
+    }
+    return names;
+  });
+
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const packSheetRef = useRef<BottomSheetModal>(null);
+  const snackbarRef = useRef<SnackbarHandle>(null);
+  usePendingSnackbar({ scope: 'catalog', ref: snackbarRef });
 
   const groupVariants = useAtomValue(catalogGroupVariantsAtom);
   // Show the variants section only when there are multiple variants for this
@@ -111,11 +133,99 @@ export function CatalogItemDetailScreen() {
   const otherVariants =
     groupVariants.length > 1 ? groupVariants.filter((v) => v.id !== Number(id)) : [];
 
-  const handleAddToPack = () => {
-    router.push({
-      pathname: '/catalog/add-to-pack',
-      params: { catalogItemId: item?.id },
+  const holdingPackIds = useMemo(
+    () =>
+      [...packsHoldingCatalogItem({ packItems, catalogItemId: item?.id })].filter(
+        (packId) => packNames[packId],
+      ),
+    [packItems, item?.id, packNames],
+  );
+  const ownedGear = gearEnabled
+    ? findGearForCatalogItem({ items: gear, catalogItemId: item?.id })
+    : undefined;
+  const onList = shoppingEnabled
+    ? findShoppingItemForCatalog({ items: shoppingList, catalogItemId: item?.id })
+    : undefined;
+
+  const failed = ({ action, error }: { action: string; error: unknown }) => {
+    Sentry.captureException(error, { tags: { feature: 'catalog', action } });
+    void snackbarRef.current?.show({ message: t('catalog.addFailed') });
+  };
+
+  const openGear = (gearId: string) =>
+    router.push({ pathname: '/gear-inventory/[id]', params: { id: gearId } });
+  const openShoppingItem = (itemId: string) =>
+    router.push({ pathname: '/shopping-list/[id]', params: { id: itemId } });
+
+  const addToGear = async (product: CatalogItem) => {
+    if (ownedGear) {
+      openGear(ownedGear.id);
+      return;
+    }
+    const gearId = newGearId();
+    gearMutations
+      .create({
+        id: gearId,
+        name: product.name,
+        brand: product.brand,
+        category: defaultCategory(product.categories) || null,
+        weight: product.weight ?? 0,
+        weightUnit: product.weightUnit ?? 'g',
+        image: product.images?.[0] ?? null,
+        catalogItemId: product.id,
+      })
+      .catch((error) => failed({ action: 'addToGear', error }));
+    const result = await snackbarRef.current?.show({
+      message: t('catalog.addedToGear', { name: product.name }),
+      actionLabel: t('catalog.undo'),
     });
+    if (result === 'actionPerformed') {
+      await gearMutations
+        .remove([gearId])
+        .catch((error) => failed({ action: 'undoAddToGear', error }));
+    }
+  };
+
+  const addToShoppingList = async (product: CatalogItem) => {
+    if (onList) {
+      openShoppingItem(onList.id);
+      return;
+    }
+    const itemId = newShoppingItemId();
+    shoppingMutations
+      .create({
+        id: itemId,
+        name: product.name,
+        brand: product.brand,
+        category: defaultCategory(product.categories) || null,
+        weight: product.weight,
+        weightUnit: product.weightUnit,
+        image: product.images?.[0] ?? null,
+        estimatedPrice: product.price,
+        catalogItemId: product.id,
+      })
+      .catch((error) => failed({ action: 'addToShoppingList', error }));
+    const result = await snackbarRef.current?.show({
+      message: t('shoppingList.addedToList', { name: product.name }),
+      actionLabel: t('catalog.undo'),
+    });
+    if (result === 'actionPerformed') {
+      await shoppingMutations
+        .remove([itemId])
+        .catch((error) => failed({ action: 'undoShopping', error }));
+    }
+  };
+
+  const share = async (product: CatalogItem) => {
+    try {
+      await Share.share({
+        message: product.productUrl
+          ? `${t('catalog.shareMessage', { name: product.name })}\n${product.productUrl}`
+          : t('catalog.shareMessage', { name: product.name }),
+      });
+    } catch (error) {
+      Sentry.captureException(error, { tags: { feature: 'catalog', action: 'share' } });
+    }
   };
 
   if (isLoading) {
@@ -144,15 +254,72 @@ export function CatalogItemDetailScreen() {
     );
   }
 
+  const description = normalizeDescription(item.description);
+  const hasYours = !!ownedGear || holdingPackIds.length > 0 || !!onList;
+
+  const headerRight = () => (
+    <View className="flex-row items-center">
+      {shoppingEnabled ? (
+        <Pressable
+          onPress={() => void addToShoppingList(item)}
+          className="p-3"
+          accessibilityRole="button"
+          accessibilityLabel={
+            onList ? t('catalog.onShoppingListAction') : t('catalog.addToShoppingList')
+          }
+          android_ripple={{ borderless: true, color: colors.grey5 }}
+          testID={testIds.catalog.shoppingListAction}
+        >
+          <Icon
+            name={onList ? 'cart-check' : 'cart-plus'}
+            size={24}
+            color={onList ? colors.primary : colors.foreground}
+          />
+        </Pressable>
+      ) : null}
+      <Pressable
+        onPress={() => void share(item)}
+        className="p-3"
+        accessibilityRole="button"
+        accessibilityLabel={t('catalog.share')}
+        android_ripple={{ borderless: true, color: colors.grey5 }}
+        testID={testIds.catalog.shareAction}
+      >
+        <Icon name="share-variant" size={24} color={colors.foreground} />
+      </Pressable>
+      {gearEnabled ? (
+        <DropdownMenu
+          items={[
+            createDropdownItem({
+              actionKey: 'gear',
+              title: ownedGear ? t('catalog.inYourGearAction') : t('catalog.addToGearInventory'),
+            }),
+          ]}
+          onItemPress={() => void addToGear(item)}
+          testID={testIds.catalog.overflowMenu}
+        >
+          <View
+            className="p-3"
+            accessibilityRole="button"
+            accessibilityLabel={t('catalog.moreActions')}
+          >
+            <Icon name="dots-vertical" size={24} color={colors.foreground} />
+          </View>
+        </DropdownMenu>
+      ) : null}
+    </View>
+  );
+
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['bottom']}>
+      <Stack.Screen options={{ headerRight }} />
       <ImageViewerModal
         visible={viewerIndex !== null}
         images={item.images ?? []}
         initialIndex={viewerIndex ?? 0}
         onClose={() => setViewerIndex(null)}
       />
-      <ScrollView>
+      <ScrollView contentContainerClassName="pb-24">
         {/* Hero image — tap to open full-screen viewer */}
         <TouchableOpacity
           activeOpacity={0.92}
@@ -213,23 +380,28 @@ export function CatalogItemDetailScreen() {
               <View className="flex-1">
                 <Text className="text-2xl font-bold text-foreground">{item.name}</Text>
               </View>
-              {item.ratingValue && (
+              {item.ratingValue ? (
                 <View className="flex-row items-center">
                   <Icon name="star" size={16} color={colors.yellow} />
                   <Text className="ml-1 text-sm text-muted-foreground">
                     {item.ratingValue.toFixed(1)}
+                    {item.reviewCount ? ` (${item.reviewCount})` : ''}
                   </Text>
                 </View>
-              )}
+              ) : null}
             </View>
-            {item.brand && <Text className="text-sm text-muted-foreground">{item.brand}</Text>}
+            {item.brand || item.model ? (
+              <Text className="text-sm text-muted-foreground">
+                {[item.brand, item.model].filter(Boolean).join(' · ')}
+              </Text>
+            ) : null}
           </View>
 
-          {item.price && (
+          {item.price ? (
             <Text className="mb-4 text-xl text-foreground">
-              ${item.price.toFixed(2)} {item.currency}
+              {formatPrice({ value: item.price, currencyCode: item.currency })}
             </Text>
-          )}
+          ) : null}
 
           {item.categories && item.categories.length > 0 && (
             <View className="mb-4">
@@ -245,10 +417,6 @@ export function CatalogItemDetailScreen() {
               </View>
             </View>
           )}
-
-          <View className="mb-4">
-            <Text className="mb-2 text-foreground">{normalizeDescription(item.description)}</Text>
-          </View>
 
           <View className="mb-4 flex-row flex-wrap gap-1">
             <View className="mb-2 mr-4">
@@ -278,83 +446,96 @@ export function CatalogItemDetailScreen() {
                 )}
               </View>
             )}
-
-            {item.usageCount && item.usageCount > 0 ? (
-              <View className="mb-2">
-                <Text className="text-xs uppercase text-muted-foreground">
-                  {t('catalog.usedInLabel')}
-                </Text>
-                <Chip textClassName="text-center" variant="secondary">
-                  <RNText>
-                    {item.usageCount}{' '}
-                    {item.usageCount === 1 ? t('catalog.pack') : t('catalog.packs')}
-                  </RNText>
-                </Chip>
-              </View>
-            ) : null}
           </View>
 
-          {item.availability && (
-            <View className="mb-4 flex-row items-center">
-              <Ionicons
-                name={
-                  item.availability === 'in_stock'
-                    ? 'checkmark-circle-outline'
-                    : item.availability === 'out_of_stock'
-                      ? 'close-circle-outline'
-                      : 'time-outline'
-                }
-                size={16}
-                color={
-                  item.availability === 'in_stock'
-                    ? '#22c55e' // green
-                    : item.availability === 'out_of_stock'
-                      ? '#ef4444' // red
-                      : '#f59e0b' // amber for preorder
-                }
-              />
-              <Text className="ml-1 text-sm text-foreground">
-                {item.availability === 'in_stock'
-                  ? t('catalog.inStock')
-                  : item.availability === 'out_of_stock'
-                    ? t('catalog.outOfStock')
-                    : t('catalog.preorder')}
+          {/* Yours: the user's own relationship to this product. */}
+          {hasYours ? (
+            <View className="mb-4 gap-2">
+              <Text variant="callout" accessibilityRole="header">
+                {t('catalog.yours')}
               </Text>
-            </View>
-          )}
-
-          <View className="mb-4 gap-2 flex-row justify-between">
-            <View>
-              <Button testID={testIds.catalog.addToPackBtn} onPress={handleAddToPack}>
-                <Text>{t('catalog.addToPack')}</Text>
-              </Button>
-            </View>
-            <View>
-              <Button
-                testID={testIds.catalog.viewRetailerBtn}
-                variant="secondary"
-                onPress={() => Linking.openURL(item.productUrl as string)}
-              >
-                <Text>{t('catalog.viewOnRetailerSite')}</Text>
-                <Icon name="open-in-new" size={14} />
-              </Button>
-            </View>
-          </View>
-
-          {/* Variants Section */}
-          {otherVariants.length > 0 && (
-            <View className="mt-8">
-              <Text variant="callout">{t('catalog.variantsSection')}</Text>
-              <View>
-                {otherVariants.map((variant) => (
-                  <VariantRow key={variant.id} variant={variant} />
-                ))}
+              <View className="flex-row flex-wrap gap-2">
+                {ownedGear ? (
+                  <YoursChip
+                    icon="bag-personal-outline"
+                    label={t('catalog.inYourGear')}
+                    onPress={() => openGear(ownedGear.id)}
+                    testID={testIds.catalog.yoursGear}
+                  />
+                ) : null}
+                {holdingPackIds.length === 1 && holdingPackIds[0] ? (
+                  <YoursChip
+                    icon="bag-checked"
+                    label={t('catalog.inNPacks', { count: 1 })}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/pack/[id]',
+                        params: { id: holdingPackIds[0] ?? '' },
+                      })
+                    }
+                    testID={testIds.catalog.yoursPacks}
+                  />
+                ) : holdingPackIds.length > 1 ? (
+                  <DropdownMenu
+                    items={holdingPackIds.map((packId) =>
+                      createDropdownItem({ actionKey: packId, title: packNames[packId] ?? '' }),
+                    )}
+                    onItemPress={(menuItem) =>
+                      router.push({ pathname: '/pack/[id]', params: { id: menuItem.actionKey } })
+                    }
+                    testID={testIds.catalog.yoursPacks}
+                  >
+                    <YoursChip
+                      icon="bag-checked"
+                      label={t('catalog.inNPacks', { count: holdingPackIds.length })}
+                    />
+                  </DropdownMenu>
+                ) : null}
+                {onList ? (
+                  <YoursChip
+                    icon="cart-check"
+                    label={t('catalog.onShoppingList')}
+                    onPress={() => openShoppingItem(onList.id)}
+                    testID={testIds.catalog.yoursShoppingList}
+                  />
+                ) : null}
               </View>
             </View>
-          )}
+          ) : null}
+
+          {/* Where to buy */}
+          {item.productUrl ? (
+            <View className="mb-4 gap-1">
+              <Text variant="callout" accessibilityRole="header">
+                {t('catalog.whereToBuy')}
+              </Text>
+              <StatsRow
+                inset={false}
+                icon="storefront-outline"
+                title={item.seller || item.brand || t('catalog.sellerFallback')}
+                subtitle={
+                  item.price != null
+                    ? formatPrice({ value: item.price, currencyCode: item.currency })
+                    : undefined
+                }
+                trailing={<Icon name="open-in-new" size={20} color={colors.grey} />}
+                onPress={() => void Linking.openURL(item.productUrl)}
+                testID={testIds.catalog.viewRetailerBtn}
+              />
+            </View>
+          ) : null}
+
+          {description ? (
+            <View className="mb-4 gap-2">
+              <Text variant="callout" accessibilityRole="header">
+                {t('catalog.description')}
+              </Text>
+              <Text className="text-foreground">{description}</Text>
+            </View>
+          ) : null}
 
           {item.techs && Object.keys(item.techs).length > 0 && (
-            <View className="mt-8">
+            <View className="mt-4">
               <Text variant="callout" className="mb-2">
                 {t('catalog.specifications')}
               </Text>
@@ -364,6 +545,18 @@ export function CatalogItemDetailScreen() {
                     <Text className="text-xs text-muted-foreground uppercase">{key}</Text>
                     <Text className="font-medium text-foreground">{String(value)}</Text>
                   </View>
+                ))}
+              </View>
+            </View>
+          )}
+
+          {/* Variants Section */}
+          {otherVariants.length > 0 && (
+            <View className="mt-8">
+              <Text variant="callout">{t('catalog.variantsSection')}</Text>
+              <View>
+                {otherVariants.map((variant) => (
+                  <VariantRow key={variant.id} variant={variant} />
                 ))}
               </View>
             </View>
@@ -379,6 +572,19 @@ export function CatalogItemDetailScreen() {
             </View>
           )}
 
+          <ItemQuestions qas={item.qas} faqs={item.faqs} />
+
+          {item.usageCount && item.usageCount > 0 ? (
+            <View className="mt-8">
+              <StatsRow
+                inset={false}
+                icon="account-group-outline"
+                title={t('catalog.usedInOtherPacks', { count: item.usageCount })}
+                subtitle={t('catalog.usedInOtherPacksBody')}
+              />
+            </View>
+          ) : null}
+
           {/* Similar Items Section */}
           <SimilarItems
             catalogItemId={item.id.toString()}
@@ -388,6 +594,57 @@ export function CatalogItemDetailScreen() {
           />
         </View>
       </ScrollView>
+      <ExtendedFab
+        icon="bag-personal-plus-outline"
+        label={t('catalog.addToPack')}
+        onPress={() => packSheetRef.current?.present()}
+        testID={testIds.catalog.addToPackBtn}
+      />
+      <PackPickerSheet
+        ref={packSheetRef}
+        checkedPackIds={new Set(holdingPackIds)}
+        onSelect={(pack) => {
+          packSheetRef.current?.dismiss();
+          router.push({
+            pathname: '/catalog/add-to-pack/details',
+            params: { catalogItemId: String(item.id), packId: pack.id },
+          });
+        }}
+      />
+      <Snackbar
+        ref={snackbarRef}
+        testID={testIds.catalog.detailSnackbar}
+        bottomOffset={FAB_CLEARANCE}
+      />
     </SafeAreaView>
+  );
+}
+
+/** A Material 3 assist chip that opens what it names. */
+function YoursChip({
+  icon,
+  label,
+  onPress,
+  testID,
+}: {
+  icon: string;
+  label: string;
+  onPress?: () => void;
+  testID?: string;
+}) {
+  const { colors } = useColorScheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      android_ripple={{ color: colors.grey5 }}
+      className="h-8 flex-row items-center gap-2 overflow-hidden rounded-lg border border-border px-3"
+      testID={testID}
+    >
+      <Icon name={icon} size={18} color={colors.primary} />
+      <Text variant="subhead" className="font-medium">
+        {label}
+      </Text>
+    </Pressable>
   );
 }
