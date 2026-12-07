@@ -1839,6 +1839,7 @@
     "base": "Base",
     "total": "Total",
     "itemsLabel": "ITEMS",
+    "emptyTitle": "This template has no items",
     "itemDetails": "Item Details",
     "deleteItem": "Delete Item?",
     "deleteItemMessage": "This action cannot be undone.",

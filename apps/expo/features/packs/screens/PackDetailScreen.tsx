@@ -14,13 +14,9 @@ import {
   type OverflowAction,
   OverflowMenu,
   SectionHeader,
-  StatGrid,
   TonalChip,
-  useCategoryPalette,
-  WeightSplitBar,
 } from 'expo-app/components/md3';
 import { isAuthed } from 'expo-app/features/auth/store';
-import { useFormatGrams } from 'expo-app/features/gear/lib/format';
 import { ActivityPicker } from 'expo-app/features/packs/components/ActivityPicker';
 import { GapAnalysisModal } from 'expo-app/features/packs/components/GapAnalysisModal';
 import { PackItemCard } from 'expo-app/features/packs/components/PackItemCard';
@@ -37,7 +33,9 @@ import { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AddPackItemActions from '../components/AddPackItemActions';
+import { CategoryGroupedItems } from '../components/CategoryGroupedItems';
 import { SharePackSheet } from '../components/SharePackSheet';
+import { WeightSummary } from '../components/WeightSummary';
 import {
   PackUnavailableError,
   usePackDetailsFromApi,
@@ -49,7 +47,7 @@ import { packsStore } from '../store';
 import { packingModeStore } from '../store/packingMode';
 import type { Pack, PackCategory, PackItem } from '../types';
 import { packLinkUrl } from '../utils/packLinkUrl';
-import { computeWeightAnalysis, formatShare } from '../utils/weightAnalysis';
+import { computeWeightAnalysis } from '../utils/weightAnalysis';
 
 export function PackDetailScreen() {
   const { t } = useTranslation();
@@ -101,8 +99,6 @@ export function PackDetailScreen() {
   const pack = (isOwnedByUser ? packFromStore : packFromApi) as Pack;
 
   const { colors } = useColorScheme();
-  const palette = useCategoryPalette();
-  const formatGrams = useFormatGrams();
   const addItemActionsRef = useSheetRef();
   const shareSheetRef = useSheetRef();
 
@@ -409,10 +405,6 @@ export function PackDetailScreen() {
     items: pack.items ?? [],
     includeWornAndConsumable: true,
   });
-  const groups = computeWeightAnalysis({
-    items: filteredItems,
-    includeWornAndConsumable: true,
-  }).categories;
   const itemCount = pack.items?.length ?? 0;
   const filterValues = isPackingMode
     ? (['all', 'unpacked', 'packed'] as const)
@@ -495,60 +487,14 @@ export function PackDetailScreen() {
           </View>
         </View>
 
-        {/* Weight summary, the way Health and Fit lead with the headline numbers */}
         <SectionHeader title={t('packs.weight')} />
-        <StatGrid
-          stats={[
-            { key: 'base', label: t('packs.base'), value: formatGrams(analysis.baseGrams) },
-            analysis.wornGrams > 0 && {
-              key: 'worn',
-              label: t('packs.filterWorn'),
-              value: formatGrams(analysis.wornGrams),
-            },
-            analysis.consumableGrams > 0 && {
-              key: 'consumable',
-              label: t('packs.filterConsumable'),
-              value: formatGrams(analysis.consumableGrams),
-            },
-            { key: 'total', label: t('packs.total'), value: formatGrams(analysis.totalGrams) },
-          ]}
+        <WeightSummary
+          analysis={analysis}
+          breakdownTestID={testIds.weightAnalysis.packLink}
+          onOpenBreakdown={() =>
+            router.push({ pathname: '/weight-analysis/[id]', params: { id: pack.id } })
+          }
         />
-        {analysis.slices.length > 0 ? (
-          <Pressable
-            onPress={() =>
-              router.push({ pathname: '/weight-analysis/[id]', params: { id: pack.id } })
-            }
-            android_ripple={{ color: colors.grey5 }}
-            className="mx-4 mt-2 gap-3 rounded-xl px-4 py-3"
-            style={{ backgroundColor: colors.card }}
-            accessibilityRole="button"
-            testID={testIds.weightAnalysis.packLink}
-          >
-            <WeightSplitBar
-              height={8}
-              segments={analysis.slices.map((slice) => ({ key: slice.name, grams: slice.grams }))}
-            />
-            <View className="flex-row flex-wrap gap-x-4 gap-y-1">
-              {analysis.slices.map((slice, index) => (
-                <View key={slice.name} className="flex-row items-center gap-1.5">
-                  <View
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: palette[Math.min(index, palette.length - 1)] }}
-                  />
-                  <Text variant="caption1" className="text-muted-foreground">
-                    {slice.name} {formatShare(slice.share)}
-                  </Text>
-                </View>
-              ))}
-            </View>
-            <View className="flex-row items-center justify-between">
-              <Text variant="subhead" className="font-medium text-primary">
-                {t('weightAnalysis.seeBreakdown')}
-              </Text>
-              <Icon name="chevron-right" size={20} color={colors.primary} />
-            </View>
-          </Pressable>
-        ) : null}
 
         {!isPackingMode && packingProgress.packed > 0 ? (
           <View
@@ -581,34 +527,20 @@ export function PackDetailScreen() {
             />
           </View>
         ) : null}
-        {groups.length > 0 ? (
-          groups.map((group) => (
-            <View key={group.name}>
-              <View className="flex-row items-baseline justify-between px-4 pt-4 pb-2">
-                <Text variant="subhead" className="font-medium">
-                  {group.name}
-                </Text>
-                <Text variant="footnote" className="text-muted-foreground">
-                  {t('packs.groupSummary', {
-                    count: group.items.length,
-                    weight: formatGrams(group.grams),
-                  })}
-                </Text>
-              </View>
-              <View className="px-4">
-                {group.items.map(({ item }) => (
-                  <PackItemCard
-                    key={item.id}
-                    item={item}
-                    dimOnSelect={isPackingMode && !!packedItems[item.id]}
-                    {...(isPackingMode
-                      ? { onSelect: handleItemSelect, selected: !!packedItems[item.id] }
-                      : { onPress: handleItemPress })}
-                  />
-                ))}
-              </View>
-            </View>
-          ))
+        {filteredItems.length > 0 ? (
+          <CategoryGroupedItems
+            items={filteredItems}
+            renderItem={(item) => (
+              <PackItemCard
+                key={item.id}
+                item={item}
+                dimOnSelect={isPackingMode && !!packedItems[item.id]}
+                {...(isPackingMode
+                  ? { onSelect: handleItemSelect, selected: !!packedItems[item.id] }
+                  : { onPress: handleItemPress })}
+              />
+            )}
+          />
         ) : itemCount === 0 ? (
           <EmptyState
             icon="bag-personal-outline"
