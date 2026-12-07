@@ -411,4 +411,28 @@ struct UpdatePackItemRequest: Encodable {
     let consumable: Bool?
     let worn: Bool?
     let notes: String?
+    var image: PackItemPhotoEdit = .keep
+
+    private enum CodingKeys: String, CodingKey {
+        case name, weight, weightUnit, quantity, category, consumable, worn, notes, image
+    }
+
+    // Hand-written so removing a photo sends an explicit `"image": null`. The
+    // synthesized encoder drops nil fields, which the PATCH reads as "leave it".
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(name, forKey: .name)
+        try container.encodeIfPresent(weight, forKey: .weight)
+        try container.encodeIfPresent(weightUnit, forKey: .weightUnit)
+        try container.encodeIfPresent(quantity, forKey: .quantity)
+        try container.encodeIfPresent(category, forKey: .category)
+        try container.encodeIfPresent(consumable, forKey: .consumable)
+        try container.encodeIfPresent(worn, forKey: .worn)
+        try container.encodeIfPresent(notes, forKey: .notes)
+        switch image {
+        case .keep: break
+        case .set(let value): try container.encode(value, forKey: .image)
+        case .remove: try container.encodeNil(forKey: .image)
+        }
+    }
 }

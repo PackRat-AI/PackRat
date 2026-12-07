@@ -73,7 +73,7 @@ final class PackService: Sendable {
         return try await api.send(endpoint)
     }
 
-    func updateItem(_ itemId: String, in packId: String, name: String? = nil, weight: Double? = nil, weightUnit: String? = nil, quantity: Int? = nil, category: String? = nil, consumable: Bool? = nil, worn: Bool? = nil, notes: String? = nil) async throws -> PackItem {
+    func updateItem(_ itemId: String, in packId: String, name: String? = nil, weight: Double? = nil, weightUnit: String? = nil, quantity: Int? = nil, category: String? = nil, consumable: Bool? = nil, worn: Bool? = nil, notes: String? = nil, image: PackItemPhotoEdit = .keep) async throws -> PackItem {
         let body = UpdatePackItemRequest(
             name: name,
             weight: weight,
@@ -82,7 +82,8 @@ final class PackService: Sendable {
             category: category,
             consumable: consumable,
             worn: worn,
-            notes: notes
+            notes: notes,
+            image: image
         )
         // Item routes are keyed by item ID alone — `/api/packs/items/:itemId`,
         // not nested under the pack. `packId` stays in the signature because

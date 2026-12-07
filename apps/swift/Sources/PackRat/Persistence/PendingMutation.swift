@@ -138,6 +138,11 @@ struct PackItemMutationPayload: Codable, Sendable {
     /// The Gear Inventory item the pack entry links to. Optional so payloads
     /// queued before gear existed still decode.
     var gearItemId: String? = nil
+    /// True when an edit removed the item's photo, so the replay sends an explicit
+    /// null rather than leaving the server's photo in place.
+    var clearsImage: Bool?
+    /// Whose R2 namespace a photo still on the device uploads into.
+    var photoOwnerId: String?
 
     init(
         name: String,
@@ -150,7 +155,9 @@ struct PackItemMutationPayload: Codable, Sendable {
         notes: String? = nil,
         catalogItemId: Int? = nil,
         image: String? = nil,
-        gearItemId: String? = nil
+        gearItemId: String? = nil,
+        clearsImage: Bool? = nil,
+        photoOwnerId: String? = nil
     ) {
         self.name = name
         self.weight = weight
@@ -163,6 +170,8 @@ struct PackItemMutationPayload: Codable, Sendable {
         self.catalogItemId = catalogItemId
         self.image = image
         self.gearItemId = gearItemId
+        self.clearsImage = clearsImage
+        self.photoOwnerId = photoOwnerId
     }
 }
 
