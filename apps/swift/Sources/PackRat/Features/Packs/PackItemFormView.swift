@@ -29,6 +29,8 @@ struct PackItemFormView: View {
     @State private var showingPhotoLibrary = false
     @State private var showingCamera = false
     @State private var showingFileImporter = false
+    @State private var showingPhotoOptions = false
+    @State private var photoHovering = false
     @FocusState private var isInputFocused: Bool
 
     private var isEditing: Bool { existingItem != nil }
@@ -156,6 +158,12 @@ struct PackItemFormView: View {
         .keyboardDoneButton(isFocused: $isInputFocused)
     }
 
+    #if os(macOS)
+    private static let placeholderSymbolSize: CGFloat = 24
+    #else
+    private static let placeholderSymbolSize: CGFloat = 36
+    #endif
+
     private var hasPhoto: Bool { pickedPhoto != nil || savedPhoto != nil }
 
     private var nameField: some View {
@@ -171,29 +179,76 @@ struct PackItemFormView: View {
     }
 
     #if os(macOS)
-    /// Mac Contacts layout: the photo on the left, the name beside it, and the
-    /// photo button under the name. The photo opens the same menu.
+    /// Mac Contacts layout: a small photo on the left and the name beside it as
+    /// a large borderless title. Hovering the photo shows Edit; clicking it opens
+    /// a popover with the photo options, as Contacts' card editor does.
     private var photoSection: some View {
         Section {
-            HStack(alignment: .center, spacing: 16) {
-                photoMenu {
+            HStack(spacing: 14) {
+                Button { showingPhotoOptions = true } label: {
                     photoThumbnail
-                        .frame(width: 80, height: 80)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .frame(width: 64, height: 64)
+                        .overlay(alignment: .bottom) {
+                            if photoHovering {
+                                Text("Edit")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(.white)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 3)
+                                    .background(.black.opacity(0.5))
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
-                .accessibilityHidden(true)
+                .buttonStyle(.plain)
+                .onHover { photoHovering = $0 }
+                .help(hasPhoto ? "Change Photo" : "Add Photo")
+                .accessibilityLabel(hasPhoto ? "Change Photo" : "Add Photo")
+                .accessibilityIdentifier("pack_item_photo")
+                .popover(isPresented: $showingPhotoOptions, arrowEdge: .bottom) { photoOptions }
 
-                VStack(alignment: .leading, spacing: 8) {
-                    nameField
-                    photoMenu {
-                        Text(hasPhoto ? "Change Photo…" : "Add Photo…")
+                TextField("Name", text: $name, prompt: Text("Item Name"))
+                    .labelsHidden()
+                    .textFieldStyle(.plain)
+                    .font(.title2.weight(.semibold))
+                    .focused($isInputFocused)
+                    .onSubmit { isInputFocused = false }
+                    .accessibilityIdentifier("pack_item_name")
+                    .accessibilityLabel("Name")
+            }
+            .padding(.vertical, 6)
+        }
+    }
+
+    private var photoOptions: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            PhotoOptionRow(title: "Choose from Library…", systemImage: "photo.on.rectangle") {
+                closePhotoOptions { showingPhotoLibrary = true }
+            }
+            PhotoOptionRow(title: "Choose File…", systemImage: "folder") {
+                closePhotoOptions { showingFileImporter = true }
+            }
+            if hasPhoto {
+                Divider().padding(.vertical, 4)
+                PhotoOptionRow(title: "Remove Photo", systemImage: "trash", isDestructive: true) {
+                    closePhotoOptions {
+                        pickedPhoto = nil
+                        savedPhoto = nil
+                        removedPhoto = true
                     }
-                    .accessibilityIdentifier("pack_item_photo")
                 }
             }
-            .padding(.vertical, 4)
         }
+        .padding(6)
+        .frame(width: 230)
+    }
+
+    /// The picker and file panel refuse to open while the popover is still on
+    /// screen, so dismiss it first and act on the next run loop turn.
+    private func closePhotoOptions(then action: @escaping () -> Void) {
+        showingPhotoOptions = false
+        DispatchQueue.main.async(execute: action)
     }
     #else
     /// Contacts-style header: the photo centred above the form, with a text
@@ -262,7 +317,7 @@ struct PackItemFormView: View {
                 ZStack {
                     Rectangle().fill(.fill.secondary)
                     Image(systemName: "photo")
-                        .font(.system(size: 36))
+                        .font(.system(size: Self.placeholderSymbolSize))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -353,3 +408,32 @@ struct PackItemFormView: View {
         }
     }
 }
+
+#if os(macOS)
+/// A menu-like row for the photo popover: highlights in the accent colour
+/// under the pointer, like a menu item.
+private struct PhotoOptionRow: View {
+    let title: String
+    let systemImage: String
+    var isDestructive = false
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .foregroundStyle(hovering ? Color.white : (isDestructive ? Color.red : Color.primary))
+                .background(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(hovering ? Color.accentColor : Color.clear)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
+}
+#endif
