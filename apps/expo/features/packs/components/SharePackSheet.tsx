@@ -72,7 +72,7 @@ export function SharePackSheet({
           </View>
 
           <Button disabled={!isPublic} onPress={onShareLink} testID={testIds.packs.shareLinkBtn}>
-            <Icon name="link-variant" size={18} color={isPublic ? '#fff' : colors.grey} />
+            <Icon name="link-variant" size={18} color={colors.primaryForeground} />
             <Text>{t('packs.shareLink')}</Text>
           </Button>
           <Text variant="footnote" className="mt-3 text-center text-muted-foreground">
