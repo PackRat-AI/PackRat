@@ -3,6 +3,9 @@ import type { WeightUnit } from '@packrat/constants';
 import { type GearItem, gearItems, type NewGearItem, packItems, packs } from '@packrat/db/schema';
 import type { CreateGearItemBody, UpdateGearItemBody } from '@packrat/schemas/gear';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { createRegExp, global as globalFlag, oneOrMore, whitespace } from 'magic-regexp';
+
+const WHITESPACE_RUN = createRegExp(oneOrMore(whitespace), [globalFlag]);
 
 // The user's owned gear. Pack items link to a gear item through
 // `pack_items.gear_item_id`; see docs/features/gear-inventory.md.
@@ -32,7 +35,7 @@ export type GearImportPlan = {
  * there is one, the case- and space-insensitive name otherwise. */
 export function gearMatchKey(item: { name: string; catalogItemId: number | null }): string {
   if (item.catalogItemId != null) return `catalog:${item.catalogItemId}`;
-  return `name:${item.name.trim().toLowerCase().replace(/\s+/g, ' ')}`;
+  return `name:${item.name.trim().toLowerCase().replace(WHITESPACE_RUN, ' ')}`;
 }
 
 /**

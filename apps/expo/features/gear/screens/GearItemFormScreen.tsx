@@ -13,7 +13,7 @@ import { Icon } from 'expo-app/components/Icon';
 import { QuantityStepper } from 'expo-app/components/QuantityStepper';
 import { SuggestionChips } from 'expo-app/components/SuggestionChips';
 import { useCatalogItemDetails } from 'expo-app/features/catalog/hooks';
-import { defaultCategory } from 'expo-app/features/catalog/utils/addToPack';
+import { decimalInput, defaultCategory } from 'expo-app/features/catalog/utils/addToPack';
 import { useImagePicker } from 'expo-app/features/packs/hooks/useImagePicker';
 import { uploadImage } from 'expo-app/features/packs/utils/uploadImage';
 import {
@@ -389,7 +389,7 @@ export function GearItemFormScreen() {
             <OutlinedField
               label={t('gear.form.weight')}
               value={draft.weight}
-              onChangeText={(value) => set('weight', value.replace(/[^0-9.,]/g, ''))}
+              onChangeText={(value) => set('weight', decimalInput(value))}
               keyboardType="decimal-pad"
               testID={testIds.gear.formWeight}
             />
@@ -415,7 +415,7 @@ export function GearItemFormScreen() {
             <OutlinedField
               label={t('gear.form.purchasePrice')}
               value={draft.purchasePrice}
-              onChangeText={(value) => set('purchasePrice', value.replace(/[^0-9.,]/g, ''))}
+              onChangeText={(value) => set('purchasePrice', decimalInput(value))}
               keyboardType="decimal-pad"
               testID={testIds.gear.formPrice}
             />

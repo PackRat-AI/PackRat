@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   categorySuggestions,
   clampQuantity,
+  decimalInput,
   defaultCategory,
   findDuplicatePackItem,
+  keepChars,
   orderPacksForPicker,
   packsHoldingCatalogItem,
 } from '../addToPack';
@@ -81,5 +83,22 @@ describe('clampQuantity', () => {
     expect(clampQuantity(5000)).toBe(999);
     expect(clampQuantity('12a')).toBe(12);
     expect(clampQuantity('')).toBe(1);
+  });
+});
+
+describe('keepChars', () => {
+  it('keeps only the allowed characters, in order', () => {
+    expect(keepChars('a1b2-3', '0123456789')).toBe('123');
+  });
+
+  it('returns an empty string when nothing is allowed', () => {
+    expect(keepChars('abc', '0123456789')).toBe('');
+  });
+});
+
+describe('decimalInput', () => {
+  it('strips everything but digits and decimal separators', () => {
+    expect(decimalInput('$12,50 g')).toBe('12,50');
+    expect(decimalInput('1.5kg')).toBe('1.5');
   });
 });

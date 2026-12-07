@@ -163,7 +163,7 @@ export async function updateShoppingItem({
   if (transition === 'purchase' && body.purchasedAt) {
     const purchasedAt = new Date(body.purchasedAt);
     const gearItemId = body.gearItemId ?? crypto.randomUUID();
-    const merged = { ...existing, ...update } as ShoppingListItem;
+    const merged = { ...existing, ...update };
     await db
       .tag('shopping.purchase.gear')
       .insert(gearItems)

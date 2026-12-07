@@ -4,6 +4,20 @@
  * Covered by `__tests__/addToPack.test.ts`.
  */
 
+import { isNumber } from '@packrat/guards';
+
+/** Keeps only the characters in `allowed`, in order. Used to sanitise typed numbers. */
+export function keepChars(value: string, allowed: string): string {
+  let out = '';
+  for (const char of value) if (allowed.includes(char)) out += char;
+  return out;
+}
+
+/** A typed weight or price: digits and a decimal separator only. */
+export function decimalInput(value: string): string {
+  return keepChars(value, '0123456789.,');
+}
+
 interface PackItemLike {
   id: string;
   packId: string;
@@ -101,7 +115,7 @@ export function orderPacksForPicker<T extends PackLike>(packs: readonly T[], que
 
 /** Quantity typed into the stepper: digits only, never below one, capped at 999. */
 export function clampQuantity(value: number | string): number {
-  const n = typeof value === 'number' ? value : Number.parseInt(value.replace(/\D/g, ''), 10);
+  const n = isNumber(value) ? value : Number.parseInt(keepChars(value, '0123456789'), 10);
   if (!Number.isFinite(n) || n < 1) return 1;
   return Math.min(Math.floor(n), 999);
 }

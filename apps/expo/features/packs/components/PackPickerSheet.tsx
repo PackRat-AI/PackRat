@@ -53,7 +53,7 @@ export const PackPickerSheet = forwardRef<BottomSheetModal, PackPickerSheetProps
       setNewName('');
     };
 
-    const pick = (pack: PickedPack) => {
+    const choosePack = (pack: PickedPack) => {
       reset();
       onSelect(pack);
     };
@@ -67,7 +67,7 @@ export const PackPickerSheet = forwardRef<BottomSheetModal, PackPickerSheetProps
         level: 'info',
       });
       const id = createPack({ name, category: 'hiking', isPublic: false });
-      pick({ id, name });
+      choosePack({ id, name });
     };
 
     return (
@@ -163,7 +163,7 @@ export const PackPickerSheet = forwardRef<BottomSheetModal, PackPickerSheetProps
                     checked ? <Icon name="check" size={24} color={colors.primary} /> : undefined
                   }
                   accessibilityHint={checked ? t('packPicker.holdsItem') : undefined}
-                  onPress={() => pick({ id: pack.id, name: pack.name })}
+                  onPress={() => choosePack({ id: pack.id, name: pack.name })}
                   testID={testIds.packPicker.pack(pack.id)}
                 />
               );

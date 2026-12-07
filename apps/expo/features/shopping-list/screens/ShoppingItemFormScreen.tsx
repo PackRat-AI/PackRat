@@ -12,7 +12,7 @@ import { QuantityStepper } from 'expo-app/components/QuantityStepper';
 import { SuggestionChips } from 'expo-app/components/SuggestionChips';
 import { CatalogItemImage } from 'expo-app/features/catalog/components/CatalogItemImage';
 import { useCatalogItemDetails } from 'expo-app/features/catalog/hooks';
-import { defaultCategory } from 'expo-app/features/catalog/utils/addToPack';
+import { decimalInput, defaultCategory } from 'expo-app/features/catalog/utils/addToPack';
 import { PackPickerSheet } from 'expo-app/features/packs/components/PackPickerSheet';
 import { packsStore } from 'expo-app/features/packs/store';
 import {
@@ -260,7 +260,7 @@ export function ShoppingItemFormScreen() {
             <OutlinedField
               label={t('shoppingList.form.estimatedPrice')}
               value={draft.estimatedPrice}
-              onChangeText={(value) => set('estimatedPrice', value.replace(/[^0-9.,]/g, ''))}
+              onChangeText={(value) => set('estimatedPrice', decimalInput(value))}
               keyboardType="decimal-pad"
               testID={testIds.shoppingList.formPrice}
             />
