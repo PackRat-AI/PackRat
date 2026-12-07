@@ -14,6 +14,8 @@ struct TripsListView: View {
     @State private var unread = TrailReportUnreadStore.shared
     @State private var conditions = TripConditionsStore.shared
     @State private var alertReads = TripWeatherAlertReads.shared
+    @State private var segment: TripTiming.Segment = .upcoming
+    @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var modelContext
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -86,20 +88,42 @@ struct TripsListView: View {
         }
     }
 
+    private var isSearching: Bool { !viewModel.searchText.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// Search runs across Upcoming and Past; otherwise the chosen segment.
+    private var visibleTrips: [Trip] {
+        if isSearching { return viewModel.filteredTrips }
+        let split = TripTiming.split(viewModel.trips, now: Date())
+        return segment == .upcoming ? split.upcoming : split.past
+    }
+
     @ViewBuilder
     private var tripList: some View {
+        let trips = visibleTrips
         List(selection: $selectedId) {
-            if !upcomingTrips.isEmpty {
-                Section("Upcoming") {
-                    ForEach(upcomingTrips) { trip in
-                        tripRow(trip)
-                    }
+            // Inside the list rather than pinned above it, so it scrolls with
+            // the rows and the large title stays clear of it.
+            if !isSearching {
+                Picker("Trips", selection: $segment) {
+                    ForEach(TripTiming.Segment.allCases) { Text($0.label).tag($0) }
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .accessibilityIdentifier("trips_timing_segments")
             }
-            if !pastTrips.isEmpty {
-                Section("Past") {
-                    ForEach(pastTrips) { trip in
-                        tripRow(trip)
+            if trips.isEmpty {
+                emptyListState
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 40)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            } else {
+                Section {
+                    ForEach(trips) { trip in
+                        tripRow(trip, isLast: trip.id == trips.last?.id)
                     }
                 }
             }
@@ -124,20 +148,46 @@ struct TripsListView: View {
         #endif
     }
 
-    private var upcomingTrips: [Trip] {
-        let today = Calendar.current.startOfDay(for: Date())
-        return viewModel.filteredTrips
-            .filter { ($0.startDate?.toDate() ?? .distantPast) >= today }
-            .sorted { ($0.startDate ?? "") < ($1.startDate ?? "") }
+    @ViewBuilder
+    private var emptyListState: some View {
+        if isSearching {
+            ContentUnavailableView.search(text: viewModel.searchText)
+        } else if segment == .upcoming {
+            ContentUnavailableView {
+                Label("No upcoming trips yet.", systemImage: "map")
+            } description: {
+                Text("You have no trips scheduled. Plan your next adventure and it will appear here.")
+            } actions: {
+                Button("Plan Trip") { showingCreateSheet = true }
+                    .buttonStyle(.borderedProminent)
+            }
+            .accessibilityIdentifier("trips_upcoming_empty_state")
+        } else {
+            ContentUnavailableView(
+                "No past trips yet.",
+                systemImage: "clock.arrow.circlepath",
+                description: Text("Trips move here once they end.")
+            )
+            .accessibilityIdentifier("trips_past_empty_state")
+        }
     }
 
-    private var pastTrips: [Trip] {
-        let today = Calendar.current.startOfDay(for: Date())
-        return viewModel.filteredTrips.filter { ($0.startDate?.toDate() ?? .distantPast) < today }
+    /// How much of the trip's pack is ticked off, e.g. "18 of 24 packed".
+    private func packedLabel(_ trip: Trip) -> String? {
+        guard let packId = trip.packId,
+              let pack = appState.packsVM.packs.first(where: { $0.id == packId })
+        else { return nil }
+        let ids = pack.activeItems.map(\.id)
+        guard !ids.isEmpty else { return nil }
+        let packed = PackingModeStore.shared.packedCount(in: packId, among: ids)
+        return "\(packed) of \(ids.count) packed"
     }
 
     @ViewBuilder
-    private func tripRow(_ trip: Trip) -> some View {
+    private func tripRow(_ trip: Trip, isLast: Bool) -> some View {
+        let showsUpcomingStatus = !isSearching && segment == .upcoming
+        let status = showsUpcomingStatus ? TripTiming.status(for: trip, now: Date()) : nil
+        let packed = showsUpcomingStatus ? packedLabel(trip) : nil
         Group {
             if isCompact {
                 NavigationLink {
@@ -146,20 +196,24 @@ struct TripsListView: View {
                     TripRowView(
                         trip: trip,
                         hasUnreadReport: unread.tripIds.contains(trip.id),
-                        hasUnreadWeatherAlert: hasUnreadWeatherAlert(trip)
+                        hasUnreadWeatherAlert: hasUnreadWeatherAlert(trip),
+                        status: status,
+                        packedLabel: packed
                     )
                 }
             } else {
                 TripRowView(
                     trip: trip,
                     hasUnreadReport: unread.tripIds.contains(trip.id),
-                    hasUnreadWeatherAlert: hasUnreadWeatherAlert(trip)
+                    hasUnreadWeatherAlert: hasUnreadWeatherAlert(trip),
+                    status: status,
+                    packedLabel: packed
                 )
             }
         }
         .tag(trip.id)
         .task {
-            if trip.id == viewModel.trips.last?.id {
+            if isLast {
                 await viewModel.loadMore()
             }
         }
@@ -200,13 +254,27 @@ private struct TripRowView: View {
     let trip: Trip
     let hasUnreadReport: Bool
     var hasUnreadWeatherAlert = false
+    /// "Underway", or a countdown to the start, on the Upcoming list only.
+    var status: String?
+    /// How much of the linked pack is packed, on the Upcoming list only.
+    var packedLabel: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(trip.name)
-                .font(.headline)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline) {
+                Text(trip.name)
+                    .font(.headline)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                if let status {
+                    Text(status)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(status == "Underway" ? Color.green : Color.accentColor)
+                        .fixedSize()
+                        .accessibilityIdentifier("trip_row_status")
+                }
+            }
             if horizontalSizeClass == .compact {
                 VStack(alignment: .leading, spacing: 3) {
                     metadataItems
@@ -251,7 +319,12 @@ private struct TripRowView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        if trip.packId != nil {
+        if let packedLabel {
+            Label(packedLabel, systemImage: "checklist")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("trip_row_packed_progress")
+        } else if trip.packId != nil {
             Label("Pack linked", systemImage: "backpack")
                 .font(.caption)
                 .foregroundStyle(.secondary)

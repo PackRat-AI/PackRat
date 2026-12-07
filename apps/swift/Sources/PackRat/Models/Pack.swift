@@ -5,6 +5,18 @@ import Foundation
 extension Pack {
     var activeItems: [PackItem] { (items ?? []).filter { !$0.deleted } }
     var itemCount: Int { activeItems.count }
+
+    /// Worn weight in grams, from the items, split the same way as Weight
+    /// Analysis. The API sends only total and base weight, so the stored value
+    /// is a fallback for packs loaded without items.
+    var derivedWornWeight: Double? { itemWeights?.wornGrams ?? wornWeight }
+
+    /// Consumable weight in grams. See `derivedWornWeight`.
+    var derivedConsumableWeight: Double? { itemWeights?.consumableGrams ?? consumableWeight }
+
+    private var itemWeights: WeightAnalysis? {
+        items == nil ? nil : WeightAnalysis(items: activeItems, includeWornAndConsumable: false)
+    }
 }
 
 extension Array where Element == Pack {
@@ -197,6 +209,9 @@ enum AppWeightUnit: String, CaseIterable {
     /// The `UserDefaults` key the preference is stored under. Declared here so
     /// every consuming `@AppStorage` spells it the same way.
     static let storageKey = "defaultAppWeightUnit"
+
+    /// Grams and kilograms read as metric; ounces and pounds as imperial.
+    var isMetric: Bool { self == .grams || self == .kg }
 
     /// Grams per one of this unit — the single source of truth for conversion in
     /// both directions.
