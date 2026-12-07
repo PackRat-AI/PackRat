@@ -10,7 +10,7 @@ import { testIds } from 'expo-app/lib/testIds';
 import { router } from 'expo-router';
 import { ActivityIndicator, Image, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useDeletePack, useDuplicatePack, usePackDetailsFromStore } from '../hooks';
+import { useDeletePack, usePackDetailsFromStore } from '../hooks';
 import { usePackOwnershipCheck } from '../hooks/usePackOwnershipCheck';
 import type { Pack, PackInStore } from '../types';
 
@@ -18,17 +18,20 @@ type PackCardProps = {
   pack: Pack | PackInStore;
   onPress?: (pack: Pack) => void;
   isGenUI?: boolean; // Used to tweak styling & layout when card is being used in a generative UI context.
-  showDuplicateButton?: boolean;
+  /** Offers Duplicate in the overflow for a pack the viewer doesn't own. Omit to hide it. */
+  onDuplicate?: (pack: Pack) => void;
+  /** This card's pack is being duplicated right now. */
+  isDuplicating?: boolean;
 };
 
 export function PackCard({
   pack: packArg,
   onPress,
   isGenUI = false,
-  showDuplicateButton = false,
+  onDuplicate,
+  isDuplicating = false,
 }: PackCardProps) {
   const deletePack = useDeletePack();
-  const { duplicatePack, isLoading: isDuplicating } = useDuplicatePack();
   const { colors } = useColorScheme();
   const { showActionSheetWithOptions } = useActionSheet();
   const insets = useSafeAreaInsets();
@@ -39,15 +42,19 @@ export function PackCard({
   const pack = (isOwnedByUser ? packFromStore : packArg) as Pack;
 
   const handleActionsPress = () => {
+    const canDuplicate = !isOwnedByUser && !isGenUI && !!onDuplicate;
     const options =
       isOwnedByUser && !isGenUI
         ? ['View Details', 'Edit', 'Delete', 'Cancel']
-        : ['View Details', 'Cancel'];
+        : canDuplicate
+          ? ['View Details', 'Duplicate', 'Cancel']
+          : ['View Details', 'Cancel'];
 
     const cancelButtonIndex = options.length - 1;
     const destructiveButtonIndex = options.indexOf('Delete');
     const viewDetailsIndex = 0;
     const editIndex = options.indexOf('Edit');
+    const duplicateIndex = options.indexOf('Duplicate');
 
     showActionSheetWithOptions(
       {
@@ -75,6 +82,9 @@ export function PackCard({
         switch (selectedIndex) {
           case viewDetailsIndex:
             onPress?.(pack);
+            break;
+          case duplicateIndex:
+            onDuplicate?.(pack);
             break;
           case editIndex:
             router.push({ pathname: '/pack/[id]/edit', params: { id: pack.id } });
@@ -114,8 +124,18 @@ export function PackCard({
             <Text className="text-lg font-semibold text-foreground">{pack.name}</Text>
             {pack.category && <Text variant="footnote">{pack.category}</Text>}
           </View>
-          <Button variant="plain" size="icon" onPress={handleActionsPress}>
-            <Icon name="dots-horizontal" size={20} color={colors.grey2} />
+          <Button
+            variant="plain"
+            size="icon"
+            onPress={handleActionsPress}
+            disabled={isDuplicating}
+            testID={testIds.packs.cardMenuBtn(pack.id)}
+          >
+            {isDuplicating ? (
+              <ActivityIndicator size="small" color={colors.grey2} />
+            ) : (
+              <Icon name="dots-horizontal" size={20} color={colors.grey2} />
+            )}
           </Button>
         </View>
 
@@ -155,33 +175,6 @@ export function PackCard({
               ))}
             </View>
           ) : null}
-
-          {!isOwnedByUser && showDuplicateButton && (
-            <View className="ml-auto flex-row items-center gap-2">
-              {/* Duplicate button for non-owned packs when showDuplicateButton is true */}
-              <Button
-                variant="plain"
-                size="icon"
-                disabled={isDuplicating}
-                onPress={() =>
-                  showAlert({
-                    title: 'Duplicate pack?',
-                    message: 'This will create a copy of this pack in your collection.',
-                    buttons: [
-                      { text: 'Cancel', style: 'cancel' },
-                      { text: 'Duplicate', onPress: () => duplicatePack(pack.id) },
-                    ],
-                  })
-                }
-              >
-                {isDuplicating ? (
-                  <ActivityIndicator size="small" color={colors.grey2} />
-                ) : (
-                  <Icon name="file-copy" size={21} color={colors.grey2} />
-                )}
-              </Button>
-            </View>
-          )}
         </View>
       </View>
     </Pressable>

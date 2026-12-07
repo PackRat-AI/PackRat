@@ -27,7 +27,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAllPacks } from '../hooks/useAllPacks';
+import { useDuplicatePackAction } from '../hooks/useDuplicatePackAction';
+import { useExplorePacks } from '../hooks/useExplorePacks';
 import { usePacks } from '../hooks/usePacks';
 import type { Pack, PackCategory, PackInStore } from '../types';
 
@@ -59,7 +60,7 @@ function CreatePackIconButton() {
 }
 
 const USER_PACKS_INDEX = 0;
-const ALL_PACKS_INDEX = 1;
+const EXPLORE_INDEX = 1;
 
 export function PackListScreen() {
   const { t } = useTranslation();
@@ -69,11 +70,13 @@ export function PackListScreen() {
   const [activeFilter, setActiveFilter] = useAtom(activeFilterAtom);
   const { isAuthenticated } = useAuth();
   const { view } = useLocalSearchParams();
-  const isAllPacksView = view === 'all';
+  // `all` is the segment's old name, kept so existing links still land on it.
+  const isExploreView = view === 'explore' || view === 'all';
   const [selectedTypeIndex, setSelectedTypeIndex] = useState(
-    isAllPacksView ? ALL_PACKS_INDEX : USER_PACKS_INDEX,
+    isExploreView ? EXPLORE_INDEX : USER_PACKS_INDEX,
   );
-  const allPacksQuery = useAllPacks(selectedTypeIndex === ALL_PACKS_INDEX);
+  const explorePacksQuery = useExplorePacks(selectedTypeIndex === EXPLORE_INDEX);
+  const [duplicatingPackId, setDuplicatingPackId] = useState<string | null>(null);
 
   const { colors } = useColorScheme();
 
@@ -88,7 +91,7 @@ export function PackListScreen() {
     { label: t('packs.categories.custom'), value: 'custom' },
   ];
 
-  const packs = selectedTypeIndex === USER_PACKS_INDEX ? userPacks : allPacksQuery.data;
+  const packs = selectedTypeIndex === USER_PACKS_INDEX ? userPacks : explorePacksQuery.data;
 
   const filteredPacks = packs?.filter((pack: PackListRow) => {
     const matchesSearch = pack.name.toLowerCase().includes(searchValue.toLowerCase());
@@ -110,9 +113,35 @@ export function PackListScreen() {
     router.push({ pathname: '/pack/new' });
   };
 
-  const handleRetryAllPacks = () => {
-    allPacksQuery.refetch();
+  const handleRetryExplorePacks = () => {
+    explorePacksQuery.refetch();
   };
+
+  // The copy is the viewer's own pack now, so it lives in My Packs: switch there and open it.
+  const openDuplicatedPack = useCallback(
+    (newPackId: string) => {
+      setSelectedTypeIndex(USER_PACKS_INDEX);
+      router.push({ pathname: '/pack/[id]', params: { id: newPackId } });
+    },
+    [router],
+  );
+  const {
+    canDuplicate,
+    isDuplicating,
+    duplicate: duplicateExplorePack,
+  } = useDuplicatePackAction({ onDuplicated: openDuplicatedPack });
+
+  const handleDuplicatePack = useCallback(
+    async (pack: Pack) => {
+      setDuplicatingPackId(pack.id);
+      try {
+        await duplicateExplorePack(pack.id);
+      } finally {
+        setDuplicatingPackId(null);
+      }
+    },
+    [duplicateExplorePack],
+  );
 
   const renderFilterChip = ({ label, value }: FilterOption) => (
     <TouchableOpacity
@@ -135,8 +164,8 @@ export function PackListScreen() {
     [handlePackPress],
   );
 
-  const renderAllPacksEmptyState = () => {
-    if (allPacksQuery.isLoading) {
+  const renderExploreEmptyState = () => {
+    if (explorePacksQuery.isLoading) {
       return (
         <View className="flex-1 items-center justify-center p-8">
           <ActivityIndicator />
@@ -144,7 +173,7 @@ export function PackListScreen() {
       );
     }
 
-    if (allPacksQuery.isError) {
+    if (explorePacksQuery.isError) {
       return (
         <View className="flex-1 items-center justify-center p-8">
           <View className="bg-destructive/10 mb-4 rounded-full p-4">
@@ -154,10 +183,10 @@ export function PackListScreen() {
             {t('packs.failedToLoadPacks')}
           </Text>
           <Text className="mb-6 text-center text-muted-foreground">
-            {allPacksQuery.error?.message || t('packs.pleaseTryAgain')}
+            {explorePacksQuery.error?.message || t('packs.pleaseTryAgain')}
           </Text>
           <View className="flex-row justify-center">
-            <Button variant="secondary" onPress={handleRetryAllPacks}>
+            <Button variant="secondary" onPress={handleRetryExplorePacks}>
               <Text>{t('packs.tryAgain')}</Text>
             </Button>
           </View>
@@ -165,26 +194,32 @@ export function PackListScreen() {
       );
     }
 
-    // No packs found (success state but empty data)
+    const activeCategory = filterOptions.find((option) => option.value === activeFilter);
     return (
-      <View className="flex-1 items-center justify-center p-8">
-        <View className="mb-4 rounded-full bg-muted p-4">
-          <Icon name="basket-outline" size={32} color="text-muted-foreground" />
+      <View
+        className="flex-1 items-center justify-center p-8"
+        testID={testIds.packs.exploreEmptyState}
+      >
+        <View className="mb-4 rounded-full border border-border bg-card p-4">
+          <Icon
+            name="compass-outline"
+            materialIcon={{ type: 'MaterialCommunityIcons', name: 'compass-outline' }}
+            size={32}
+            color={colors.grey2}
+          />
         </View>
-        <Text className="mb-2 text-lg font-medium text-foreground">
-          No {activeFilter === 'all' ? '' : activeFilter} packs found
+        <Text className="mb-2 text-center text-lg font-medium text-foreground">
+          {activeFilter === 'all' || !activeCategory
+            ? t('packs.exploreEmptyTitle')
+            : t('packs.exploreEmptyFilteredTitle', {
+                category: activeCategory.label.toLowerCase(),
+              })}
         </Text>
-        <Text className="mb-6 text-center text-muted-foreground">
+        <Text className="text-center text-muted-foreground">
           {activeFilter === 'all'
-            ? 'No public packs are available at the moment.'
-            : `No public ${activeFilter} packs are available.`}
+            ? t('packs.exploreEmptyBody')
+            : t('packs.exploreEmptyFilteredBody')}
         </Text>
-        <Button
-          testID={testIds.packs.emptyCreateBtn}
-          accessibilityLabel={testIds.packs.emptyCreateBtn}
-          onPress={handleCreatePack}
-          label={t('packs.createNewPack')}
-        />
       </View>
     );
   };
@@ -235,16 +270,21 @@ export function PackListScreen() {
                 // biome-ignore lint/suspicious/noExplicitAny: Treaty type divergence
                 pack={pack as any}
                 onPress={handlePackPress}
-                showDuplicateButton={selectedTypeIndex === ALL_PACKS_INDEX}
+                onDuplicate={
+                  selectedTypeIndex === EXPLORE_INDEX && canDuplicate
+                    ? handleDuplicatePack
+                    : undefined
+                }
+                isDuplicating={isDuplicating && duplicatingPackId === pack.id}
               />
             </View>
           )}
           refreshControl={
-            selectedTypeIndex === ALL_PACKS_INDEX ? (
+            selectedTypeIndex === EXPLORE_INDEX ? (
               <RefreshControl
-                refreshing={allPacksQuery.isRefetching}
+                refreshing={explorePacksQuery.isRefetching}
                 onRefresh={() => {
-                  allPacksQuery.refetch();
+                  explorePacksQuery.refetch();
                 }}
                 tintColor={colors.primary}
               />
@@ -256,8 +296,9 @@ export function PackListScreen() {
               {isAuthenticated && (
                 <View className="px-4">
                   <SegmentedControl
+                    testID={testIds.packs.segmentedControl}
                     enabled={isAuthenticated}
-                    values={['My Packs', 'Explore']}
+                    values={[t('packs.segmentMyPacks'), t('packs.segmentExplore')]}
                     selectedIndex={selectedTypeIndex}
                     onIndexChange={(index) => {
                       setSelectedTypeIndex(index);
@@ -273,8 +314,8 @@ export function PackListScreen() {
             </View>
           }
           ListEmptyComponent={
-            selectedTypeIndex === ALL_PACKS_INDEX ? (
-              renderAllPacksEmptyState()
+            selectedTypeIndex === EXPLORE_INDEX ? (
+              renderExploreEmptyState()
             ) : (
               <View className="flex-1 items-center justify-center p-8">
                 <View className="mb-4 rounded-full bg-muted p-4">
@@ -288,7 +329,12 @@ export function PackListScreen() {
                     ? "You haven't created or found any public packs yet."
                     : `You don't have any ${activeFilter} packs.`}
                 </Text>
-                <Button onPress={handleCreatePack} label={t('packs.createNewPack')} />
+                <Button
+                  testID={testIds.packs.emptyCreateBtn}
+                  accessibilityLabel={testIds.packs.emptyCreateBtn}
+                  onPress={handleCreatePack}
+                  label={t('packs.createNewPack')}
+                />
               </View>
             )
           }

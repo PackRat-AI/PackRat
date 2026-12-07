@@ -171,6 +171,10 @@ export const testIds = Object.freeze({
     addItemBtn: 'add-item-button', // keep Maestro value
     askAIBtn: 'ask-ai-button', // keep Maestro value
     moreActionsBtn: 'pack-more-actions', // keep Maestro value
+    segmentedControl: 'packs:segmented-control',
+    exploreEmptyState: 'packs:explore-empty',
+    cardMenuBtn: (id: string | number) => `packs:card-menu-${id}`,
+    duplicateBtn: 'packs:duplicate',
     listItem: (id: string | number) => `packs:list-item-${id}`,
     categoryChip: (category: string) => `packs:category-chip-${category}`,
     publicToggle: 'packs:public-toggle',

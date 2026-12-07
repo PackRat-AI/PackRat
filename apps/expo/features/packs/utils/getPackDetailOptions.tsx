@@ -1,5 +1,6 @@
 import { useSheetRef } from '@packrat/ui/src/bottom-sheet';
 import { Button } from '@packrat/ui/src/button';
+import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { appAlert } from 'expo-app/app/_layout';
 import { Icon } from 'expo-app/components/Icon';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
@@ -9,6 +10,43 @@ import { useRouter } from 'expo-router';
 import { Platform, View } from 'react-native';
 import AddPackItemActions from '../components/AddPackItemActions';
 import { useDeletePack, usePackOwnershipCheck } from '../hooks';
+import { useDuplicatePackAction } from '../hooks/useDuplicatePackAction';
+
+/**
+ * Header action on someone else's pack: copy it into My Packs, then show the copy in place of the
+ * original.
+ */
+function DuplicatePackHeaderAction({ id }: { id: string }) {
+  const router = useRouter();
+  const { colors } = useColorScheme();
+  const { canDuplicate, isDuplicating, duplicate } = useDuplicatePackAction({
+    onDuplicated: (newPackId) =>
+      router.replace({ pathname: '/pack/[id]', params: { id: newPackId } }),
+  });
+
+  if (!canDuplicate) return null;
+
+  return (
+    <Button
+      testID={testIds.packs.duplicateBtn}
+      accessibilityLabel={t('packs.duplicate')}
+      variant="plain"
+      size="icon"
+      disabled={isDuplicating}
+      onPress={() => void duplicate(id)}
+    >
+      {isDuplicating ? (
+        <ActivityIndicator size="small" color={colors.grey2} />
+      ) : (
+        <Icon
+          name="content-copy"
+          materialIcon={{ type: 'MaterialIcons', name: 'content-copy' }}
+          color={colors.grey2}
+        />
+      )}
+    </Button>
+  );
+}
 
 export function getPackDetailOptions(id: string) {
   return {
@@ -22,7 +60,7 @@ export function getPackDetailOptions(id: string) {
 
       const isOwner = usePackOwnershipCheck(id as string);
 
-      if (!isOwner) return null;
+      if (!isOwner) return <DuplicatePackHeaderAction id={id} />;
 
       const deleteAndNavigate = () => {
         deletePack(id);

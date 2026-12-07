@@ -1,57 +1,100 @@
+import { when } from '@legendapp/state';
+import { PackWithWeightsSchema } from '@packrat/schemas/packs';
 import * as Sentry from '@sentry/react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from 'expo-app/lib/api/packrat';
+import { obs } from 'expo-app/lib/store';
+import { nanoid } from 'nanoid';
 import { useCallback } from 'react';
-import type { Pack, PackInput } from '../types';
-import { useCreatePackFromPack } from './useCreatePackFromPack';
+import { packItemsStore, packItemsSyncState, packsStore, packsSyncState } from '../store';
+import { DuplicatePackError } from '../utils/duplicatePackError';
 
+/** How long to wait for the synced store to pull the copy down before opening it anyway. */
+const STORE_ARRIVAL_TIMEOUT_MS = 5000;
+
+/**
+ * Resolves once the copy and its items are in the synced stores, or after the timeout.
+ *
+ * The server already created the copy, so writing it into the stores by hand would make the CRUD
+ * sync treat it as a local change and PUT it straight back. Pulling it with a sync keeps the stores
+ * read-only for this flow. The timeout is a ceiling, not an error: the detail screen reads the
+ * seeded `['pack', id]` query until the store catches up, then switches to the owned view.
+ */
+async function waitForCopyInStore(packId: string, itemCount: number) {
+  void packsSyncState.sync();
+  void packItemsSyncState.sync();
+
+  const arrived = when(() => {
+    if (!obs({ store: packsStore, id: packId }).get()) return false;
+    const items = Object.values(packItemsStore.get() ?? {}).filter(
+      (item) => item.packId === packId && !item.deleted,
+    );
+    return items.length >= itemCount;
+  });
+  const timedOut = new Promise<void>((resolve) => setTimeout(resolve, STORE_ARRIVAL_TIMEOUT_MS));
+  await Promise.race([arrived, timedOut]);
+}
+
+/**
+ * Copies a pack into My Packs on the server (`POST /packs/:packId/duplicate`) and resolves with the
+ * copy's id once it is ready to open. Failures reject with a `DuplicatePackError` whose `kind` tells
+ * the caller whether to paywall, report the pack as gone, or offer a retry.
+ */
 export function useDuplicatePack() {
-  const createPackFromPack = useCreatePackFromPack();
   const queryClient = useQueryClient();
 
-  const duplicatePackMutation = useMutation({
-    mutationFn: async ({
-      packId,
-      packData = {},
-    }: {
-      packId: string;
-      packData?: Partial<PackInput>;
-    }) => {
-      const response = await queryClient.fetchQuery({
-        queryKey: ['pack', packId],
-        queryFn: async () => {
-          const { data, error } = await apiClient.packs({ packId }).get();
-          if (error) {
-            const err = new Error(String(error.value ?? 'Failed to fetch pack'));
-            Sentry.captureException(err, {
-              tags: { feature: 'packs', action: 'duplicatePack.fetchPack' },
-              extra: { packId, apiError: error.value, httpStatus: error.status },
-            });
-            throw err;
-          }
-          // safe-cast: treaty response shape matches Pack as validated by the API schema
-          return data as unknown as Pack;
-        },
+  const mutation = useMutation({
+    mutationFn: async (sourcePackId: string) => {
+      const newPackId = nanoid();
+      Sentry.addBreadcrumb({
+        category: 'packs',
+        message: 'Duplicating pack',
+        level: 'info',
+        data: { sourcePackId, newPackId },
       });
 
-      const newPackId = createPackFromPack(response, packData);
-      return newPackId;
-    },
-    onError: (error) => {
-      console.error('Error duplicating pack:', error);
+      const { data, error } = await apiClient
+        .packs({ packId: sourcePackId })
+        .duplicate.post({ id: newPackId });
+
+      if (error || !data) {
+        const failure = new DuplicatePackError({
+          sourcePackId,
+          status: error?.status,
+          value: error?.value,
+        });
+        // An early-access refusal or a pack that went private are expected outcomes, not bugs.
+        if (failure.kind === 'failed') {
+          Sentry.captureException(failure, {
+            tags: { feature: 'packs', action: 'duplicatePack' },
+            extra: {
+              sourcePackId,
+              newPackId,
+              httpStatus: failure.httpStatus,
+              errorCode: failure.errorCode,
+              apiError: error?.value,
+            },
+          });
+        }
+        throw failure;
+      }
+
+      const copy = PackWithWeightsSchema.parse(data);
+      queryClient.setQueryData(['pack', copy.id], copy);
+      await waitForCopyInStore(copy.id, copy.items?.length ?? 0);
+      return copy.id;
     },
   });
 
+  const { mutateAsync } = mutation;
   const duplicatePack = useCallback(
-    (packId: string, packData?: Partial<PackInput>) => {
-      return duplicatePackMutation.mutateAsync({ packId, packData });
-    },
-    [duplicatePackMutation],
+    (sourcePackId: string) => mutateAsync(sourcePackId),
+    [mutateAsync],
   );
 
   return {
     duplicatePack,
-    isLoading: duplicatePackMutation.isPending,
-    error: duplicatePackMutation.error,
+    isLoading: mutation.isPending,
+    error: mutation.error,
   };
 }
