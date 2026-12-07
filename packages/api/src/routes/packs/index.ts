@@ -1,7 +1,9 @@
 import { createDb } from '@packrat/api/db';
 import { adminAuthPlugin, authPlugin } from '@packrat/api/middleware/auth';
+import { enforceFeatureAccess } from '@packrat/api/middleware/featureGate';
 import { ImageDetectionService, PackService } from '@packrat/api/services';
 import { applyPackTemplate } from '@packrat/api/services/applyPackTemplateService';
+import { duplicatePack } from '@packrat/api/services/duplicatePackService';
 import { generateEmbedding } from '@packrat/api/services/embeddingService';
 import { getPublicPack } from '@packrat/api/services/publicPackService';
 import {
@@ -14,6 +16,7 @@ import { getEmbeddingText } from '@packrat/api/utils/embeddingHelper';
 import { getEnv } from '@packrat/api/utils/env-validation';
 import { getPresignedUrl } from '@packrat/api/utils/getPresignedUrl';
 import { captureApiException } from '@packrat/api/utils/sentry';
+import { FeatureFlag, featureAccessKeyForFlag } from '@packrat/config';
 import {
   catalogItems,
   type NewPack,
@@ -42,9 +45,11 @@ import {
   type AnyColumn,
   and,
   cosineDistance,
+  desc,
   eq,
   getTableColumns,
   isNotNull,
+  ne,
   notInArray,
   or,
   type SQL,
@@ -52,6 +57,32 @@ import {
 } from 'drizzle-orm';
 import { Elysia, NotFoundError, status } from 'elysia';
 import { z } from 'zod';
+
+// Drop packItems.embedding (1536-dim) from list payloads.
+const PACK_ITEM_LIST_COLUMNS = Object.freeze({
+  id: true,
+  name: true,
+  description: true,
+  weight: true,
+  weightUnit: true,
+  quantity: true,
+  category: true,
+  consumable: true,
+  worn: true,
+  image: true,
+  notes: true,
+  packId: true,
+  catalogItemId: true,
+  userId: true,
+  deleted: true,
+  isAIGenerated: true,
+  templateItemId: true,
+  createdAt: true,
+  updatedAt: true,
+} as const);
+
+const EXPLORE_DEFAULT_LIMIT = 50;
+const DUPLICATE_PACKS_ACCESS_KEY = featureAccessKeyForFlag(FeatureFlag.EnableDuplicatePacks);
 
 type PackItemEmbeddingParams = {
   value: string;
@@ -137,27 +168,6 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
       // bytes per call. Wire-shape was already clean (PackItemSchema doesn't
       // declare embedding so Zod strips downstream), but the bytes were still
       // crossing the wire from Neon.
-      const PACK_ITEM_LIST_COLUMNS = Object.freeze({
-        id: true,
-        name: true,
-        description: true,
-        weight: true,
-        weightUnit: true,
-        quantity: true,
-        category: true,
-        consumable: true,
-        worn: true,
-        image: true,
-        notes: true,
-        packId: true,
-        catalogItemId: true,
-        userId: true,
-        deleted: true,
-        isAIGenerated: true,
-        templateItemId: true,
-        createdAt: true,
-        updatedAt: true,
-      } as const);
 
       const result = await db.tag('packs.list').query.packs.findMany({
         where,
@@ -178,6 +188,85 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
       response: { 200: z.array(PackWithWeightsSchema) },
       isAuthenticated: true,
       detail: { tags: ['Packs'], summary: 'List user packs', security: [{ bearerAuth: [] }] },
+    },
+  )
+
+  // Explore: other people's public packs, newest first. The caller's own packs
+  // (public or private) live in My Packs and are never listed here.
+  .get(
+    '/explore',
+    async ({ query, user }) => {
+      const db = createDb();
+      const result = await db.tag('packs.explore').query.packs.findMany({
+        where: and(
+          eq(packs.isPublic, true),
+          eq(packs.deleted, false),
+          ne(packs.userId, user.userId),
+        ),
+        orderBy: desc(packs.updatedAt),
+        limit: query.limit ?? EXPLORE_DEFAULT_LIMIT,
+        offset: query.offset ?? 0,
+        with: {
+          items: { columns: PACK_ITEM_LIST_COLUMNS, where: eq(packItems.deleted, false) },
+        },
+      });
+      return z.array(PackWithWeightsSchema).parse(computePacksWeights({ packs: result }));
+    },
+    {
+      query: z.object({
+        limit: z.coerce.number().int().min(1).max(100).optional(),
+        offset: z.coerce.number().int().min(0).optional(),
+      }),
+      response: { 200: z.array(PackWithWeightsSchema) },
+      isAuthenticated: true,
+      detail: {
+        tags: ['Packs'],
+        summary: "List other people's public packs",
+        security: [{ bearerAuth: [] }],
+      },
+    },
+  )
+
+  // Duplicate a public pack (or one's own) into a new private pack the caller owns.
+  .post(
+    '/:packId/duplicate',
+    async ({ params, body, user }) => {
+      const denied = await enforceFeatureAccess(DUPLICATE_PACKS_ACCESS_KEY, user.userId);
+      if (denied) return denied;
+
+      const result = await duplicatePack({
+        sourcePackId: params.packId,
+        newPackId: body.id,
+        userId: user.userId,
+      });
+      if (!result.ok) {
+        return result.reason === 'not_found'
+          ? status(404, { error: 'Pack not found' })
+          : status(409, { error: 'Pack id already in use' });
+      }
+
+      const db = createDb();
+      const pack = await db.tag('packs.duplicate.read').query.packs.findFirst({
+        where: eq(packs.id, result.packId),
+        with: {
+          items: { columns: PACK_ITEM_LIST_COLUMNS, where: eq(packItems.deleted, false) },
+        },
+      });
+      if (!pack) return status(404, { error: 'Pack not found' });
+      return status(
+        result.created ? 201 : 200,
+        PackWithWeightsSchema.parse(computePackWeights({ pack })),
+      );
+    },
+    {
+      params: z.object({ packId: z.string() }),
+      body: z.object({ id: z.string().min(1) }),
+      isAuthenticated: true,
+      detail: {
+        tags: ['Packs'],
+        summary: 'Duplicate a pack into My Packs',
+        security: [{ bearerAuth: [] }],
+      },
     },
   )
 

@@ -5,6 +5,7 @@ import Foundation
 
 enum AppFeatureFlags {
     static let enableAppleLocalAI = false
+    static let enableDuplicatePacks = false
     static let enableFeed = false
     static let enableGearInventory = false
     static let enableIntroScreens = false
@@ -33,6 +34,7 @@ enum AppFeatureFlags {
     /// `FeatureFlagResolution` normalizes a fetched or cached map against.
     static let codedDefaults: [String: Bool] = [
         "enableAppleLocalAI": false,
+        "enableDuplicatePacks": false,
         "enableFeed": false,
         "enableGearInventory": false,
         "enableIntroScreens": false,
