@@ -20,7 +20,7 @@ const STORE_ARRIVAL_TIMEOUT_MS = 5000;
  * read-only for this flow. The timeout is a ceiling, not an error: the detail screen reads the
  * seeded `['pack', id]` query until the store catches up, then switches to the owned view.
  */
-async function waitForCopyInStore(packId: string, itemCount: number) {
+async function waitForCopyInStore({ packId, itemCount }: { packId: string; itemCount: number }) {
   void packsSyncState.sync();
   void packItemsSyncState.sync();
 
@@ -81,7 +81,7 @@ export function useDuplicatePack() {
 
       const copy = PackWithWeightsSchema.parse(data);
       queryClient.setQueryData(['pack', copy.id], copy);
-      await waitForCopyInStore(copy.id, copy.items?.length ?? 0);
+      await waitForCopyInStore({ packId: copy.id, itemCount: copy.items?.length ?? 0 });
       return copy.id;
     },
   });
