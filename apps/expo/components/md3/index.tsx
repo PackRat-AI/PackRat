@@ -360,3 +360,22 @@ export function EmptyState({
     </View>
   );
 }
+
+/** MD3 linear progress indicator: a 4dp primary track on a tinted rail, value 0–100. */
+export function LinearProgress({ value }: { value: number }) {
+  const { colors } = useColorScheme();
+  const clamped = Math.max(0, Math.min(100, value));
+  return (
+    <View className="h-1 flex-row overflow-hidden rounded-full" style={{ gap: 4 }}>
+      {clamped > 0 ? (
+        <View className="rounded-full" style={{ flex: clamped, backgroundColor: colors.primary }} />
+      ) : null}
+      {clamped < 100 ? (
+        <View
+          className="rounded-full"
+          style={{ flex: 100 - clamped, backgroundColor: colors.secondary }}
+        />
+      ) : null}
+    </View>
+  );
+}

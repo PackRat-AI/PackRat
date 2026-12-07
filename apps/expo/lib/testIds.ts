@@ -170,6 +170,7 @@ export const testIds = Object.freeze({
     editBtn: 'packs:edit',
     addItemBtn: 'add-item-button', // keep Maestro value
     askAIBtn: 'ask-ai-button', // keep Maestro value
+    startPackingBtn: 'packs:start-packing',
     moreActionsBtn: 'pack-more-actions', // keep Maestro value
     listItem: (id: string | number) => `packs:list-item-${id}`,
     categoryChip: (category: string) => `packs:category-chip-${category}`,
