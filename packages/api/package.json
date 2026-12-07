@@ -82,7 +82,7 @@
     "google-auth-library": "catalog:",
     "gray-matter": "catalog:",
     "jose": "^6.2.12",
-    "linkedom": "^0.18.14",
+    "linkedom": "^0.18.15",
     "pg": "catalog:",
     "resend": "^6.10.0",
     "ws": "catalog:",
