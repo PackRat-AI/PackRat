@@ -8,7 +8,7 @@ Packs shared by other people show in Explore, next to My Packs. Any of them can 
 
 ## Browsing Explore
 
-Explore lists public packs from other people, filtered by the same category chips as My Packs. Opening one shows its detail screen with its items, categories and weights, read-only.
+Explore lists packs other people have made public, newest first, filtered by the same category chips as My Packs. A person's own packs never appear in Explore, public or private; they live in My Packs. Opening one shows its detail screen with its items, categories and weights, read-only.
 
 ## Duplicating a pack
 
