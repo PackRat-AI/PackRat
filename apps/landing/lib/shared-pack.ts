@@ -97,22 +97,22 @@ export function packUnitSystem(pack: Pick<SharedPack, 'categories'>): UnitSystem
   return imperial > metric ? 'imperial' : 'metric';
 }
 
-const trim = (value: number, digits: number): string =>
+const trim = ({ value, digits }: { value: number; digits: number }): string =>
   Number.parseFloat(value.toFixed(digits)).toString();
 
 /** A gram total in the given system: `850 g`, `5.6 kg`, `12.3 oz`, `4.25 lb`. */
 export function formatGrams({ grams, system }: { grams: number; system: UnitSystem }): string {
   if (system === 'imperial') {
     return grams < GRAMS_PER_POUND
-      ? `${trim(grams / GRAMS_PER_OUNCE, 1)} oz`
-      : `${trim(grams / GRAMS_PER_POUND, 2)} lb`;
+      ? `${trim({ value: grams / GRAMS_PER_OUNCE, digits: 1 })} oz`
+      : `${trim({ value: grams / GRAMS_PER_POUND, digits: 2 })} lb`;
   }
-  return grams < 1000 ? `${Math.round(grams)} g` : `${trim(grams / 1000, 2)} kg`;
+  return grams < 1000 ? `${Math.round(grams)} g` : `${trim({ value: grams / 1000, digits: 2 })} kg`;
 }
 
 /** An item's weight as its owner entered it: `1.2 kg`, `3 × 50 g`. */
 export function formatItemWeight(item: Pick<SharedPackItem, 'weight' | 'weightUnit' | 'quantity'>) {
-  const weight = `${trim(item.weight, 2)} ${item.weightUnit}`;
+  const weight = `${trim({ value: item.weight, digits: 2 })} ${item.weightUnit}`;
   return item.quantity > 1 ? `${item.quantity} × ${weight}` : weight;
 }
 

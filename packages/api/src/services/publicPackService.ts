@@ -17,8 +17,6 @@ const itemGrams = (item: Pick<PublicPackItem, 'weight' | 'weightUnit' | 'quantit
   normalize({ weight: item.weight, unit: parseWeightUnit({ value: item.weightUnit }) }) *
   item.quantity;
 
-const round = (grams: number): number => Math.round(grams);
-
 /** Groups items by category, heaviest category and heaviest item first, and totals the pack. */
 export function toPublicPack({ pack, items }: { pack: PackRow; items: ItemRow[] }): PublicPack {
   let totalGrams = 0;
@@ -53,7 +51,7 @@ export function toPublicPack({ pack, items }: { pack: PackRow; items: ItemRow[] 
     )
     .map(([name, group]) => ({
       name,
-      totalGrams: round(group.grams),
+      totalGrams: Math.round(group.grams),
       items: group.items.sort((a, b) => b.grams - a.grams).map(({ item }) => item),
     }));
 
@@ -63,10 +61,10 @@ export function toPublicPack({ pack, items }: { pack: PackRow; items: ItemRow[] 
     description: pack.description?.trim() || null,
     category: pack.category,
     itemCount,
-    totalGrams: round(totalGrams),
-    baseGrams: round(baseGrams),
-    wornGrams: round(wornGrams),
-    consumableGrams: round(consumableGrams),
+    totalGrams: Math.round(totalGrams),
+    baseGrams: Math.round(baseGrams),
+    wornGrams: Math.round(wornGrams),
+    consumableGrams: Math.round(consumableGrams),
     categories,
   };
 }
