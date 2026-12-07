@@ -155,7 +155,7 @@ export const testIds = Object.freeze({
     unavailableState: 'packs:unavailable',
     shareSheet: 'packs:share-sheet',
     shareOnlyYou: 'packs:share-only-you',
-    shareAnyoneWithLink: 'packs:share-anyone-with-link',
+    sharePublic: 'packs:share-public',
     shareLinkBtn: 'packs:share-link',
     createBtn: 'create-pack-button', // keep Maestro value
     emptyCreateBtn: 'create-pack-empty-button',

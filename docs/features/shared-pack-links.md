@@ -4,11 +4,11 @@ Lets someone send a public pack to anyone, as a link that opens the pack in Pack
 
 ## The model in one paragraph
 
-Every public pack has a link. Sharing a pack starts with who can see it: the owner picks Only you or Anyone with the link, then sends the link through the share sheet, and whoever receives it taps it. If they have PackRat, the pack opens in the app, on its detail screen. If they do not, the pack shows on the web: its name, description, items grouped by category, and weights, read-only, with a prompt to get the app. A private pack has no link. When a public pack is made private again, its link stops showing it, in the app and on the web.
+Every public pack has a link. Sharing a pack starts with who can see it: the owner picks Only you or Public, then sends the link through the share sheet, and whoever receives it taps it. If they have PackRat, the pack opens in the app, on its detail screen. If they do not, the pack shows on the web: its name, description, items grouped by category, and weights, read-only, with a prompt to get the app. A private pack has no link. When a public pack is made private again, its link stops showing it, in the app and on the web.
 
 ## Sharing a pack
 
-Share in the pack's menu opens a sheet showing the pack and who can see it: Only you or Anyone with the link. Choosing Anyone with the link makes the pack public and turns on Share Link, which sends the link through the share sheet. While the pack is set to Only you, Share Link stays off, so a link never goes out for a pack nobody else can open. Choosing Only you again makes the pack private. The link is the same every time it is shared, so a link sent last month still opens the pack today.
+Share in the pack's menu opens a sheet showing the pack and who can see it: Only you or Public. Choosing Public lets anyone find the pack in PackRat and open its link, and turns on Share Link, which sends the link through the share sheet. While the pack is set to Only you, Share Link stays off, so a link never goes out for a pack nobody else can open. Choosing Only you again makes the pack private and its link stops working. The link is the same every time it is shared, so a link sent last month still opens the pack today.
 
 Someone else's public pack offers its link directly from its menu, with no sheet, since its owner already chose to share it.
 

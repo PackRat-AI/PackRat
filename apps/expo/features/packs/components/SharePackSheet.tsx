@@ -21,7 +21,7 @@ type SharePackSheetProps = {
 
 /**
  * Who can see a pack, and its link. Sharing a pack means sharing its link, so
- * the link only goes out once the owner lets anyone with it see the pack.
+ * the link only goes out once the owner makes the pack public.
  */
 export function SharePackSheet({
   sheetRef,
@@ -64,10 +64,10 @@ export function SharePackSheet({
             />
             <AccessOption
               icon="earth"
-              label={t('packs.shareAnyoneWithLink')}
+              label={t('packs.sharePublic')}
               selected={isPublic}
               onPress={() => onChangeAccess(true)}
-              testID={testIds.packs.shareAnyoneWithLink}
+              testID={testIds.packs.sharePublic}
             />
           </View>
 

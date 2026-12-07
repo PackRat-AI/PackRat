@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Who can see a pack, and its link. Sharing a pack means sharing its link, so
-/// the link only goes out once the owner lets anyone with it see the pack.
+/// the link only goes out once the owner makes the pack public.
 struct SharePackSheet: View {
     let pack: Pack
     let viewModel: PacksViewModel
@@ -40,14 +40,14 @@ struct SharePackSheet: View {
                 Section {
                     accessRow(title: "Only you", systemImage: "lock", value: false)
                         .accessibilityIdentifier("share_pack_only_you")
-                    accessRow(title: "Anyone with the link", systemImage: "globe", value: true)
-                        .accessibilityIdentifier("share_pack_anyone_with_link")
+                    accessRow(title: "Public", systemImage: "globe", value: true)
+                        .accessibilityIdentifier("share_pack_public")
                 } header: {
                     Text("Who can see it")
                 } footer: {
                     Text(isPublic
-                         ? "Anyone with the link can see this pack and its items."
-                         : "Choose Anyone with the link to share this pack.")
+                         ? "Anyone can find this pack in PackRat and open its link."
+                         : "Choose Public to share this pack.")
                 }
 
                 Section {
@@ -64,7 +64,7 @@ struct SharePackSheet: View {
                             .foregroundStyle(.tertiary)
                             .accessibilityIdentifier("share_pack_share_link")
                             .accessibilityAddTraits(.isButton)
-                            .accessibilityHint("Choose Anyone with the link first.")
+                            .accessibilityHint("Choose Public first.")
                     }
                 }
             }
