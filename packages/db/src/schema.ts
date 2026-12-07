@@ -518,6 +518,8 @@ export const packItems = pgTable(
     deleted: boolean('deleted').notNull().default(false),
     isAIGenerated: boolean('is_ai_generated').notNull().default(false),
     templateItemId: text('template_item_id').references(() => packTemplateItems.id),
+    // The owned gear this entry carries; see docs/features/gear-inventory.md.
+    gearItemId: text('gear_item_id').references(() => gearItems.id, { onDelete: 'set null' }),
     embedding: vector('embedding', { dimensions: 1536 }),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -529,6 +531,77 @@ export const packItems = pgTable(
     ),
   }),
 );
+
+// A piece of gear the user owns, held once whether or not it is in a pack.
+// Pack items link to it via pack_items.gear_item_id. See
+// docs/features/gear-inventory.md.
+export const gearItems = pgTable(
+  'gear_items',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    name: text('name').notNull(),
+    category: text('category'),
+    brand: text('brand'),
+    weight: real('weight').notNull().default(0),
+    weightUnit: text('weight_unit').notNull().$type<WeightUnit>(),
+    quantity: integer('quantity').default(1).notNull(),
+    image: text('image'),
+    purchasePrice: real('purchase_price'),
+    purchaseDate: timestamp('purchase_date'),
+    notes: text('notes'),
+    status: text('status', { enum: ['active', 'retired'] })
+      .notNull()
+      .default('active'),
+    catalogItemId: integer('catalog_item_id').references(() => catalogItems.id, {
+      onDelete: 'set null',
+    }),
+    deleted: boolean('deleted').notNull().default(false),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [index('gear_items_user_id_idx').on(table.userId)],
+);
+
+// Gear the user still needs to buy. Marking it purchased creates the gear
+// item it becomes. See docs/features/shopping-list.md.
+export const shoppingListItems = pgTable(
+  'shopping_list_items',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    name: text('name').notNull(),
+    category: text('category'),
+    brand: text('brand'),
+    quantity: integer('quantity').default(1).notNull(),
+    weight: real('weight'),
+    weightUnit: text('weight_unit').$type<WeightUnit>(),
+    image: text('image'),
+    estimatedPrice: real('estimated_price'),
+    notes: text('notes'),
+    catalogItemId: integer('catalog_item_id').references(() => catalogItems.id, {
+      onDelete: 'set null',
+    }),
+    packId: text('pack_id').references(() => packs.id, { onDelete: 'set null' }),
+    packItemId: text('pack_item_id').references(() => packItems.id, { onDelete: 'set null' }),
+    purchasedAt: timestamp('purchased_at'),
+    // The gear item created when this was marked purchased.
+    gearItemId: text('gear_item_id').references(() => gearItems.id, { onDelete: 'set null' }),
+    deleted: boolean('deleted').notNull().default(false),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [index('shopping_list_items_user_id_idx').on(table.userId)],
+);
+
+export type GearItem = InferSelectModel<typeof gearItems>;
+export type NewGearItem = InferInsertModel<typeof gearItems>;
+export type ShoppingListItem = InferSelectModel<typeof shoppingListItems>;
+export type NewShoppingListItem = InferInsertModel<typeof shoppingListItems>;
 
 export const packWeightHistory = pgTable('weight_history', {
   id: text('id').primaryKey(),
@@ -900,6 +973,24 @@ export const packItemsRelations = relations(packItems, ({ one }) => ({
   user: one(users, { fields: [packItems.userId], references: [users.id] }),
   catalogItem: one(catalogItems, {
     fields: [packItems.catalogItemId],
+    references: [catalogItems.id],
+  }),
+  gearItem: one(gearItems, { fields: [packItems.gearItemId], references: [gearItems.id] }),
+}));
+
+export const gearItemsRelations = relations(gearItems, ({ one, many }) => ({
+  user: one(users, { fields: [gearItems.userId], references: [users.id] }),
+  catalogItem: one(catalogItems, {
+    fields: [gearItems.catalogItemId],
+    references: [catalogItems.id],
+  }),
+  packItems: many(packItems),
+}));
+
+export const shoppingListItemsRelations = relations(shoppingListItems, ({ one }) => ({
+  user: one(users, { fields: [shoppingListItems.userId], references: [users.id] }),
+  catalogItem: one(catalogItems, {
+    fields: [shoppingListItems.catalogItemId],
     references: [catalogItems.id],
   }),
 }));

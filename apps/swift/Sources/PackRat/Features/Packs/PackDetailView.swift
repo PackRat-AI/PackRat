@@ -21,6 +21,7 @@ struct PackDetailView: View {
     @State private var showingWeightAnalysis = false
     @State private var showingAskAI = false
     @State private var showingCatalogBrowser = false
+    @State private var showingGearPicker = false
     @State private var showingItemsScan = false
     @State private var editingItem: PackItem?
     @State private var detailItem: PackItem?
@@ -101,7 +102,19 @@ struct PackDetailView: View {
     /// empty pack's button.
     @ViewBuilder
     private var addItemOptions: some View {
-        Button("Add Manually", systemImage: "square.and.pencil") {
+        if FeatureFlagStore.shared.isEnabled("enableGearInventory"), KeychainService.shared.sessionToken != nil {
+            Button("From Gear Inventory", systemImage: "shippingbox") {
+                showingGearPicker = true
+            }
+            .accessibilityIdentifier("pack_detail_add_from_gear")
+        }
+
+        Button("From Catalog", systemImage: "magnifyingglass") {
+            showingCatalogBrowser = true
+        }
+        .accessibilityIdentifier("pack_detail_add_from_catalog")
+
+        Button("New Item", systemImage: "square.and.pencil") {
             showingAddItemSheet = true
         }
         .accessibilityIdentifier("pack_detail_add_manually")
@@ -110,11 +123,6 @@ struct PackDetailView: View {
             showingItemsScan = true
         }
         .accessibilityIdentifier("pack_detail_scan_photo")
-
-        Button("Add from Catalog", systemImage: "magnifyingglass") {
-            showingCatalogBrowser = true
-        }
-        .accessibilityIdentifier("pack_detail_add_from_catalog")
     }
 
     var body: some View {
@@ -357,6 +365,11 @@ struct PackDetailView: View {
                     )
                 }
             )
+        }
+        .sheet(isPresented: $showingGearPicker) {
+            PackGearPickerSheet(packId: currentPack.id) { added, failed in
+                statusMessage = addedStatusMessage(added: added, failed: failed, source: "your gear")
+            }
         }
         .sheet(isPresented: $showingItemsScan) {
             PackItemsScanSheet(

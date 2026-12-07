@@ -22,6 +22,7 @@ export const PackItemSchema = z.object({
   deleted: z.boolean(),
   isAIGenerated: z.boolean(),
   templateItemId: z.string().nullable(),
+  gearItemId: z.string().nullable().optional(),
   createdAt: datetimeString,
   updatedAt: datetimeString,
 });
@@ -95,6 +96,7 @@ export const CreatePackItemRequestSchema = z.object({
   image: z.string().nullish(),
   notes: z.string().nullish(),
   catalogItemId: z.number().int().nullish(),
+  gearItemId: z.string().nullish(),
 });
 
 export const UpdatePackItemRequestSchema = z.object({
@@ -109,6 +111,7 @@ export const UpdatePackItemRequestSchema = z.object({
   image: z.string().nullish(),
   notes: z.string().nullish(),
   catalogItemId: z.number().int().nullish(),
+  gearItemId: z.string().nullish(),
   deleted: z.boolean().optional(),
 });
 

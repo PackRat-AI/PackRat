@@ -349,7 +349,14 @@ function ListFooterComponent() {
               });
               return;
             }
-            handleSignOut();
+            showAlert({
+              title: t('auth.signOutConfirmTitle'),
+              message: t('auth.signOutConfirmMessage'),
+              buttons: [
+                { text: t('common.cancel'), style: 'cancel' },
+                { text: t('auth.signOutConfirm'), style: 'destructive', onPress: handleSignOut },
+              ],
+            });
           }}
           size="lg"
           variant={Platform.select({ ios: 'primary', default: 'secondary' })}

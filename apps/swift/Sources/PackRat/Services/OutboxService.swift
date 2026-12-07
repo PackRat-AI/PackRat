@@ -66,6 +66,7 @@ final class OutboxService {
     private let templateService: PackTemplateService
     private let trailConditionsService: TrailConditionsService
     private let tripStatsService: TripStatsService
+    private let gearService: any GearSyncing
 
     init(
         packService: PackService = .shared,
@@ -73,8 +74,10 @@ final class OutboxService {
         templateService: PackTemplateService = .shared,
         trailConditionsService: TrailConditionsService = .shared,
         tripStatsService: TripStatsService = .shared,
+        gearService: any GearSyncing = GearService.shared,
         defaults: UserDefaults = .standard
     ) {
+        self.gearService = gearService
         self.defaults = defaults
         let storedSync = defaults.double(forKey: Self.lastSyncedAtKey)
         // Assigned directly rather than via `recordSync` so hydration doesn't
@@ -400,7 +403,8 @@ final class OutboxService {
                     worn: payload.worn,
                     notes: payload.notes,
                     catalogItemId: payload.catalogItemId,
-                    image: payload.image
+                    image: payload.image,
+                    gearItemId: payload.gearItemId
                 )
             case (.packItem, .update):
                 let payload: PackItemMutationPayload = try decode(mutation.payload)
@@ -571,6 +575,29 @@ final class OutboxService {
                 _ = try await tripStatsService.updateEntry(mutation.entityId, payload)
             case (.tripStatsEntry, .delete):
                 try await tripStatsService.deleteEntry(mutation.entityId)
+
+            case (.gearItem, .create):
+                let payload: GearItemPayload = try decode(mutation.payload)
+                _ = try await gearService.createGear(id: mutation.entityId, fields: payload)
+            case (.gearItem, .update):
+                // Full-record, and falls back to a create: a restore (Undo)
+                // queued after a delete whose create never reached the server.
+                let payload: GearItemPayload = try decode(mutation.payload)
+                _ = try await gearService.upsertGear(id: mutation.entityId, fields: payload)
+            case (.gearItem, .delete):
+                try await gearService.deleteGear(id: mutation.entityId)
+
+            case (.shoppingListItem, .create):
+                // A purchase queued before the create landed folds into the
+                // create's payload; the create route can't carry it, so it
+                // follows as an update.
+                let payload: ShoppingListItemPayload = try decode(mutation.payload)
+                _ = try await gearService.createShoppingThenApply(id: mutation.entityId, fields: payload)
+            case (.shoppingListItem, .update):
+                let payload: ShoppingListItemPayload = try decode(mutation.payload)
+                _ = try await gearService.upsertShopping(id: mutation.entityId, fields: payload)
+            case (.shoppingListItem, .delete):
+                try await gearService.deleteShopping(id: mutation.entityId)
             }
             return .success
         } catch {

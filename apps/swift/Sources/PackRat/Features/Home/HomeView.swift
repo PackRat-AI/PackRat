@@ -9,7 +9,6 @@ struct HomeView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showingSeasonSuggestions = false
-    @State private var showingShoppingList = false
     @State private var showingOfflineMaps = false
     @State private var homeSearchText = ""
 
@@ -109,7 +108,6 @@ struct HomeView: View {
             }
         }
         .homeSheets(
-            showingShoppingList: $showingShoppingList,
             showingOfflineMaps: .constant(false)
         )
         .navigationDestination(isPresented: $showingSeasonSuggestions) {
@@ -155,7 +153,6 @@ struct HomeView: View {
             }
         }
         .homeSheets(
-            showingShoppingList: $showingShoppingList,
             showingOfflineMaps: $showingOfflineMaps
         )
         // Pushed, not a sheet: its results drill into each suggestion.
@@ -425,7 +422,6 @@ struct HomeView: View {
                     appState.navItem = .chat
                 }
             },
-            HomeAction(title: "Gear Inventory", subtitle: inventorySubtitle, symbol: "shippingbox.fill", color: .orange) { appState.navItem = .gearInventory },
             HomeAction(title: "Season Suggestions", subtitle: "AI-powered packing tips", symbol: "leaf.fill", color: .mint) { showingSeasonSuggestions = true },
             HomeAction(
                 title: "Pack Templates",
@@ -436,6 +432,10 @@ struct HomeView: View {
             HomeAction(title: "Guides", subtitle: "Gear & packing articles", symbol: "book.fill", color: .brown) { appState.navItem = .guides },
             HomeAction(title: "Catalog", subtitle: "Browse gear database", symbol: "magnifyingglass", color: .gray) { appState.navItem = .catalog },
         ]
+
+        if FeatureFlagStore.shared.isEnabled("enableGearInventory") {
+            actions.insert(HomeAction(title: "Gear Inventory", subtitle: inventorySubtitle, symbol: "shippingbox.fill", color: .orange) { appState.navItem = .gearInventory }, at: min(4, actions.count))
+        }
 
         if FeatureFlagStore.shared.isEnabled("enableFeed") {
             actions.append(HomeAction(title: "Community Feed", subtitle: "Posts & trip reports", symbol: "newspaper.fill", color: .teal) { appState.navItem = .feed })
@@ -454,7 +454,7 @@ struct HomeView: View {
         #endif
 
         if FeatureFlagStore.shared.isEnabled("enableShoppingList") {
-            actions.append(HomeAction(title: "Shopping List", subtitle: "Gear wishlist", symbol: "cart.fill", color: .pink) { showingShoppingList = true })
+            actions.append(HomeAction(title: "Shopping List", subtitle: "Gear to buy", symbol: "cart.fill", color: .pink) { appState.navItem = .shoppingList })
         }
 
         if FeatureFlagStore.shared.isEnabled("enableWildlifeIdentification") {
@@ -483,7 +483,8 @@ struct HomeView: View {
     #endif
 
     private var inventorySubtitle: String {
-        let count = appState.packsVM.packs.flatMap { $0.activeItems }.count
+        guard appState.gearVM.hasLoaded else { return "Everything you own" }
+        let count = GearInventoryLogic.summary(of: appState.gearVM.items).count
         return count == 0 ? "No items yet" : "\(count) item\(count == 1 ? "" : "s")"
     }
 }
@@ -646,15 +647,9 @@ private extension View {
     }
 
     func homeSheets(
-        showingShoppingList: Binding<Bool>,
         showingOfflineMaps: Binding<Bool>
     ) -> some View {
         self
-            .sheet(isPresented: showingShoppingList) {
-                NavigationStack {
-                    ShoppingListView()
-                }
-            }
             #if os(iOS)
             .sheet(isPresented: showingOfflineMaps) {
                 NavigationStack {

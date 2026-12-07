@@ -22,6 +22,8 @@ export interface PackItem {
   templateItem?: PackTemplateItem | null;
   catalogItemId?: number;
   catalogItem?: CatalogItem | null;
+  /** The owned Gear Inventory item this entry is, when it is linked. */
+  gearItemId?: string | null;
   userId?: number;
   deleted: boolean;
   isAIGenerated: boolean;

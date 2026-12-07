@@ -45,6 +45,8 @@ struct PackItem: Codable, Identifiable, Sendable {
     let templateItemId: String?
     let createdAt: String?
     let updatedAt: String?
+    /// The owned Gear Inventory item this entry draws from, when linked.
+    var gearItemId: String? = nil
 }
 
 struct Pack: Codable, Identifiable, Sendable {

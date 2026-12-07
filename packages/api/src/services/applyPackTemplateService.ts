@@ -156,6 +156,7 @@ export async function applyPackTemplate({
     notes: item.notes,
     catalogItemId: item.catalogItemId,
     templateItemId: item.id,
+    gearItemId: null,
     deleted: false,
     isAIGenerated: false,
     createdAt: now,

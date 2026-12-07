@@ -31,6 +31,7 @@ export function buildNewPackItem({
     notes: itemData.notes,
     image: itemData.image,
     catalogItemId: itemData.catalogItemId,
+    ...(itemData.gearItemId ? { gearItemId: itemData.gearItemId } : {}),
     packId,
     isAIGenerated: false,
     deleted: false,
