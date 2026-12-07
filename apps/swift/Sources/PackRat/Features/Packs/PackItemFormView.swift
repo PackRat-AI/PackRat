@@ -88,15 +88,9 @@ struct PackItemFormView: View {
             photoSection
 
             Section("Item") {
-                TextField("Name", text: $name)
-                    .textContentType(.name)
-                    .focused($isInputFocused)
-                    .submitLabel(.done)
-                    .onSubmit { isInputFocused = false }
-                    .accessibilityIdentifier("pack_item_name")
-                    // Identifier stays for E2E selectors; the label is what
-                    // VoiceOver reads, which would otherwise be the testID.
-                    .accessibilityLabel("Name")
+                #if os(iOS)
+                nameField
+                #endif
 
                 Picker("Category", selection: $category) {
                     Text("None").tag("")
@@ -164,6 +158,44 @@ struct PackItemFormView: View {
 
     private var hasPhoto: Bool { pickedPhoto != nil || savedPhoto != nil }
 
+    private var nameField: some View {
+        TextField("Name", text: $name)
+            .textContentType(.name)
+            .focused($isInputFocused)
+            .submitLabel(.done)
+            .onSubmit { isInputFocused = false }
+            .accessibilityIdentifier("pack_item_name")
+            // Identifier stays for E2E selectors; the label is what
+            // VoiceOver reads, which would otherwise be the testID.
+            .accessibilityLabel("Name")
+    }
+
+    #if os(macOS)
+    /// Mac Contacts layout: the photo on the left, the name beside it, and the
+    /// photo button under the name. The photo opens the same menu.
+    private var photoSection: some View {
+        Section {
+            HStack(alignment: .center, spacing: 16) {
+                photoMenu {
+                    photoThumbnail
+                        .frame(width: 80, height: 80)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    nameField
+                    photoMenu {
+                        Text(hasPhoto ? "Change Photo…" : "Add Photo…")
+                    }
+                    .accessibilityIdentifier("pack_item_photo")
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+    #else
     /// Contacts-style header: the photo centred above the form, with a text
     /// button under it that opens the source menu. The photo opens the same menu.
     private var photoSection: some View {
@@ -188,6 +220,7 @@ struct PackItemFormView: View {
             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
         }
     }
+    #endif
 
     private func photoMenu<Label: View>(@ViewBuilder label: () -> Label) -> some View {
         Menu {
