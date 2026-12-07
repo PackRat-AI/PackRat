@@ -68,20 +68,20 @@ describe('duplicatePack', () => {
       packId: 'new-1',
       created: false,
     });
-    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.transaction).toHaveBeenCalledTimes(0);
   });
 
   it("refuses an id that belongs to someone else's pack", async () => {
     mocks.selectRows.push([{ id: 'new-1', userId: 'other' }]);
 
     await expect(duplicatePack(args)).resolves.toEqual({ ok: false, reason: 'id_taken' });
-    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.transaction).toHaveBeenCalledTimes(0);
   });
 
   it('reads a private, deleted or missing source pack as not found', async () => {
     mocks.selectRows.push([], []);
 
     await expect(duplicatePack(args)).resolves.toEqual({ ok: false, reason: 'not_found' });
-    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.transaction).toHaveBeenCalledTimes(0);
   });
 });
