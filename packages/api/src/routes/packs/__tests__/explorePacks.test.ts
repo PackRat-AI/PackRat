@@ -1,6 +1,6 @@
 /**
  * Explore lists other people's public packs only, and Duplicate copies one into
- * the caller's My Packs behind the duplicate-packs access gate.
+ * the caller's My Packs.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,7 +10,6 @@ const state = vi.hoisted(() => ({
   findMany: vi.fn(),
   findFirst: vi.fn(),
   duplicatePack: vi.fn(),
-  enforceFeatureAccess: vi.fn(),
 }));
 
 vi.mock('@packrat/api/db', () => ({
@@ -25,10 +24,6 @@ vi.mock('@packrat/api/db', () => ({
 
 vi.mock('@packrat/api/services/duplicatePackService', () => ({
   duplicatePack: state.duplicatePack,
-}));
-
-vi.mock('@packrat/api/middleware/featureGate', () => ({
-  enforceFeatureAccess: state.enforceFeatureAccess,
 }));
 
 vi.mock('drizzle-orm', async (importOriginal) => {
@@ -76,7 +71,6 @@ const auth = { authorization: 'Bearer t', 'content-type': 'application/json' };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  state.enforceFeatureAccess.mockResolvedValue(null);
 });
 
 describe('GET /packs/explore', () => {
@@ -153,15 +147,5 @@ describe('POST /packs/:packId/duplicate', () => {
   it("returns 409 when the id belongs to someone else's pack", async () => {
     state.duplicatePack.mockResolvedValue({ ok: false, reason: 'id_taken' });
     expect((await post()).status).toBe(409);
-  });
-
-  it('stops at the access gate', async () => {
-    state.enforceFeatureAccess.mockResolvedValue(
-      new Response(JSON.stringify({ code: 'FEATURE_EARLY_ACCESS' }), { status: 403 }),
-    );
-
-    expect((await post()).status).toBe(403);
-    expect(state.enforceFeatureAccess).toHaveBeenCalledWith('duplicate-packs', 'viewer-1');
-    expect(state.duplicatePack).not.toHaveBeenCalled();
   });
 });

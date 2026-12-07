@@ -279,14 +279,12 @@ struct PackDetailView: View {
             } else if !isOwnPack {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Menu {
-                        if PackDuplication.isOffered {
-                            Button("Duplicate", systemImage: "plus.square.on.square") {
-                                duplicateRequest = currentPack
-                            }
-                            .accessibilityIdentifier("pack_detail_duplicate")
-
-                            Divider()
+                        Button("Duplicate", systemImage: "plus.square.on.square") {
+                            duplicateRequest = currentPack
                         }
+                        .accessibilityIdentifier("pack_detail_duplicate")
+
+                        Divider()
 
                         Button("Weight Analysis", systemImage: "chart.bar.fill") {
                             showingWeightAnalysis = true

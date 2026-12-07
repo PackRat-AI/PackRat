@@ -328,7 +328,6 @@
     "duplicate": "Duplicate",
     "duplicateFailedTitle": "Couldn't Duplicate Pack",
     "duplicateFailedBody": "Something went wrong while copying this pack. Check your connection and try again.",
-    "duplicateCannotVerifyBody": "We couldn't confirm your access to this feature. Connect to the internet and try again.",
     "exploreEmptyTitle": "No public packs yet",
     "exploreEmptyBody": "Packs that other hikers make public show up here.",
     "exploreEmptyFilteredTitle": "No public {{category}} packs",

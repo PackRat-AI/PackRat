@@ -225,7 +225,7 @@ struct PacksListView: View {
                     OpenWindowButton(id: "pack", value: pack.id, label: "Open in New Window")
                     Divider()
                     #endif
-                    if isExplore && PackDuplication.isOffered {
+                    if isExplore {
                         duplicateButton(pack)
                     }
                     if !isExplore {
@@ -241,7 +241,7 @@ struct PacksListView: View {
                         }
                         .accessibilityIdentifier("pack_delete_button_\(pack.id)")
                     }
-                    if isExplore && PackDuplication.isOffered {
+                    if isExplore {
                         duplicateButton(pack)
                             .tint(.accentColor)
                     }

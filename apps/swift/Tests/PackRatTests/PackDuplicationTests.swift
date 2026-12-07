@@ -35,16 +35,8 @@ struct ExploreDuplicateEndpointTests {
 
 @Suite("PackDuplication")
 struct PackDuplicationTests {
-    @Test("gates on the generated flag and the derived access key")
-    func gatingKeys() {
-        #expect(PackDuplication.flagKey == "enableDuplicatePacks")
-        #expect(AppFeatureFlags.codedDefaults[PackDuplication.flagKey] == false)
-        #expect(PackDuplication.accessKey == "duplicate-packs")
-    }
-
     @Test("classifies each failure the server can return", arguments: [
-        (PackRatError.httpError(statusCode: 403, message: nil), PackDuplication.FailureKind.needsAccess),
-        (PackRatError.notFound, .unavailable),
+        (PackRatError.notFound, PackDuplication.FailureKind.unavailable),
         (PackRatError.httpError(statusCode: 404, message: "Pack not found"), .unavailable),
         (PackRatError.httpError(statusCode: 409, message: nil), .idConflict),
         (PackRatError.httpError(statusCode: 503, message: nil), .retryable),
@@ -60,7 +52,6 @@ struct PackDuplicationTests {
     @Test("only connection-type failures offer Try Again")
     func retryability() {
         #expect(PackDuplicationFailure.offline.isRetryable)
-        #expect(PackDuplicationFailure.cannotVerifyAccess.isRetryable)
         #expect(!PackDuplicationFailure.unavailable.isRetryable)
         #expect(!PackDuplicationFailure.failed.isRetryable)
     }

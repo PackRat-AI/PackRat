@@ -25,7 +25,6 @@ const FeatureFlag = Object.freeze({
   EnableTripWeather: 'enableTripWeather',
   EnableOfflineMaps: 'enableOfflineMaps',
   EnableIntroScreens: 'enableIntroScreens',
-  EnableDuplicatePacks: 'enableDuplicatePacks',
 });
 
 function deepFreeze<T>(value: T): Readonly<T> {
@@ -66,7 +65,6 @@ const APP_CONFIG_SOURCE = {
     [FeatureFlag.EnableTripWeather]: false,
     [FeatureFlag.EnableOfflineMaps]: false,
     [FeatureFlag.EnableIntroScreens]: false,
-    [FeatureFlag.EnableDuplicatePacks]: false,
   },
 } as const;
 

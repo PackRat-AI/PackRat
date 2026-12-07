@@ -63,7 +63,7 @@ export function useDuplicatePack() {
           status: error?.status,
           value: error?.value,
         });
-        // An early-access refusal or a pack that went private are expected outcomes, not bugs.
+        // A pack that went private is an expected outcome, not a bug.
         if (failure.kind === 'failed') {
           Sentry.captureException(failure, {
             tags: { feature: 'packs', action: 'duplicatePack' },

@@ -1,6 +1,5 @@
 import { createDb } from '@packrat/api/db';
 import { adminAuthPlugin, authPlugin } from '@packrat/api/middleware/auth';
-import { enforceFeatureAccess } from '@packrat/api/middleware/featureGate';
 import { ImageDetectionService, PackService } from '@packrat/api/services';
 import { applyPackTemplate } from '@packrat/api/services/applyPackTemplateService';
 import { duplicatePack } from '@packrat/api/services/duplicatePackService';
@@ -16,7 +15,6 @@ import { getEmbeddingText } from '@packrat/api/utils/embeddingHelper';
 import { getEnv } from '@packrat/api/utils/env-validation';
 import { getPresignedUrl } from '@packrat/api/utils/getPresignedUrl';
 import { captureApiException } from '@packrat/api/utils/sentry';
-import { FeatureFlag, featureAccessKeyForFlag } from '@packrat/config';
 import {
   catalogItems,
   type NewPack,
@@ -82,7 +80,6 @@ const PACK_ITEM_LIST_COLUMNS = Object.freeze({
 } as const);
 
 const EXPLORE_DEFAULT_LIMIT = 50;
-const DUPLICATE_PACKS_ACCESS_KEY = featureAccessKeyForFlag(FeatureFlag.EnableDuplicatePacks);
 
 type PackItemEmbeddingParams = {
   value: string;
@@ -231,9 +228,6 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
   .post(
     '/:packId/duplicate',
     async ({ params, body, user }) => {
-      const denied = await enforceFeatureAccess(DUPLICATE_PACKS_ACCESS_KEY, user.userId);
-      if (denied) return denied;
-
       const result = await duplicatePack({
         sourcePackId: params.packId,
         newPackId: body.id,

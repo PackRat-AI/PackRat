@@ -2,24 +2,11 @@ import Sentry
 import SwiftData
 import SwiftUI
 
-/// Duplicate: copies someone else's public pack into My Packs.
-///
-/// Gated on both controls every feature ships with: the `enableDuplicatePacks`
-/// runtime flag decides whether the action is offered at all, and the
-/// `duplicate-packs` feature-access key decides who may use it. A viewer who
-/// sees the action but lacks access gets the early-access paywall on tap,
-/// the same upsell `EarlyAccessGate` shows for gated screens.
+/// Duplicate: copies someone else's public pack into My Packs. Available to
+/// every signed-in user; it is not behind a feature flag or early access.
 enum PackDuplication {
-    static let flagKey = "enableDuplicatePacks"
-    static let accessKey = "duplicate-packs"
-
-    /// Whether Duplicate appears anywhere. Access is checked on tap.
-    @MainActor static var isOffered: Bool { FeatureFlagStore.shared.isEnabled(flagKey) }
-
     /// What a failed duplicate means for the person who tapped it.
     enum FailureKind: Equatable {
-        /// The viewer lacks access; open the paywall rather than an alert.
-        case needsAccess
         /// The sign-in was rejected; the app's sign-in prompt takes it from here.
         case signInRequired
         /// The pack is no longer public or was deleted. Retrying cannot help.
@@ -39,7 +26,6 @@ enum PackDuplication {
         case .unrelated: break
         }
         switch error {
-        case PackRatError.httpError(403, _): return .needsAccess
         case PackRatError.notFound, PackRatError.httpError(404, _): return .unavailable
         case PackRatError.httpError(409, _): return .idConflict
         default: return .failed
@@ -59,11 +45,6 @@ struct PackDuplicationFailure: Identifiable, Equatable {
         message: "Check your connection and try again.",
         isRetryable: true
     )
-    static let cannotVerifyAccess = PackDuplicationFailure(
-        title: "Can\u{2019}t Verify Your Access",
-        message: "Reconnect to the internet and try again.",
-        isRetryable: true
-    )
     static let unavailable = PackDuplicationFailure(
         title: "Pack Unavailable",
         message: "This pack is no longer public.",
@@ -77,12 +58,12 @@ struct PackDuplicationFailure: Identifiable, Equatable {
 }
 
 extension View {
-    /// Runs a Duplicate request for the screen: checks access, makes the copy,
+    /// Runs a Duplicate request for the screen: makes the copy,
     /// and either hands the copy to `onDuplicated` or explains what went wrong
     /// while leaving the viewer where they are.
     ///
     /// Set `request` to the pack to copy; it is cleared as soon as it is taken.
-    /// Attach at a screen root, like `.paywall`, which this hosts.
+    /// Attach at a screen root.
     func duplicatesPacks(
         request: Binding<Pack?>,
         viewModel: PacksViewModel,
@@ -108,7 +89,6 @@ private struct PackDuplicationPresenter: ViewModifier {
     @State private var pendingCopyId: String?
     @State private var isRunning = false
     @State private var failure: PackDuplicationFailure?
-    @State private var isPaywallPresented = false
 
     func body(content: Content) -> some View {
         content
@@ -151,11 +131,6 @@ private struct PackDuplicationPresenter: ViewModifier {
             } message: { shown in
                 Text(shown.message)
             }
-            .paywall(
-                isPresented: $isPaywallPresented,
-                featureKey: PackDuplication.accessKey,
-                onEntitlementChanged: { Task { await FeatureAccessStore.shared.refresh() } }
-            )
     }
 
     private func reset() {
@@ -167,19 +142,6 @@ private struct PackDuplicationPresenter: ViewModifier {
         guard let source, let copyId = pendingCopyId else { return }
         isRunning = true
         defer { isRunning = false }
-
-        // Fail closed, like `EarlyAccessGate`: decide only once access is known.
-        let access = FeatureAccessStore.shared
-        if !access.isResolved { await access.refresh() }
-        guard access.isResolved else {
-            failure = .cannotVerifyAccess
-            return
-        }
-        guard access.isAllowed(PackDuplication.accessKey) else {
-            reset()
-            isPaywallPresented = true
-            return
-        }
 
         SentrySDK.addBreadcrumb(Self.breadcrumb(sourceId: source.id))
         do {
@@ -195,11 +157,6 @@ private struct PackDuplicationPresenter: ViewModifier {
 
     private func handle(_ error: Error, sourceId: String) {
         switch PackDuplication.classify(error) {
-        case .needsAccess:
-            // The server's answer is newer than the cached one; resync it.
-            reset()
-            Task { await FeatureAccessStore.shared.refresh() }
-            isPaywallPresented = true
         case .signInRequired:
             reset()
         case .unavailable:
