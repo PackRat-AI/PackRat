@@ -2,7 +2,6 @@ import { isArray } from '@packrat/guards';
 import { Text } from '@packrat/ui/src/text';
 import { appAlert } from 'expo-app/app/_layout';
 import {
-  LeadingTile,
   ListCard,
   MetaRow,
   type OverflowAction,
@@ -77,31 +76,28 @@ export function PackTemplateCard({ templateId, onPress }: PackTemplateCard) {
 
   return (
     <ListCard onPress={() => onPress(template)} testID={testIds.packTemplates.card(template.id)}>
-      <View className="flex-row items-start gap-4">
-        <LeadingTile image={template.image} icon="clipboard-list-outline" />
-        <View className="flex-1 gap-1">
-          <View className="flex-row items-start gap-2">
-            <View className="flex-1 flex-row items-center gap-1">
-              <Text variant="callout" className="shrink font-medium" numberOfLines={2}>
-                {template.name}
-              </Text>
-              {template.isAppTemplate ? <VerifiedSeal size={18} /> : null}
-            </View>
-            <OverflowMenu
-              actions={actions}
-              accessibilityLabel={`${t('common.more')} ${template.name}`}
-            />
+      <View className="gap-1">
+        <View className="flex-row items-start gap-2">
+          <View className="flex-1 flex-row items-center gap-1">
+            <Text variant="callout" className="shrink font-medium" numberOfLines={2}>
+              {template.name}
+            </Text>
+            {template.isAppTemplate ? <VerifiedSeal size={18} /> : null}
           </View>
-          <MetaRow
-            items={[
-              template.category ? { icon: 'tag-outline', label: template.category } : null,
-              {
-                icon: 'format-list-bulleted',
-                label: `${itemCount} ${itemCount === 1 ? t('packTemplates.item') : t('packTemplates.items')}`,
-              },
-            ]}
+          <OverflowMenu
+            actions={actions}
+            accessibilityLabel={`${t('common.more')} ${template.name}`}
           />
         </View>
+        <MetaRow
+          items={[
+            template.category ? { icon: 'tag-outline', label: template.category } : null,
+            {
+              icon: 'format-list-bulleted',
+              label: `${itemCount} ${itemCount === 1 ? t('packTemplates.item') : t('packTemplates.items')}`,
+            },
+          ]}
+        />
       </View>
 
       <View className="mt-4 flex-row gap-6">

@@ -2,12 +2,10 @@ import { isArray } from '@packrat/guards';
 import { showAlert } from '@packrat/ui/src/alert-host';
 import { Text } from '@packrat/ui/src/text';
 import {
-  LeadingTile,
   ListCard,
   MetaRow,
   type OverflowAction,
   OverflowMenu,
-  TonalChip,
   WeightSplitBar,
 } from 'expo-app/components/md3';
 import { useFormatGrams } from 'expo-app/features/gear/lib/format';
@@ -28,8 +26,9 @@ type PackCardProps = {
 };
 
 /**
- * One pack in a list: a leading photo or backpack tile, the name and category, base and total
- * weight, item count, and a bar splitting the base weight by category.
+ * One pack in a list, text first like a Keep note or a Strava activity: the name, category, item
+ * count and visibility as quiet metadata, base and total weight, and a bar splitting the base
+ * weight by category.
  */
 export function PackCard({
   pack: packArg,
@@ -99,33 +98,28 @@ export function PackCard({
 
   return (
     <ListCard testID={testIds.packs.listItem(pack.name)} onPress={() => onPress?.(pack)}>
-      <View className="flex-row items-start gap-4">
-        <LeadingTile image={pack.image} icon="bag-personal-outline" />
-        <View className="flex-1 gap-1">
-          <View className="flex-row items-start gap-2">
-            <Text variant="callout" className="flex-1 font-medium" numberOfLines={2}>
-              {pack.name}
-            </Text>
-            <OverflowMenu actions={actions} accessibilityLabel={`More actions for ${pack.name}`} />
-          </View>
-          <MetaRow
-            items={[
-              pack.category ? { icon: 'tag-outline', label: pack.category } : null,
-              {
-                icon: 'format-list-bulleted',
-                label: `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`,
-              },
-            ]}
-          />
+      <View className="gap-1">
+        <View className="flex-row items-start gap-2">
+          <Text variant="callout" className="flex-1 font-medium" numberOfLines={2}>
+            {pack.name}
+          </Text>
+          <OverflowMenu actions={actions} accessibilityLabel={`More actions for ${pack.name}`} />
         </View>
+        <MetaRow
+          items={[
+            pack.category ? { icon: 'tag-outline', label: pack.category } : null,
+            {
+              icon: 'format-list-bulleted',
+              label: `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`,
+            },
+            pack.isPublic ? { icon: 'earth', label: 'Public' } : null,
+          ]}
+        />
       </View>
 
-      <View className="mt-4 flex-row items-end justify-between gap-4">
-        <View className="flex-row gap-6">
-          <WeightFigure label="Base" value={formatGrams(baseWeight)} />
-          <WeightFigure label="Total" value={formatGrams(totalWeight)} />
-        </View>
-        {pack.isPublic ? <TonalChip label="Public" icon="earth" /> : null}
+      <View className="mt-4 flex-row gap-6">
+        <WeightFigure label="Base" value={formatGrams(baseWeight)} />
+        <WeightFigure label="Total" value={formatGrams(totalWeight)} />
       </View>
       <WeightSplitBar segments={segments} className="mt-3" />
     </ListCard>
