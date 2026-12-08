@@ -208,7 +208,7 @@ export function TripDetailScreen() {
                     <Button
                       variant="tonal"
                       size="sm"
-                      onPress={() => router.push(`/pack/${pack.id}?packing=1`)}
+                      onPress={() => router.push(`/pack/${pack.id}/packing`)}
                       testID={testIds.trips.startPackingBtn}
                     >
                       <Text>

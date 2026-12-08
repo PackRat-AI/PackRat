@@ -1,10 +1,10 @@
+import { use$ } from '@legendapp/state/react';
 import { isDefined } from '@packrat/guards';
 import { useSheetRef } from '@packrat/ui/src/bottom-sheet';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
 import { Text } from '@packrat/ui/src/text';
-import * as Burnt from 'burnt';
 import { appAlert } from 'expo-app/app/_layout';
 import { devSkipAutoAnalyzeAtom } from 'expo-app/atoms/devAtoms';
 import { Icon } from 'expo-app/components/Icon';
@@ -27,10 +27,10 @@ import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { obs } from 'expo-app/lib/store';
 import { testIds } from 'expo-app/lib/testIds';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAtomValue } from 'jotai';
 import { useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, Share, View } from 'react-native';
+import { Image, ScrollView, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AddPackItemActions from '../components/AddPackItemActions';
 import { CategoryGroupedItems } from '../components/CategoryGroupedItems';
@@ -38,6 +38,7 @@ import { SharePackSheet } from '../components/SharePackSheet';
 import { WeightSummary } from '../components/WeightSummary';
 import {
   PackUnavailableError,
+  useDeletePack,
   usePackDetailsFromApi,
   usePackDetailsFromStore,
   usePackGapAnalysis,
@@ -56,14 +57,11 @@ export function PackDetailScreen() {
   const id = (Array.isArray(params.id) ? params.id[0] : params.id) as string;
 
   const isOwnedByUser = usePackOwnershipCheck(id);
+  const deletePack = useDeletePack();
 
   const DEFAULT_TAB = 'all';
   const [activeTab, setActiveTab] = useState(DEFAULT_TAB);
-  // `?packing=1` opens straight into packing mode, e.g. from a trip's Start Packing button.
-  const [isPackingMode, setIsPackingMode] = useState(() => params.packing === '1' && isOwnedByUser);
-  const [packedItems, setPackedItems] = useState<Record<string, boolean>>(
-    obs({ store: packingModeStore, id: id }).get() || {},
-  );
+  const packedItems = use$(obs({ store: packingModeStore, id })) ?? {};
 
   const [isLocationPickerOpen, setIsLocationPickerOpen] = useState(false);
   const [isActivityPickerOpen, setIsActivityPickerOpen] = useState(false);
@@ -110,77 +108,12 @@ export function PackDetailScreen() {
     });
   };
 
-  const handleItemSelect = (item: PackItem) => {
-    if (!item.id) return;
-    setPackedItems((prev) => ({
-      ...prev,
-      [item.id]: !prev[item.id],
-    }));
-  };
-
-  const handleResetPackingMode = () => {
-    setPackedItems({});
-  };
-
-  const handleSavePackingMode = () => {
-    obs({ store: packingModeStore, id: id }).set({ ...packedItems });
-    setIsPackingMode(false);
-    setActiveTab(DEFAULT_TAB); // Reset tab when toggling mode
-    Burnt.toast({
-      title: 'Packing state saved',
-      preset: 'done',
-    });
-  };
-
-  const handleExitPackingMode = () => {
-    const exitPackingMode = () => {
-      setIsPackingMode(!isPackingMode);
-      setActiveTab(DEFAULT_TAB); // Reset tab when toggling mode
-      setPackedItems(obs({ store: packingModeStore, id: id }).get() || {});
-    };
-
-    const packingState = obs({ store: packingModeStore, id: id }).get() || {};
-
-    if (
-      Object.entries(packedItems).every(([key, val]) =>
-        packingState[key] ? packingState[key] === val : val === false,
-      )
-    )
-      // Skip confirmation if nothing has changed
-      return exitPackingMode();
-
-    appAlert.current?.alert({
-      title: t('packs.exitPackingMode'),
-      message: t('packs.ifYouDont'),
-      buttons: [
-        {
-          text: t('packs.exitWithoutSaving'),
-          style: 'destructive',
-          onPress: exitPackingMode,
-        },
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('common.save'),
-          style: 'default',
-          onPress() {
-            handleSavePackingMode();
-          },
-        },
-      ],
-    });
-  };
-
-  const handleTogglePackingMode = () => {
-    if (isPackingMode) return handleExitPackingMode();
-    setIsPackingMode(true);
-  };
-
   const packingProgress = useMemo(() => {
     const totalItems = pack?.items?.length || 0;
-    const packedCount = Object.values(packedItems).filter(Boolean).length;
+    const packedCount = (pack?.items ?? []).filter((item) => packedItems[item.id]).length;
     const percentage = totalItems > 0 ? Math.round((packedCount / totalItems) * 100) : 0;
     return { packed: packedCount, total: totalItems, percentage };
-  }, [pack?.items?.length, packedItems]);
+  }, [pack?.items, packedItems]);
 
   const handleAnalyzeGapsPress = async () => {
     if (!isAuthed.peek()) {
@@ -248,26 +181,13 @@ export function PackDetailScreen() {
   const getFilteredItems = () => {
     if (!pack?.items) return [];
 
-    if (isPackingMode) {
-      // In packing mode, filter by packing status
-      switch (activeTab) {
-        case 'unpacked':
-          return pack.items.filter((item) => !packedItems[item.id]);
-        case 'packed':
-          return pack.items.filter((item) => packedItems[item.id]);
-        default:
-          return pack.items;
-      }
-    } else {
-      // Regular mode, filter by item properties
-      switch (activeTab) {
-        case 'worn':
-          return pack.items.filter((item) => item.worn);
-        case 'consumable':
-          return pack.items.filter((item) => item.consumable);
-        default:
-          return pack.items;
-      }
+    switch (activeTab) {
+      case 'worn':
+        return pack.items.filter((item) => item.worn);
+      case 'consumable':
+        return pack.items.filter((item) => item.consumable);
+      default:
+        return pack.items;
     }
   };
 
@@ -333,7 +253,62 @@ export function PackDetailScreen() {
           },
         ]
       : []),
+    ...(isOwnedByUser
+      ? [
+          {
+            key: 'delete',
+            title: t('common.delete'),
+            destructive: true,
+            onPress: () => confirmDelete(),
+          },
+        ]
+      : []),
   ];
+
+  const confirmDelete = () =>
+    appAlert.current?.alert({
+      title: t('packs.deletePack'),
+      message: t('packs.deletePackConfirm'),
+      buttons: [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: () => {
+            deletePack(id);
+            if (router.canGoBack()) router.back();
+            else router.replace('/packs');
+          },
+        },
+      ],
+    });
+
+  // Top app bar: Edit stays one tap away; everything else sits behind ⋮, as in Keep and Gmail.
+  // Adding an item is the floating button, so the bar has no +.
+  const header = (
+    <Stack.Screen
+      options={{
+        headerRight: () => (
+          <View className="flex-row items-center">
+            {isOwnedByUser ? (
+              <Button
+                testID={testIds.packs.editBtn}
+                variant="plain"
+                size="icon"
+                accessibilityLabel={t('common.edit')}
+                onPress={() => router.push({ pathname: '/pack/[id]/edit', params: { id } })}
+              >
+                <Icon name="pencil-outline" color={colors.grey2} />
+              </Button>
+            ) : null}
+            <View testID={testIds.packs.moreActionsBtn} className="pr-3">
+              <OverflowMenu actions={overflowActions} accessibilityLabel={t('common.more')} />
+            </View>
+          </View>
+        ),
+      }}
+    />
+  );
 
   if (!isOwnedByUser && isLoading) {
     return (
@@ -406,16 +381,19 @@ export function PackDetailScreen() {
     includeWornAndConsumable: true,
   });
   const itemCount = pack.items?.length ?? 0;
-  const filterValues = isPackingMode
-    ? (['all', 'unpacked', 'packed'] as const)
-    : (['all', 'worn', 'consumable'] as const);
-  const filterLabels = isPackingMode
-    ? [t('packs.filterAll'), t('packs.filterUnpacked'), t('packs.filterPacked')]
-    : [t('packs.filterAll'), t('packs.filterWorn'), t('packs.filterConsumable')];
+  const filterValues = ['all', 'worn', 'consumable'] as const;
+  const filterLabels = [t('packs.filterAll'), t('packs.filterWorn'), t('packs.filterConsumable')];
+  const packingLabel =
+    packingProgress.packed === 0
+      ? t('packs.startPacking')
+      : packingProgress.packed >= packingProgress.total
+        ? t('packs.reviewPacking')
+        : t('packs.continuePacking');
   const selectedFilterIndex = Math.max(0, (filterValues as readonly string[]).indexOf(activeTab));
 
   return (
     <SafeAreaView className="flex-1" edges={['bottom']}>
+      {header}
       <ScrollView contentContainerStyle={{ paddingBottom: FAB_CLEARANCE + 24 }}>
         {pack.image ? (
           <Image
@@ -441,9 +419,6 @@ export function PackDetailScreen() {
               label={pack.isPublic ? t('packs.public') : t('packs.private')}
               icon={pack.isPublic ? 'earth' : 'lock-outline'}
             />
-            {(pack.tags ?? []).map((tag) => (
-              <TonalChip key={tag} label={`#${tag}`} />
-            ))}
           </View>
           {pack.description ? (
             <Text wrap variant="body" className="text-muted-foreground">
@@ -458,11 +433,11 @@ export function PackDetailScreen() {
             <Button
               variant="tonal"
               className="flex-1"
-              onPress={handleTogglePackingMode}
+              onPress={() => router.push({ pathname: '/pack/[id]/packing', params: { id } })}
               testID={testIds.packs.startPackingBtn}
             >
               <Icon name="bag-checked" size={18} />
-              <Text>{isPackingMode ? t('packs.donePacking') : t('packs.startPacking')}</Text>
+              <Text>{packingLabel}</Text>
             </Button>
           ) : null}
           <Button
@@ -482,9 +457,6 @@ export function PackDetailScreen() {
           >
             <Icon name="share-variant-outline" size={20} />
           </Button>
-          <View testID={testIds.packs.moreActionsBtn}>
-            <OverflowMenu actions={overflowActions} accessibilityLabel={t('common.more')} />
-          </View>
         </View>
 
         <SectionHeader title={t('packs.weight')} />
@@ -496,7 +468,7 @@ export function PackDetailScreen() {
           }
         />
 
-        {!isPackingMode && packingProgress.packed > 0 ? (
+        {packingProgress.packed > 0 ? (
           <View
             className="mx-4 mt-2 gap-2 rounded-xl px-4 py-3"
             style={{ backgroundColor: colors.card }}
@@ -531,14 +503,7 @@ export function PackDetailScreen() {
           <CategoryGroupedItems
             items={filteredItems}
             renderItem={(item) => (
-              <PackItemCard
-                key={item.id}
-                item={item}
-                dimOnSelect={isPackingMode && !!packedItems[item.id]}
-                {...(isPackingMode
-                  ? { onSelect: handleItemSelect, selected: !!packedItems[item.id] }
-                  : { onPress: handleItemPress })}
-              />
+              <PackItemCard key={item.id} item={item} onPress={handleItemPress} />
             )}
           />
         ) : itemCount === 0 ? (
@@ -556,41 +521,7 @@ export function PackDetailScreen() {
         )}
       </ScrollView>
 
-      {/* Packing mode: an MD3 bottom app bar with progress and the save action */}
-      {isPackingMode ? (
-        <View
-          className="absolute right-0 bottom-0 left-0 gap-2 px-4 pt-3 pb-3"
-          style={{ backgroundColor: colors.card, elevation: 3 }}
-        >
-          <LinearProgress value={packingProgress.percentage} />
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center gap-1">
-              <Pressable
-                onPress={handleExitPackingMode}
-                className="h-12 w-12 items-center justify-center"
-                accessibilityRole="button"
-                accessibilityLabel={t('common.close')}
-              >
-                <Icon name="close" size={24} color={colors.grey2} />
-              </Pressable>
-              <Text variant="subhead" className="text-muted-foreground">
-                {t('packs.packedOf', {
-                  packed: packingProgress.packed,
-                  total: packingProgress.total,
-                })}
-              </Text>
-            </View>
-            <View className="flex-row items-center gap-2">
-              <Button variant="plain" onPress={handleResetPackingMode}>
-                <Text>{t('packs.reset')}</Text>
-              </Button>
-              <Button variant="primary" onPress={handleSavePackingMode}>
-                <Text>{t('common.save')}</Text>
-              </Button>
-            </View>
-          </View>
-        </View>
-      ) : isOwnedByUser ? (
+      {isOwnedByUser ? (
         <ExtendedFab
           icon="plus"
           label={t('packs.addItem')}

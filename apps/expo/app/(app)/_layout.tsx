@@ -131,6 +131,7 @@ export default function AppLayout() {
           options={({ route }) => getPackDetailOptions((route.params as { id: string })?.id)}
         />
         <Stack.Screen name="pack/[id]/edit" options={getPackEditOptions(t)} />
+        <Stack.Screen name="pack/[id]/packing" options={{ title: '' }} />
         <Stack.Screen name="pack/new" options={getPackNewOptions(t)} />
         <Stack.Screen name="trip/location-search" options={FULL_SCREEN_MAP_OPTIONS} />
         <Stack.Screen name="trip/[id]/map" options={FULL_SCREEN_MAP_OPTIONS} />
