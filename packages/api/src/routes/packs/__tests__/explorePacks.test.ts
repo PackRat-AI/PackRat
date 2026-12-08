@@ -30,7 +30,8 @@ vi.mock('drizzle-orm', async (importOriginal) => {
   const actual = await importOriginal<typeof import('drizzle-orm')>();
   return {
     ...actual,
-    and: (...args: unknown[]) => ({ and: args }),
+    and: (...args: unknown[]) => ({ and: args.filter((a) => a !== undefined) }),
+    ilike: (col: { name: string }, val: unknown) => ({ ilike: [col.name, val] }),
     eq: (col: { name: string }, val: unknown) => ({ eq: [col.name, val] }),
     ne: (col: { name: string }, val: unknown) => ({ ne: [col.name, val] }),
   };
@@ -92,6 +93,30 @@ describe('GET /packs/explore', () => {
       ],
     });
     expect(query).toMatchObject({ limit: 50, offset: 0 });
+  });
+
+  it('passes search and category to the query', async () => {
+    state.findMany.mockResolvedValue([]);
+
+    await packsRoutes.handle(
+      new Request('http://localhost/packs/explore?search=larch&category=hiking', {
+        headers: auth,
+      }),
+    );
+
+    const [query] = state.findMany.mock.calls[0] ?? [];
+    expect(query.where.and).toEqual(
+      expect.arrayContaining([{ ilike: ['name', '%larch%'] }, { eq: ['category', 'hiking'] }]),
+    );
+  });
+
+  it('rejects an unknown category', async () => {
+    const res = await packsRoutes.handle(
+      new Request('http://localhost/packs/explore?category=bogus', { headers: auth }),
+    );
+
+    expect(res.status).toBe(422);
+    expect(state.findMany).toHaveBeenCalledTimes(0);
   });
 
   it('honours limit and offset', async () => {

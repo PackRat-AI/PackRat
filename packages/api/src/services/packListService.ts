@@ -1,6 +1,7 @@
 import { createDb } from '@packrat/api/db';
+import type { PackCategory } from '@packrat/constants';
 import { packItems, packs } from '@packrat/db/schema';
-import { and, desc, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, ilike, ne } from 'drizzle-orm';
 
 /** Pack item columns for list responses: everything except the 1536-dim embedding. */
 export const PACK_ITEM_LIST_COLUMNS = Object.freeze({
@@ -33,21 +34,38 @@ export const EXPLORE_DEFAULT_LIMIT = 50;
  */
 export async function listExplorePacks({
   viewerId,
+  search,
+  category,
   limit = EXPLORE_DEFAULT_LIMIT,
   offset = 0,
 }: {
   viewerId: string;
+  /** Case-insensitive match on the pack name. */
+  search?: string;
+  category?: PackCategory;
   limit?: number;
   offset?: number;
 }) {
+  const term = search?.trim();
   const db = createDb();
   return db.tag('packs.explore').query.packs.findMany({
-    where: and(eq(packs.isPublic, true), eq(packs.deleted, false), ne(packs.userId, viewerId)),
-    orderBy: desc(packs.updatedAt),
+    where: and(
+      eq(packs.isPublic, true),
+      eq(packs.deleted, false),
+      ne(packs.userId, viewerId),
+      term ? ilike(packs.name, `%${escapeLike(term)}%`) : undefined,
+      category ? eq(packs.category, category) : undefined,
+    ),
+    // id breaks updatedAt ties so offset pages never repeat or skip a pack.
+    orderBy: [desc(packs.updatedAt), desc(packs.id)],
     limit,
     offset,
     with: {
       items: { columns: PACK_ITEM_LIST_COLUMNS, where: eq(packItems.deleted, false) },
     },
   });
+}
+
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
 }

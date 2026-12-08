@@ -16,6 +16,7 @@ import { getEmbeddingText } from '@packrat/api/utils/embeddingHelper';
 import { getEnv } from '@packrat/api/utils/env-validation';
 import { getPresignedUrl } from '@packrat/api/utils/getPresignedUrl';
 import { captureApiException } from '@packrat/api/utils/sentry';
+import { PACK_CATEGORIES } from '@packrat/constants';
 import {
   catalogItems,
   type NewPack,
@@ -171,6 +172,8 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
     async ({ query, user }) => {
       const result = await listExplorePacks({
         viewerId: user.userId,
+        search: query.search,
+        category: query.category,
         limit: query.limit,
         offset: query.offset,
       });
@@ -178,6 +181,8 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
     },
     {
       query: z.object({
+        search: z.string().max(200).optional(),
+        category: z.enum(PACK_CATEGORIES).optional(),
         limit: z.coerce.number().int().min(1).max(100).optional(),
         offset: z.coerce.number().int().min(0).optional(),
       }),
