@@ -1,6 +1,5 @@
 import type { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
-import { fromZod, isFunction } from '@packrat/guards';
-import { WeightUnitSchema } from '@packrat/schemas/constants';
+import { isFunction } from '@packrat/guards';
 import { useActionSheet } from '@packrat/ui/src/action-sheet';
 import { showAlert } from '@packrat/ui/src/alert-host';
 import { Sheet, SheetView } from '@packrat/ui/src/bottom-sheet';
@@ -10,7 +9,7 @@ import { isAuthed } from 'expo-app/features/auth/store';
 import { CatalogBrowserModal } from 'expo-app/features/catalog/components';
 import { useRecentlyUsedCatalogItems } from 'expo-app/features/catalog/hooks/useRecentlyUsedCatalogItems';
 import type { CatalogItem } from 'expo-app/features/catalog/types';
-import { useSharedPackItemActions } from 'expo-app/features/shared-packs/hooks/useSharedPackItemActions';
+import { useAddCatalogItemsToSharedPack } from 'expo-app/features/shared-packs/hooks/useSharedItemPhotos';
 import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
@@ -25,8 +24,8 @@ import { useBulkAddCatalogItems, useImagePicker } from '../hooks';
 interface AddPackItemActionsProps {
   packId: string;
   /**
-   * A pack shared with me: items go straight to the API, so only the catalog and manual entry
-   * are offered (gear and photo scans write to my local store).
+   * A pack shared with me: items go straight to the API. Gear Inventory is not offered, since
+   * that gear belongs to me rather than the pack's owner.
    */
   remote?: boolean;
 }
@@ -43,7 +42,7 @@ export default React.forwardRef<BottomSheetModal, AddPackItemActionsProps>(
     const gearEnabled = useFeatureFlag('enableGearInventory');
 
     const { addItemsToPack } = useBulkAddCatalogItems();
-    const sharedItemActions = useSharedPackItemActions(packId);
+    const addToSharedPack = useAddCatalogItemsToSharedPack(packId);
     const { trackRecentlyUsed } = useRecentlyUsedCatalogItems();
 
     const handleAddFromPhoto = async () => {
@@ -82,7 +81,7 @@ export default React.forwardRef<BottomSheetModal, AddPackItemActionsProps>(
                 if (fileInfo)
                   router.push({
                     pathname: '/pack/items-scan',
-                    params: { packId, ...fileInfo },
+                    params: { packId, ...(remote ? { remote: '1' } : {}), ...fileInfo },
                   });
                 break;
               }
@@ -91,7 +90,7 @@ export default React.forwardRef<BottomSheetModal, AddPackItemActionsProps>(
                 if (fileInfo)
                   router.push({
                     pathname: '/pack/items-scan',
-                    params: { packId, ...fileInfo },
+                    params: { packId, ...(remote ? { remote: '1' } : {}), ...fileInfo },
                   });
                 break;
               }
@@ -127,20 +126,7 @@ export default React.forwardRef<BottomSheetModal, AddPackItemActionsProps>(
         trackRecentlyUsed(catalogItems);
         try {
           if (remote) {
-            for (const catalogItem of catalogItems) {
-              await sharedItemActions.createItem.mutateAsync({
-                name: catalogItem.name,
-                description: catalogItem.description ?? undefined,
-                weight: catalogItem.weight || 0,
-                weightUnit: fromZod(WeightUnitSchema)(catalogItem.weightUnit) ?? 'g',
-                quantity: 1,
-                category: catalogItem.categories?.[0] ?? '',
-                consumable: false,
-                worn: false,
-                image: catalogItem.images?.[0] ?? null,
-                catalogItemId: catalogItem.id,
-              });
-            }
+            await addToSharedPack(catalogItems);
             return;
           }
           await addItemsToPack({ packId, catalogItems });

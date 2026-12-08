@@ -1,5 +1,5 @@
 import type { WeightUnit } from '@packrat/constants';
-import { safeIndexOf } from '@packrat/guards';
+import { isRemoteUrl, safeIndexOf } from '@packrat/guards';
 import { showAlert } from '@packrat/ui/src/alert-host';
 import { Button } from '@packrat/ui/src/button';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
@@ -10,11 +10,14 @@ import * as Sentry from '@sentry/react-native';
 import { useForm } from '@tanstack/react-form';
 import { Icon } from 'expo-app/components/Icon';
 import { useWeightUnit } from 'expo-app/features/auth/hooks/useWeightUnit';
+import { uploadSharedItemPhoto } from 'expo-app/features/shared-packs/hooks/useSharedItemPhotos';
 import { useSharedPackItemActions } from 'expo-app/features/shared-packs/hooks/useSharedPackItemActions';
+import { sharedItemImageChange } from 'expo-app/features/shared-packs/utils/itemImage';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { handlePermissionDenied } from 'expo-app/lib/permissions/permissionDeniedAlert';
 import { testIds } from 'expo-app/lib/testIds';
+import { buildImageUrl } from 'expo-app/lib/utils/buildImageUrl';
 import ImageCacheManager from 'expo-app/lib/utils/ImageCacheManager';
 import { Stack, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
@@ -93,7 +96,7 @@ function Group({ children }: { children: ReactNode }) {
  * stepper; consumable and worn as switch rows; a photo; notes. Saving is in the top app bar.
  *
  * `remote` is for a pack shared with me: the item is written straight to the API instead of my
- * local store, and the photo stays as it is, since photos live on the owner's device first.
+ * local store, and a new photo is uploaded first and stored by its public URL.
  */
 export const CreatePackItemForm = ({
   packId,
@@ -164,14 +167,33 @@ export const CreatePackItemForm = ({
         const validatedData = itemFormSchema.parse({ ...value, name: value.name.trim() });
 
         if (remote) {
-          const { image: _image, ...fields } = validatedData;
+          const { image: fieldImage, ...fields } = validatedData;
+          let uploadedUrl: string | null = null;
+          if (selectedImage) {
+            try {
+              uploadedUrl = await uploadSharedItemPhoto(selectedImage);
+            } catch {
+              // uploadImage reports the failure; the person only needs to know it didn't save.
+              showAlert({
+                title: t('items.form.errorTitle'),
+                message: t('items.form.photoSaveFailed'),
+              });
+              return;
+            }
+          }
+          const image = sharedItemImageChange({
+            uploadedUrl,
+            fieldValue: fieldImage,
+            initialValue: initialImageUrl.current,
+          });
+          const withImage = image === undefined ? fields : { ...fields, image };
           if (isEditing) {
             await sharedItemActions.updateItem.mutateAsync({
               itemId: existingItem.id,
-              changes: fields,
+              changes: withImage,
             });
           } else {
-            await sharedItemActions.createItem.mutateAsync(fields);
+            await sharedItemActions.createItem.mutateAsync(withImage);
           }
           router.back();
           return;
@@ -246,10 +268,16 @@ export const CreatePackItemForm = ({
 
   // Determine what image to show in the UI
   const imageFieldValue = form.getFieldValue('image') as string | null;
+  const storedImageUri = (image: string) => {
+    if (isRemoteUrl(image)) return image;
+    // Someone else's photo in a shared pack is on the server, not in my local cache.
+    if (remote && existingItem) return buildImageUrl({ ...existingItem, image });
+    return ImageCacheManager.cacheDirectory + image;
+  };
   const displayImage = selectedImage
     ? { uri: selectedImage.uri }
     : imageFieldValue
-      ? { uri: ImageCacheManager.cacheDirectory + imageFieldValue }
+      ? { uri: storedImageUri(imageFieldValue) }
       : null;
 
   return (
