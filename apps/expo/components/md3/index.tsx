@@ -223,24 +223,41 @@ export function StatGrid({
       Boolean(stat),
   );
   if (visible.length === 0) return null;
+  // Four stats never fit one row at phone width without truncating, so they go two by two, like
+  // the summary tiles in Health and Fit. Up to three stay on one row.
+  const perRow = visible.length > 3 ? 2 : visible.length;
+  const rows: (typeof visible)[] = [];
+  for (let i = 0; i < visible.length; i += perRow) rows.push(visible.slice(i, i + perRow));
   return (
-    <View
-      className={cn('mx-4 flex-row rounded-xl py-4', className)}
-      style={{ backgroundColor: colors.card }}
-    >
-      {visible.map((stat, index) => (
+    <View className={cn('mx-4 rounded-xl', className)} style={{ backgroundColor: colors.card }}>
+      {rows.map((row, rowIndex) => (
         <View
-          key={stat.key ?? stat.label}
-          testID={stat.testID}
-          className="flex-1 items-center gap-1 px-2"
-          style={index > 0 ? { borderLeftWidth: 1, borderLeftColor: colors.grey5 } : undefined}
+          key={row.map((stat) => stat.key ?? stat.label).join('|')}
+          className="flex-row py-4"
+          style={rowIndex > 0 ? { borderTopWidth: 1, borderTopColor: colors.grey5 } : undefined}
         >
-          <Text variant="title3" className="font-semibold" numberOfLines={1}>
-            {stat.value}
-          </Text>
-          <Text variant="caption1" className="text-muted-foreground" numberOfLines={1}>
-            {stat.label}
-          </Text>
+          {row.map((stat, index) => (
+            <View
+              key={stat.key ?? stat.label}
+              testID={stat.testID}
+              className="flex-1 items-center gap-1 px-2"
+              style={index > 0 ? { borderLeftWidth: 1, borderLeftColor: colors.grey5 } : undefined}
+            >
+              <Text
+                variant="title3"
+                className="font-semibold"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+              >
+                {stat.value}
+              </Text>
+              <Text variant="caption1" className="text-muted-foreground" numberOfLines={1}>
+                {stat.label}
+              </Text>
+            </View>
+          ))}
+          {row.length < perRow ? <View className="flex-1" /> : null}
         </View>
       ))}
     </View>
