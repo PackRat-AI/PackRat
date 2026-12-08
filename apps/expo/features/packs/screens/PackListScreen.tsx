@@ -1,4 +1,4 @@
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { IosTransparentHeaderOverlapFix } from '@packrat/ui/src/ios-transparent-header-overlap-fix';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -19,6 +19,7 @@ import { useAtom } from 'jotai';
 import { useCallback, useState } from 'react';
 import {
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -63,6 +64,7 @@ const ALL_PACKS_INDEX = 1;
 
 export function PackListScreen() {
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const router = useRouter();
   const userPacks = usePacks();
   const [searchValue, setSearchValue] = useAtom(searchValueAtom);
@@ -222,7 +224,10 @@ export function PackListScreen() {
         <FlatList
           data={filteredPacks}
           keyExtractor={(pack) => pack.id}
-          stickyHeaderIndices={[0]}
+          // The filters stay pinned on iOS; on Android the header also carries the large title,
+          // which has to scroll away under the top app bar.
+          stickyHeaderIndices={Platform.OS === 'ios' ? [0] : undefined}
+          {...appBarScroll}
           contentInsetAdjustmentBehavior="automatic"
           renderItem={({ item: pack, index }) => (
             <View className="px-4 pt-4">
@@ -252,6 +257,7 @@ export function PackListScreen() {
           }
           ListHeaderComponent={
             <View className="bg-background">
+              <TopAppBarLargeTitle title={t('navigation.packs')} />
               {!isAuthenticated && <SyncBanner title={t('packs.syncBanner')} />}
               {isAuthenticated && (
                 <View className="px-4">
