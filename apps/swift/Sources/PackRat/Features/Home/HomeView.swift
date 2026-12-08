@@ -11,6 +11,7 @@ struct HomeView: View {
     @State private var showingSeasonSuggestions = false
     @State private var showingOfflineMaps = false
     @State private var homeSearchText = ""
+    @AppStorage("speedUnit") private var speedUnit: SpeedUnit = .mph
 
     private var greeting: String {
         let hour = Calendar.current.component(.hour, from: Date())
@@ -72,22 +73,6 @@ struct HomeView: View {
                         .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                 }
                 .listRowBackground(Color.clear)
-
-                Section {
-                    summarySection
-                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-                }
-                .listRowBackground(Color.clear)
-            }
-
-            if !isSearching, let tripStats {
-                Section {
-                    Button { appState.navItem = .tripStats } label: {
-                        TripStatsTeaser(stats: tripStats)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("home_trip_stats_card")
-                }
             }
 
             ForEach(filteredActionGroups) { group in
@@ -127,16 +112,6 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 20) {
                 if !isSearching {
                     headerSection
-                    summarySection
-                }
-                if !isSearching, let tripStats {
-                    Button { appState.navItem = .tripStats } label: {
-                        TripStatsTeaser(stats: tripStats)
-                            .padding(14)
-                            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("home_trip_stats_card")
                 }
                 actionsSection
             }
@@ -161,8 +136,8 @@ struct HomeView: View {
         }
     }
 
-    /// Trip Stats teaser, shown once the feature is on and a trip has
-    /// finished — before that the screen it opens has nothing to show.
+    /// Feeds the greeting's stats line once Trip Stats is on and a trip has
+    /// finished; before that the screen it opens has nothing to show.
     private var tripStats: TripStats? {
         guard NavItem.tripStats.isFeatureEnabled else { return nil }
         let stats = TripStats(trips: appState.tripsVM.trips, packs: appState.packsVM.packs)
@@ -197,10 +172,7 @@ struct HomeView: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.86)
                     .accessibilityIdentifier("home_greeting")
-                Text("Here's your outdoor dashboard")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                greetingSubtitle
             }
 
             Spacer(minLength: 0)
@@ -208,151 +180,44 @@ struct HomeView: View {
         .padding(.top, 8)
     }
 
-    // MARK: - Summary
+    // MARK: - Stats line
 
-    private var summarySection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(Color.accentColor.opacity(0.14))
-                        .frame(width: 52, height: 52)
-
-                    Image(systemName: summarySymbol)
-                        .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
+    /// "4 trips this year · 61 mi", opening Trip Stats. This year once it has a
+    /// trip, otherwise every trip so far; the plain subtitle until a trip has
+    /// finished or while Trip Stats is closed to the user.
+    @ViewBuilder
+    private var greetingSubtitle: some View {
+        if let statsLine {
+            Button { appState.navItem = .tripStats } label: {
+                HStack(spacing: 2) {
+                    Text(statsLine)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
                 }
-
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(summaryTitle)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                        .lineLimit(2)
-                    Text(summarySubtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(3)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .layoutPriority(1)
-
-                Spacer(minLength: 0)
-            }
-
-            statsRow
-
-            HStack(spacing: 10) {
-                SummaryActionButton(title: primarySummaryActionTitle, symbol: primarySummaryActionSymbol, isProminent: true) {
-                    appState.navItem = primarySummaryDestination
-                    // "Start Pack" promises a new pack, so open the create sheet
-                    // rather than dropping the user on an empty list to find the
-                    // button again.
-                    if appState.packsVM.packs.isEmpty {
-                        appState.isPackCreationRequested = true
-                    }
-                }
-
-                SummaryActionButton(title: "Search", symbol: "magnifyingglass") {
-                    appState.isGlobalSearchPresented = true
-                }
-            }
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(.regularMaterial)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(.separator.opacity(0.35), lineWidth: 0.5)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-    }
-
-    private var summarySymbol: String {
-        if appState.packsVM.packs.isEmpty { return "backpack" }
-        if appState.tripsVM.trips.isEmpty { return "map" }
-        return "checkmark.seal.fill"
-    }
-
-    private var summaryTitle: String {
-        if appState.packsVM.packs.isEmpty { return "Start with a pack" }
-        if appState.tripsVM.trips.isEmpty { return "Plan the next route" }
-        return "Ready for the trail"
-    }
-
-    private var summarySubtitle: String {
-        if appState.packsVM.packs.isEmpty {
-            return "Create a packing list, add gear, and keep the essentials close."
-        }
-        if appState.tripsVM.trips.isEmpty {
-            return "Turn your gear into a trip plan with weather, conditions, and notes."
-        }
-        return "Your packs, trips, and trail context are organized in one place."
-    }
-
-    private var primarySummaryActionTitle: String {
-        if appState.packsVM.packs.isEmpty { return "Start Pack" }
-        if appState.tripsVM.trips.isEmpty { return "Trips" }
-        return "Open Packs"
-    }
-
-    private var primarySummaryActionSymbol: String {
-        if appState.packsVM.packs.isEmpty { return "plus" }
-        if appState.tripsVM.trips.isEmpty { return "map" }
-        return "backpack.fill"
-    }
-
-    private var primarySummaryDestination: NavItem {
-        if appState.tripsVM.trips.isEmpty && !appState.packsVM.packs.isEmpty { return .trips }
-        return .packs
-    }
-
-    // MARK: - Stats Row
-
-    private var statsRow: some View {
-        HStack(spacing: 12) {
-            statChip(
-                value: "\(appState.packsVM.packs.count)",
-                label: appState.packsVM.packs.count == 1 ? "Pack" : "Packs",
-                symbol: "backpack.fill"
-            )
-            statChip(
-                value: "\(appState.tripsVM.trips.count)",
-                label: appState.tripsVM.trips.count == 1 ? "Trip" : "Trips",
-                symbol: "map.fill"
-            )
-            let totalItems = appState.packsVM.packs.flatMap { $0.activeItems }.count
-            statChip(
-                value: "\(totalItems)",
-                label: totalItems == 1 ? "Item" : "Items",
-                symbol: "archivebox.fill"
-            )
-        }
-    }
-
-    private func statChip(value: String, label: String, symbol: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Image(systemName: symbol)
-                .font(.subheadline.weight(.semibold))
+                .font(.subheadline)
                 .foregroundStyle(Color.accentColor)
-
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value)
-                    .font(.headline.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Text(label)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Trip Stats: \(statsLine)")
+            .accessibilityIdentifier("home_stats_line")
+        } else {
+            Text("Here's your outdoor dashboard.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private var statsLine: String? {
+        guard let tripStats else { return nil }
+        let thisYear = tripStats.thisYear.trips > 0
+        let totals = thisYear ? tripStats.thisYear : tripStats.totals
+        let trips = "\(totals.trips) trip\(totals.trips == 1 ? "" : "s")"
+        let summary = thisYear ? "\(trips) this year" : "\(trips) so far"
+        guard let distance = totals.distance, distance > 0 else { return summary }
+        return "\(summary) · \(TripDistanceUnit(speedUnit: speedUnit).formatDistance(distance))"
     }
 
     // MARK: - Actions
@@ -374,12 +239,14 @@ struct HomeView: View {
         }
     }
 
+    /// The same three groups, rows and order as Android Home. A row appears
+    /// only for a feature that is open to the user.
     private var actionGroups: [HomeActionGroup] {
         [
-            HomeActionGroup(title: "Plan", actions: Array(homeActions.prefix(4))),
-            HomeActionGroup(title: "Organize", actions: Array(homeActions.dropFirst(4).prefix(4))),
-            HomeActionGroup(title: "Explore", actions: Array(homeActions.dropFirst(8))),
-        ]
+            HomeActionGroup(title: "Plan", actions: planActions),
+            HomeActionGroup(title: "Organize", actions: organizeActions),
+            HomeActionGroup(title: "Explore", actions: exploreActions),
+        ].filter { !$0.actions.isEmpty }
     }
 
     private var isSearching: Bool {
@@ -399,14 +266,9 @@ struct HomeView: View {
         }
     }
 
-    private var homeActions: [HomeAction] {
+    private var planActions: [HomeAction] {
         var actions = [
-            HomeAction(
-                title: "My Packs",
-                subtitle: appState.packsVM.packs.isEmpty ? "No packs yet" : "\(appState.packsVM.packs.count) pack\(appState.packsVM.packs.count == 1 ? "" : "s")",
-                symbol: "backpack.fill",
-                color: .blue
-            ) { appState.navItem = .packs },
+            HomeAction(title: "Trips", subtitle: upcomingTripsSubtitle, symbol: "map.fill", color: .green) { appState.navItem = .trips },
             HomeAction(
                 title: "Weather",
                 subtitle: "Forecasts & alerts",
@@ -414,36 +276,13 @@ struct HomeView: View {
                 color: .cyan,
                 showsAlertBadge: authManager.isAuthenticated && appState.weatherVM.hasAnyUnseenAlert
             ) { appState.navItem = .weather },
-            HomeAction(title: "Trips", subtitle: upcomingTripsSubtitle, symbol: "map.fill", color: .green) { appState.navItem = .trips },
-            HomeAction(title: "AI Assistant", subtitle: "Ask about gear & trips", symbol: "bubble.left.and.text.bubble.right", color: .purple) {
-                if let onOpenAssistant {
-                    onOpenAssistant()
-                } else {
-                    appState.navItem = .chat
-                }
-            },
-            HomeAction(title: "Season Suggestions", subtitle: "AI-powered packing tips", symbol: "leaf.fill", color: .mint) { showingSeasonSuggestions = true },
-            HomeAction(
-                title: "Pack Templates",
-                subtitle: "\(appState.templatesVM.templates.count) template\(appState.templatesVM.templates.count == 1 ? "" : "s")",
-                symbol: "doc.on.doc.fill",
-                color: .indigo
-            ) { appState.navItem = .templates },
-            HomeAction(title: "Guides", subtitle: "Gear & packing articles", symbol: "book.fill", color: .brown) { appState.navItem = .guides },
-            HomeAction(title: "Catalog", subtitle: "Browse gear database", symbol: "magnifyingglass", color: .gray) { appState.navItem = .catalog },
         ]
-
-        if FeatureFlagStore.shared.isEnabled("enableGearInventory") {
-            actions.insert(HomeAction(title: "Gear Inventory", subtitle: inventorySubtitle, symbol: "shippingbox.fill", color: .orange) { appState.navItem = .gearInventory }, at: min(4, actions.count))
-        }
-
-        if FeatureFlagStore.shared.isEnabled("enableFeed") {
-            actions.append(HomeAction(title: "Community Feed", subtitle: "Posts & trip reports", symbol: "newspaper.fill", color: .teal) { appState.navItem = .feed })
-        }
 
         if FeatureFlagStore.shared.isEnabled("enableTrailConditions") {
             actions.append(HomeAction(title: "Trail Conditions", subtitle: "Community reports", symbol: "figure.hiking", color: .red) { appState.navItem = .trailConditions })
         }
+
+        actions.append(HomeAction(title: "Season Suggestions", subtitle: "AI-powered packing tips", symbol: "leaf.fill", color: .mint) { showingSeasonSuggestions = true })
 
         #if os(iOS)
         if OfflineMapStore.isEnabled {
@@ -453,8 +292,52 @@ struct HomeView: View {
         }
         #endif
 
+        actions.append(HomeAction(title: "AI Assistant", subtitle: "Ask about gear & trips", symbol: "bubble.left.and.text.bubble.right", color: .purple) {
+            if let onOpenAssistant {
+                onOpenAssistant()
+            } else {
+                appState.navItem = .chat
+            }
+        })
+
+        return actions
+    }
+
+    private var organizeActions: [HomeAction] {
+        var actions = [
+            HomeAction(
+                title: "My Packs",
+                subtitle: appState.packsVM.packs.isEmpty ? "No packs yet" : "\(appState.packsVM.packs.count) pack\(appState.packsVM.packs.count == 1 ? "" : "s")",
+                symbol: "backpack.fill",
+                color: .blue
+            ) { appState.navItem = .packs },
+            HomeAction(
+                title: "Pack Templates",
+                subtitle: "\(appState.templatesVM.templates.count) template\(appState.templatesVM.templates.count == 1 ? "" : "s")",
+                symbol: "doc.on.doc.fill",
+                color: .indigo
+            ) { appState.navItem = .templates },
+        ]
+
+        if FeatureFlagStore.shared.isEnabled("enableGearInventory") {
+            actions.append(HomeAction(title: "Gear Inventory", subtitle: inventorySubtitle, symbol: "shippingbox.fill", color: .orange) { appState.navItem = .gearInventory })
+        }
+
         if FeatureFlagStore.shared.isEnabled("enableShoppingList") {
             actions.append(HomeAction(title: "Shopping List", subtitle: "Gear to buy", symbol: "cart.fill", color: .pink) { appState.navItem = .shoppingList })
+        }
+
+        return actions
+    }
+
+    private var exploreActions: [HomeAction] {
+        var actions = [
+            HomeAction(title: "Guides", subtitle: "Gear & packing articles", symbol: "book.fill", color: .brown) { appState.navItem = .guides },
+            HomeAction(title: "Catalog", subtitle: "Browse gear database", symbol: "magnifyingglass", color: .gray) { appState.navItem = .catalog },
+        ]
+
+        if FeatureFlagStore.shared.isEnabled("enableFeed") {
+            actions.append(HomeAction(title: "Community Feed", subtitle: "Posts & trip reports", symbol: "newspaper.fill", color: .teal) { appState.navItem = .feed })
         }
 
         if FeatureFlagStore.shared.isEnabled("enableWildlifeIdentification") {
@@ -510,38 +393,6 @@ struct HomeAction: Identifiable {
     let action: () -> Void
 
     var id: String { title }
-}
-
-private struct SummaryActionButton: View {
-    let title: String
-    let symbol: String
-    var isProminent = false
-    let action: () -> Void
-
-    var body: some View {
-        if isProminent {
-            buttonLabel
-                .buttonStyle(.borderedProminent)
-        } else {
-            buttonLabel
-                .buttonStyle(.bordered)
-        }
-    }
-
-    private var buttonLabel: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: symbol)
-                Text(title)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.82)
-            }
-            .font(.subheadline.weight(.semibold))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-        }
-        .controlSize(.regular)
-    }
 }
 
 private struct HomeActionSection: View {
