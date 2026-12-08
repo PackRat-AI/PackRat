@@ -10,6 +10,7 @@ import * as Sentry from '@sentry/react-native';
 import { useForm } from '@tanstack/react-form';
 import { Icon } from 'expo-app/components/Icon';
 import { useWeightUnit } from 'expo-app/features/auth/hooks/useWeightUnit';
+import { useSharedPackItemActions } from 'expo-app/features/shared-packs/hooks/useSharedPackItemActions';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { handlePermissionDenied } from 'expo-app/lib/permissions/permissionDeniedAlert';
@@ -90,19 +91,25 @@ function Group({ children }: { children: ReactNode }) {
 /**
  * Adds or edits a pack item: name, category and description; weight with its unit and a quantity
  * stepper; consumable and worn as switch rows; a photo; notes. Saving is in the top app bar.
+ *
+ * `remote` is for a pack shared with me: the item is written straight to the API instead of my
+ * local store, and the photo stays as it is, since photos live on the owner's device first.
  */
 export const CreatePackItemForm = ({
   packId,
   existingItem,
+  remote = false,
 }: {
   packId: string;
   existingItem?: PackItem;
+  remote?: boolean;
 }) => {
   const { t } = useTranslation();
   const router = useRouter();
   const { unit: preferredWeightUnit } = useWeightUnit();
   const createPackItem = useCreatePackItem();
   const updatePackItem = useUpdatePackItem();
+  const sharedItemActions = useSharedPackItemActions(packId);
   const insets = useSafeAreaInsets();
   const {
     selectedImage,
@@ -155,6 +162,20 @@ export const CreatePackItemForm = ({
     onSubmit: async ({ value }) => {
       try {
         const validatedData = itemFormSchema.parse({ ...value, name: value.name.trim() });
+
+        if (remote) {
+          const { image: _image, ...fields } = validatedData;
+          if (isEditing) {
+            await sharedItemActions.updateItem.mutateAsync({
+              itemId: existingItem.id,
+              changes: fields,
+            });
+          } else {
+            await sharedItemActions.createItem.mutateAsync(fields);
+          }
+          router.back();
+          return;
+        }
 
         let imageUrl = validatedData.image;
         const oldImageUrl = initialImageUrl.current;
@@ -397,42 +418,48 @@ export const CreatePackItemForm = ({
           </Group>
         </View>
 
-        <View className="gap-3">
-          <Heading title={t('items.form.photoHeading')} />
-          {displayImage ? (
-            <View>
-              <Image source={displayImage} className="h-48 w-full rounded-2xl" resizeMode="cover" />
-              <Pressable
-                onPress={handleRemoveImage}
-                accessibilityRole="button"
-                accessibilityLabel={t('items.form.removePhoto')}
-                testID={testIds.items.removePhotoBtn}
-                className="absolute right-2 top-2 h-10 w-10 items-center justify-center rounded-full bg-black/60"
-              >
-                <Icon name="close" size={20} color="#ffffff" />
-              </Pressable>
-            </View>
-          ) : (
-            <View className="flex-row gap-2">
-              <Button
-                variant="outlined"
-                icon="camera-outline"
-                className="flex-1"
-                label={t('items.form.takePhoto')}
-                testID={testIds.items.takePhotoBtn}
-                onPress={() => addPhoto('camera')}
-              />
-              <Button
-                variant="outlined"
-                icon="image-outline"
-                className="flex-1"
-                label={t('items.form.choosePhoto')}
-                testID={testIds.items.choosePhotoBtn}
-                onPress={() => addPhoto('library')}
-              />
-            </View>
-          )}
-        </View>
+        {remote ? null : (
+          <View className="gap-3">
+            <Heading title={t('items.form.photoHeading')} />
+            {displayImage ? (
+              <View>
+                <Image
+                  source={displayImage}
+                  className="h-48 w-full rounded-2xl"
+                  resizeMode="cover"
+                />
+                <Pressable
+                  onPress={handleRemoveImage}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('items.form.removePhoto')}
+                  testID={testIds.items.removePhotoBtn}
+                  className="absolute right-2 top-2 h-10 w-10 items-center justify-center rounded-full bg-black/60"
+                >
+                  <Icon name="close" size={20} color="#ffffff" />
+                </Pressable>
+              </View>
+            ) : (
+              <View className="flex-row gap-2">
+                <Button
+                  variant="outlined"
+                  icon="camera-outline"
+                  className="flex-1"
+                  label={t('items.form.takePhoto')}
+                  testID={testIds.items.takePhotoBtn}
+                  onPress={() => addPhoto('camera')}
+                />
+                <Button
+                  variant="outlined"
+                  icon="image-outline"
+                  className="flex-1"
+                  label={t('items.form.choosePhoto')}
+                  testID={testIds.items.choosePhotoBtn}
+                  onPress={() => addPhoto('library')}
+                />
+              </View>
+            )}
+          </View>
+        )}
 
         <View className="gap-3">
           <Heading title={t('items.form.notesHeading')} />

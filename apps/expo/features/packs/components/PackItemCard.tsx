@@ -17,9 +17,18 @@ import type { PackItem } from '../types';
 import { convertToGrams } from '../utils/convertToGrams';
 import { PackItemImage } from './PackItemImage';
 
+/** How an item shows in a shared pack: who added it, and API-backed edits for an editor. */
+export type SharedItemOptions = {
+  /** "Added by Sam", or null when unknown. */
+  addedByLabel?: string | null;
+  /** Set when the pack is shared with me and I may edit it: edits go to the API. */
+  remote?: { onDelete: (item: PackItem) => void };
+};
+
 type Base = {
   item: PackItem;
   onPress?: (item: PackItem) => void;
+  shared?: SharedItemOptions;
   isGenUI?: boolean; // Used to tweak styling & layout when card is being used in a generative UI context.
 };
 
@@ -39,6 +48,7 @@ export function PackItemCard({
   item: itemArg,
   onPress,
   isGenUI = false,
+  shared,
   ...restProps
 }: PackItemCardProps) {
   const router = useRouter();
@@ -54,8 +64,9 @@ export function PackItemCard({
   const selected = isSelectable && restProps.selected;
   const dimmed = isSelectable && restProps.selected && restProps.dimOnSelect;
 
+  const remote = shared?.remote;
   const actions: OverflowAction[] =
-    isOwnedByUser && !isGenUI
+    remote && !isGenUI
       ? [
           {
             key: 'edit',
@@ -63,7 +74,7 @@ export function PackItemCard({
             onPress: () =>
               router.push({
                 pathname: '/item/[id]/edit',
-                params: { id: item.id, packId: item.packId },
+                params: { id: item.id, packId: item.packId, remote: '1' },
               }),
           },
           {
@@ -73,15 +84,41 @@ export function PackItemCard({
             onPress: () =>
               showAlert({
                 title: 'Delete this item?',
-                message: `${item.name} is removed from the pack.`,
+                message: `${item.name} is removed from the pack for everyone.`,
                 buttons: [
                   { text: 'Cancel', style: 'cancel' },
-                  { text: 'Delete', style: 'destructive', onPress: () => deleteItem(item.id) },
+                  { text: 'Delete', style: 'destructive', onPress: () => remote.onDelete(item) },
                 ],
               }),
           },
         ]
-      : [];
+      : isOwnedByUser && !isGenUI
+        ? [
+            {
+              key: 'edit',
+              title: 'Edit',
+              onPress: () =>
+                router.push({
+                  pathname: '/item/[id]/edit',
+                  params: { id: item.id, packId: item.packId },
+                }),
+            },
+            {
+              key: 'delete',
+              title: 'Delete',
+              destructive: true,
+              onPress: () =>
+                showAlert({
+                  title: 'Delete this item?',
+                  message: `${item.name} is removed from the pack.`,
+                  buttons: [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Delete', style: 'destructive', onPress: () => deleteItem(item.id) },
+                  ],
+                }),
+            },
+          ]
+        : [];
 
   return (
     <View testID={testIds.items.card(item.id)} style={dimmed ? { opacity: 0.5 } : undefined}>
@@ -93,6 +130,8 @@ export function PackItemCard({
         quantity={item.quantity}
         worn={item.worn}
         consumable={item.consumable}
+        supporting={shared?.addedByLabel ?? undefined}
+        supportingTestID={testIds.sharedPacks.addedBy(item.id)}
         image={<PackItemImage item={item} className="h-14 w-14 rounded-xl" resizeMode="cover" />}
         selected={Boolean(selected) && !dimmed}
         onPress={() => (isSelectable ? restProps.onSelect(item) : onPress?.(item))}
@@ -131,6 +170,8 @@ export function ItemListCard({
   trailing,
   testID,
   labels,
+  supporting,
+  supportingTestID,
 }: {
   name: string;
   category?: string | null;
@@ -145,6 +186,9 @@ export function ItemListCard({
   trailing?: React.ReactNode;
   testID?: string;
   labels?: { worn: string; consumable: string };
+  /** A further line, e.g. who added the item in a shared pack. */
+  supporting?: string;
+  supportingTestID?: string;
 }) {
   const formatGrams = useFormatGrams();
   const grams = convertToGrams({ weight: Number(weight) || 0, unit: weightUnit });
@@ -166,6 +210,16 @@ export function ItemListCard({
           <Text variant="subhead" className="text-muted-foreground" numberOfLines={1}>
             {weightLine}
           </Text>
+          {supporting ? (
+            <Text
+              variant="footnote"
+              className="text-muted-foreground"
+              numberOfLines={1}
+              testID={supportingTestID}
+            >
+              {supporting}
+            </Text>
+          ) : null}
           {worn || consumable ? (
             <View className="mt-1 flex-row gap-2">
               {worn ? (
