@@ -2,6 +2,7 @@ import { use$ } from '@legendapp/state/react';
 import { Button } from '@packrat/ui/src/button';
 import { appAlert } from 'expo-app/app/_layout';
 import { Icon } from 'expo-app/components/Icon';
+import { OverflowMenu } from 'expo-app/components/md3';
 import { safetyStore } from 'expo-app/features/safety-check-in/store/safetyCheckIn';
 import { useTripDetailsFromStore } from 'expo-app/features/trips/hooks/useTripDetailsFromStore';
 import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
@@ -14,6 +15,7 @@ import { useState } from 'react';
 import { Platform, Share, View } from 'react-native';
 import { useDeleteTrip } from '../hooks';
 
+/** Trip app bar, like a pack's: Edit one tap away, Share and Delete behind ⋮. */
 export function getTripDetailOptions(id: string) {
   return {
     title: t('trips.tripDetails'),
@@ -83,7 +85,7 @@ export function getTripDetailOptions(id: string) {
       };
 
       return (
-        <View className="flex-row items-center gap-2">
+        <View className="flex-row items-center gap-1">
           {enableSafetyCheckIn && safetyActive ? (
             <View
               className="h-10 w-10 items-center justify-center"
@@ -94,32 +96,38 @@ export function getTripDetailOptions(id: string) {
               <Icon name="shield-check" color={colors.primary} />
             </View>
           ) : null}
-          <Button variant="plain" size="icon" onPress={handleShare}>
-            <Icon
-              materialIcon={{ type: 'MaterialIcons', name: 'share' }}
-              ios={{ name: 'square.and.arrow.up' }}
-              color={colors.grey2}
-            />
-          </Button>
-
-          <Button
-            testID={testIds.trips.deleteBtn}
-            variant="plain"
-            size="icon"
-            disabled={isDeleting}
-            onPress={confirmDelete}
-          >
-            <Icon name="trash-can-outline" color={colors.grey2} />
-          </Button>
-
           <Button
             testID={testIds.trips.editBtn}
             variant="plain"
             size="icon"
+            accessibilityLabel={t('common.edit')}
             onPress={() => router.push({ pathname: '/trip/[id]/edit', params: { id } })}
           >
-            <Icon name="pencil-box-outline" color={colors.grey2} />
+            <Icon name="pencil-outline" color={colors.grey2} />
           </Button>
+          <View className="pr-2">
+            <OverflowMenu
+              actions={[
+                {
+                  key: 'share',
+                  icon: 'share-variant-outline',
+                  title: t('packs.share'),
+                  onPress: () => void handleShare(),
+                },
+                {
+                  key: 'delete',
+                  icon: 'delete-outline',
+                  title: t('common.delete'),
+                  destructive: true,
+                  onPress: () => {
+                    if (!isDeleting) confirmDelete();
+                  },
+                },
+              ]}
+              accessibilityLabel={t('common.more')}
+              testID={testIds.trips.moreActionsBtn}
+            />
+          </View>
         </View>
       );
     },

@@ -79,11 +79,13 @@ export function TripCard({
   const actions: OverflowAction[] = [
     {
       key: 'edit',
+      icon: 'pencil-outline',
       title: t('common.edit'),
       onPress: () => router.push({ pathname: '/trip/[id]/edit', params: { id: trip.id } }),
     },
     {
       key: 'delete',
+      icon: 'delete-outline',
       title: t('common.delete'),
       destructive: true,
       onPress: () =>

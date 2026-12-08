@@ -329,6 +329,7 @@ export const testIds = Object.freeze({
     descriptionInputContainer: 'trips:description-input-container',
     submitBtn: 'submit-trip-button', // keep Maestro value
     deleteBtn: 'trips:delete',
+    moreActionsBtn: 'trips:more-actions',
     deleteConfirmBtn: 'trips:delete-confirm',
     editBtn: 'trips:edit',
     inlineDeleteBtn: 'trips:inline-delete',

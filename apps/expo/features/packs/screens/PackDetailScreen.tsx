@@ -232,11 +232,17 @@ export function PackDetailScreen() {
   };
 
   const overflowActions: OverflowAction[] = [
-    { key: 'share', title: t('packs.share'), onPress: handleSharePack },
+    {
+      key: 'share',
+      icon: 'share-variant-outline',
+      title: t('packs.share'),
+      onPress: handleSharePack,
+    },
     ...(isOwnedByUser
       ? [
           {
             key: 'analyze',
+            icon: 'clipboard-search-outline' as const,
             title: isAnalyzing ? t('packs.analyzing') : t('packs.findGaps'),
             onPress: () => {
               if (!isAnalyzing) void handleAnalyzeGapsPress();
@@ -248,6 +254,7 @@ export function PackDetailScreen() {
       ? [
           {
             key: 'breakdown',
+            icon: 'chart-donut' as const,
             title: t('weightAnalysis.seeBreakdown'),
             onPress: () =>
               router.push({ pathname: '/weight-analysis/[id]', params: { id: pack.id } }),
@@ -258,6 +265,7 @@ export function PackDetailScreen() {
       ? [
           {
             key: 'delete',
+            icon: 'delete-outline' as const,
             title: t('common.delete'),
             destructive: true,
             onPress: () => confirmDelete(),

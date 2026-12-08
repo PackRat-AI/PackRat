@@ -43,11 +43,13 @@ export function PackCard({
       ? [
           {
             key: 'edit',
+            icon: 'pencil-outline' as const,
             title: 'Edit',
             onPress: () => router.push({ pathname: '/pack/[id]/edit', params: { id: pack.id } }),
           },
           {
             key: 'delete',
+            icon: 'delete-outline' as const,
             title: 'Delete',
             destructive: true,
             onPress: () =>
@@ -66,6 +68,7 @@ export function PackCard({
       ? [
           {
             key: 'duplicate',
+            icon: 'content-copy' as const,
             title: isDuplicating ? 'Copying…' : 'Copy to my packs',
             onPress: () => {
               if (!isDuplicating) duplicatePack(pack.id);
@@ -92,7 +95,7 @@ export function PackCard({
           items={[
             pack.category ? { icon: 'tag-outline', label: pack.category } : null,
             {
-              icon: 'format-list-bulleted',
+              icon: 'format-list-bulleted' as const,
               label: `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`,
             },
             pack.isPublic ? { icon: 'earth', label: 'Public' } : null,

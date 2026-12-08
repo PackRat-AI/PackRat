@@ -59,6 +59,7 @@ export function PackItemCard({
       ? [
           {
             key: 'edit',
+            icon: 'pencil-outline' as const,
             title: 'Edit',
             onPress: () =>
               router.push({
@@ -68,6 +69,7 @@ export function PackItemCard({
           },
           {
             key: 'delete',
+            icon: 'delete-outline' as const,
             title: 'Delete',
             destructive: true,
             onPress: () =>
