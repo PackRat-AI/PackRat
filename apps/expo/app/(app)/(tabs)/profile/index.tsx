@@ -24,9 +24,7 @@ import { usePacks } from 'expo-app/features/packs/hooks/usePacks';
 import { uploadImage } from 'expo-app/features/packs/utils/uploadImage';
 import { ProfileAuthWall } from 'expo-app/features/profile/components';
 import { useUpdateProfile } from 'expo-app/features/profile/hooks/useUpdateProfile';
-import { useTripStatsRecord } from 'expo-app/features/trip-stats/hooks/useTripStats';
 import { useTrips } from 'expo-app/features/trips/hooks/useTrips';
-import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import { cn } from 'expo-app/lib/cn';
 import { hasUnsyncedChanges } from 'expo-app/lib/hasUnsyncedChanges';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
@@ -108,8 +106,6 @@ function Profile() {
   } as const;
 
   const needsSignIn = use$(sessionExpired);
-  const enableTripStats = useFeatureFlag('enableTripStats');
-  const tripStats = useTripStatsRecord();
 
   // Generate display data based on user information
   const displayName =
@@ -148,17 +144,6 @@ function Profile() {
       leftView: <RowIcon name="email-outline" />,
       ...(Platform.OS === 'ios' ? { value: email } : { subTitle: email }),
     },
-    ...(enableTripStats && tripStats.hasTrips
-      ? [
-          {
-            id: 'trip-stats',
-            title: t('tripStats.title'),
-            leftView: <RowIcon name="chart-box-outline" />,
-            testID: testIds.tripStats.profileRow,
-            onPress: () => router.push('/trip-stats'),
-          },
-        ]
-      : []),
   ];
 
   return (
