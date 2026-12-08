@@ -20,7 +20,6 @@ import {
   downloadLocalModel,
   isAppleIntelligenceAvailable,
 } from 'expo-app/features/ai/lib/localModelManager';
-import { DeleteAccountButton } from 'expo-app/features/auth/components/DeleteAccountButton';
 import { useAuth } from 'expo-app/features/auth/hooks/useAuth';
 import { useSpeedUnit } from 'expo-app/features/auth/hooks/useSpeedUnit';
 import { useTemperatureUnit } from 'expo-app/features/auth/hooks/useTemperatureUnit';
@@ -545,15 +544,6 @@ export default function SettingsScreen() {
             </View>
           </View>
         </View>
-
-        {isAuthenticated && (
-          <View>
-            <Text variant="subhead" className="mb-4">
-              {t('profile.dangerZone')}
-            </Text>
-            <DeleteAccountButton />
-          </View>
-        )}
 
         {__DEV__ && (
           <View>

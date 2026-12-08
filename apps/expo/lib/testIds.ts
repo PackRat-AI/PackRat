@@ -619,17 +619,23 @@ export const testIds = Object.freeze({
     signOutBtn: 'sign-out-button', // keep Maestro value
     firstNameInput: 'profile:first-name-input',
     lastNameInput: 'profile:last-name-input',
-    usernameInput: 'profile:username-input',
     saveBtn: 'profile:save',
     nameEditBtn: 'profile:name-edit',
     settingsBtn: 'profile:settings-btn',
+    packsCount: 'profile:packs-count',
+    tripsCount: 'profile:trips-count',
+    sharedPacksCount: 'profile:shared-packs-count',
+    emailRow: 'profile:email',
+    memberSinceRow: 'profile:member-since',
+    deleteAccountBtn: 'profile:delete-account',
+    snackbar: 'profile:snackbar',
+    guestCard: 'profile:guest-card',
+    createAccountBtn: 'profile:create-account',
   }),
 
   // ── Settings ──────────────────────────────────────────────────────────────
   settings: Object.freeze({
     aiModelsSection: 'settings:ai-models',
-    dangerZone: 'settings:danger-zone',
-    deleteAccountBtn: 'settings:delete-account',
     weightUnitControl: 'settings:weight-unit',
     temperatureUnitControl: 'settings:temperature-unit',
     speedUnitControl: 'settings:speed-unit',
