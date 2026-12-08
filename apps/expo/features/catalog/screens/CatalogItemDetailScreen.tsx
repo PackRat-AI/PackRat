@@ -315,14 +315,14 @@ export function CatalogItemDetailScreen() {
         {/* Product stage: a large photo on white, as in Google Shopping and the App Store */}
         <Pressable
           onPress={() => (item.images?.length ?? 0) > 0 && setViewerIndex(0)}
-          className="mx-4 mt-2 overflow-hidden rounded-3xl bg-white"
+          className="mx-4 mt-2"
           accessibilityRole="imagebutton"
           accessibilityLabel={item.name}
         >
           <CatalogItemImage
             imageUrl={item.images?.[0]}
             resizeMode="contain"
-            className="h-72 w-full"
+            className="h-72 w-full rounded-3xl bg-white"
           />
           {(item.images?.length ?? 0) > 0 ? (
             <View
@@ -343,10 +343,14 @@ export function CatalogItemDetailScreen() {
               <Pressable
                 key={`${uri}-${i}`}
                 onPress={() => setViewerIndex(i)}
-                className="h-14 w-14 overflow-hidden rounded-xl bg-white"
+                className="h-14 w-14"
                 accessibilityRole="imagebutton"
               >
-                <CatalogItemImage imageUrl={uri} resizeMode="contain" className="h-full w-full" />
+                <CatalogItemImage
+                  imageUrl={uri}
+                  resizeMode="contain"
+                  className="h-full w-full rounded-xl bg-white"
+                />
               </Pressable>
             ))}
           </ScrollView>

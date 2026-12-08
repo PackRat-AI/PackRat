@@ -32,13 +32,11 @@ export function CatalogItemCard({ item, onPress }: CatalogItemCardProps) {
   return (
     <ListCard onPress={onPress} testID={testIds.catalog.item(item.name)}>
       <View className="flex-row gap-4">
-        <View className="overflow-hidden rounded-xl bg-white" style={{ width: 88, height: 88 }}>
-          <CatalogItemImage
-            imageUrl={item.images?.[0]}
-            resizeMode="contain"
-            style={{ width: 88, height: 88 }}
-          />
-        </View>
+        <CatalogItemImage
+          imageUrl={item.images?.[0]}
+          resizeMode="contain"
+          className="h-[88px] w-[88px] rounded-xl bg-white"
+        />
         <View className="flex-1 gap-0.5">
           {item.brand ? (
             <Text variant="caption1" className="text-muted-foreground" numberOfLines={1}>

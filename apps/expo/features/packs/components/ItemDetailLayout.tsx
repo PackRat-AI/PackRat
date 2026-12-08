@@ -1,7 +1,6 @@
 import { Text } from '@packrat/ui/src/text';
 import { SectionHeader, StatGrid, TonalChip } from 'expo-app/components/md3';
 import { useFormatGrams } from 'expo-app/features/gear/lib/format';
-import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -41,7 +40,6 @@ export function ItemDetailLayout({
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const { colors } = useColorScheme();
   const formatGrams = useFormatGrams();
   const each = convertToGrams({ weight: Number(weight) || 0, unit: weightUnit });
   const qty = Math.max(1, quantity || 1);
@@ -49,12 +47,8 @@ export function ItemDetailLayout({
   return (
     <SafeAreaView edges={['bottom']} className="flex-1">
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
-        <View
-          className="mx-4 mt-2 overflow-hidden rounded-3xl"
-          style={{ backgroundColor: colors.card }}
-        >
-          {image}
-        </View>
+        {/* No fill on the clipping frame: on Android it shows as a thin arc at each corner. */}
+        <View className="mx-4 mt-2 overflow-hidden rounded-3xl">{image}</View>
 
         <View className="gap-2 px-4 pt-4">
           <Text variant="title1" className="font-semibold">
