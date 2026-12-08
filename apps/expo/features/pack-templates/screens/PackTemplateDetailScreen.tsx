@@ -1,3 +1,4 @@
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { useSheetRef } from '@packrat/ui/src/bottom-sheet';
 import { Button } from '@packrat/ui/src/button';
 import { Text } from '@packrat/ui/src/text';
@@ -17,6 +18,7 @@ import { usePackTemplateDetails } from '../hooks';
 import type { PackTemplateItem } from '../types';
 
 export function PackTemplateDetailScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const [activeTab, setActiveTab] = useState('all');
@@ -78,7 +80,7 @@ export function PackTemplateDetailScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <ScrollView stickyHeaderIndices={[2]}>
+      <ScrollView {...appBarScroll} stickyHeaderIndices={[2]}>
         {packTemplate.image && (
           <Image
             source={{ uri: packTemplate.image }}

@@ -1,4 +1,5 @@
 import { isDefined } from '@packrat/guards';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
@@ -28,6 +29,7 @@ import {
 } from '../hooks';
 
 export function ItemDetailScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const { t } = useTranslation();
   const { id } = useLocalSearchParams();
   const isOwnedByUser = usePackItemOwnershipCheck(id as string);
@@ -121,7 +123,7 @@ export function ItemDetailScreen() {
 
   return (
     <SafeAreaView edges={['bottom']} className="flex-1">
-      <ScrollView>
+      <ScrollView {...appBarScroll}>
         <PackItemImage
           item={item}
           className="h-64 w-full"

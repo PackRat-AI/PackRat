@@ -1,4 +1,5 @@
 import { assertDefined } from '@packrat/guards';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Text } from '@packrat/ui/src/text';
 import { Chip } from 'expo-app/components/initial/Chip';
 import { WeightBadge } from 'expo-app/components/initial/WeightBadge';
@@ -19,6 +20,7 @@ import { PackTemplateItemImage } from '../components/PackTemplateItemImage';
 import { usePackTemplateItem } from '../hooks/usePackTemplateItem';
 
 export function PackTemplateItemDetailScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const { t } = useTranslation();
 
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -38,7 +40,7 @@ export function PackTemplateItemDetailScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <ScrollView>
+      <ScrollView {...appBarScroll}>
         <PackTemplateItemImage
           item={item}
           className="h-64 w-full"

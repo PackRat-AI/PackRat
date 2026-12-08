@@ -1,3 +1,4 @@
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { Form, FormItem, FormSection } from '@packrat/ui/src/form';
 import { Text } from '@packrat/ui/src/text';
@@ -10,6 +11,7 @@ import { Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function NotificationsScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const [notifications, setNotifications] = React.useState({
@@ -50,6 +52,7 @@ export default function NotificationsScreen() {
       />
 
       <ScrollView
+        {...appBarScroll}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingBottom: insets.bottom }}
       >

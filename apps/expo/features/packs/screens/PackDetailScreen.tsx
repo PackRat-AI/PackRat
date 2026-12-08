@@ -1,4 +1,5 @@
 import { isDefined } from '@packrat/guards';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Sheet, SheetView, useSheetRef } from '@packrat/ui/src/bottom-sheet';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -41,6 +42,7 @@ import type { Pack, PackCategory, PackItem } from '../types';
 import { packLinkUrl } from '../utils/packLinkUrl';
 
 export function PackDetailScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const { t } = useTranslation();
   const router = useRouter();
   const params = useLocalSearchParams();
@@ -484,7 +486,7 @@ export function PackDetailScreen() {
 
   return (
     <SafeAreaView className="flex-1" edges={['bottom']}>
-      <ScrollView stickyHeaderIndices={[2]} contentContainerClassName="pb-24">
+      <ScrollView {...appBarScroll} stickyHeaderIndices={[2]} contentContainerClassName="pb-24">
         {pack.image && (
           <Image
             source={{ uri: pack.image }}

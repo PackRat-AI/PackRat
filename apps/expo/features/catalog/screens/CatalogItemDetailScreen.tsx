@@ -1,5 +1,6 @@
 import type { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
 import { use$ } from '@legendapp/state/react';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { Snackbar, type SnackbarHandle } from '@packrat/ui/src/snackbar';
 import { Text } from '@packrat/ui/src/text';
@@ -99,6 +100,7 @@ function VariantRow({ variant }: { variant: CatalogItem }) {
 }
 
 export function CatalogItemDetailScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const { data: item, isLoading, isError, refetch } = useCatalogItemDetails(id as string);
@@ -319,7 +321,7 @@ export function CatalogItemDetailScreen() {
         initialIndex={viewerIndex ?? 0}
         onClose={() => setViewerIndex(null)}
       />
-      <ScrollView contentContainerClassName="pb-24">
+      <ScrollView {...appBarScroll} contentContainerClassName="pb-24">
         {/* Hero image — tap to open full-screen viewer */}
         <TouchableOpacity
           activeOpacity={0.92}

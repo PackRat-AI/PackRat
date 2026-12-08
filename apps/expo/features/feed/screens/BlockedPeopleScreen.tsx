@@ -1,4 +1,5 @@
 import { Alert, type AlertMethods } from '@packrat/ui/src/alert';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
@@ -16,6 +17,7 @@ import { displayName } from '../utils/mentions';
 
 /** Everyone the user has blocked, from the feed or trail reports, each of whom can be unblocked. */
 export function BlockedPeopleScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const { t } = useTranslation();
   const { colors } = useColorScheme();
   const alertRef = useRef<AlertMethods>(null);
@@ -57,6 +59,7 @@ export function BlockedPeopleScreen() {
         </View>
       ) : (
         <FlatList
+          {...appBarScroll}
           data={blocked.data ?? []}
           keyExtractor={(person) => person.id}
           contentContainerStyle={{ flexGrow: 1, paddingVertical: 8 }}

@@ -1,5 +1,6 @@
 import type { WatchedLocation } from '@packrat/schemas/weatherMonitoring';
 import { Alert, type AlertMethods } from '@packrat/ui/src/alert';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { Snackbar, type SnackbarHandle } from '@packrat/ui/src/snackbar';
 import { Text } from '@packrat/ui/src/text';
@@ -125,6 +126,7 @@ function WatchedTripRow({ trip }: { trip: Trip }) {
  * swiping or with the row's trailing button; add from search.
  */
 export default function WatchListScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const { t } = useTranslation();
   const { colors } = useColorScheme();
   const insets = useSafeAreaInsets();
@@ -348,6 +350,7 @@ export default function WatchListScreen() {
         </View>
       ) : (
         <SectionList
+          {...appBarScroll}
           sections={sections}
           keyExtractor={(row) => (row.kind === 'trip' ? `trip-${row.trip.id}` : row.location.id)}
           renderItem={({ item }) =>
