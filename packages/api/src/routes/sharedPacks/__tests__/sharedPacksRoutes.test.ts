@@ -93,7 +93,7 @@ describe('feature gate', () => {
     const res = await call(sharedPacksRoutes, { method: 'GET', path: '/shared-packs' });
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ code: 'FEATURE_EARLY_ACCESS', key: 'shared-packs' });
-    expect(mocks.service.listSharedPacks).not.toHaveBeenCalled();
+    expect(mocks.service.listSharedPacks).toHaveBeenCalledTimes(0);
   });
 });
 
@@ -222,7 +222,7 @@ describe('/packs/:packId sharing', () => {
       body: { email: 'not-an-email', role: 'owner' },
     });
     expect(res.status).toBe(422);
-    expect(mocks.service.createInvite).not.toHaveBeenCalled();
+    expect(mocks.service.createInvite).toHaveBeenCalledTimes(0);
   });
 
   it('cancels an invite', async () => {
