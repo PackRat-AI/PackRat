@@ -22,6 +22,7 @@ export function ListCard({
   testID,
   className,
   selected = false,
+  dimmed = false,
   children,
 }: {
   onPress?: () => void;
@@ -29,6 +30,8 @@ export function ListCard({
   testID?: string;
   className?: string;
   selected?: boolean;
+  /** Fades the content of a done item (a packed checklist row). The card itself stays flat. */
+  dimmed?: boolean;
   children: ReactNode;
 }) {
   const { colors } = useColorScheme();
@@ -37,7 +40,7 @@ export function ListCard({
       className={cn('mb-2 overflow-hidden rounded-xl', className)}
       style={{
         backgroundColor: selected ? colors.secondary : colors.card,
-        elevation: selected ? 0 : 1,
+        elevation: selected || dimmed ? 0 : 1,
         borderWidth: selected ? 1 : 0,
         borderColor: colors.primary,
       }}
@@ -50,6 +53,7 @@ export function ListCard({
         accessibilityState={{ selected }}
         android_ripple={{ color: colors.grey5 }}
         className="p-4"
+        style={dimmed ? { opacity: 0.5 } : undefined}
       >
         {children}
       </Pressable>
