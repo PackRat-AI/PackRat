@@ -11,7 +11,16 @@
  * and rewrites its `<head>` with the item's title and description. The item
  * itself is embedded as JSON for the page to render, so the browser makes no
  * API call of its own: the API does not allow the `packratai.com` origin.
+ *
+ * Invite links (`/packs/join/{token}`) share the `/packs/` prefix but are not
+ * packs: they get their own static page that hands the visitor to the app.
  */
+import {
+  PACK_INVITE_PREFIX,
+  PACK_INVITE_SHELL_PATH,
+  PACK_INVITE_TITLE,
+  parseInviteToken,
+} from '../lib/pack-invite';
 import {
   parsePackId,
   SHARED_PACK_DATA_ID,
@@ -213,9 +222,28 @@ async function serve<T>({
   return rewriteShell({ shell, route, id, payload });
 }
 
+/**
+ * An invite link (`/packs/join/{token}`) opened in a browser. Joining happens in the app, so the
+ * page only needs its static shell: no API call, and nothing about the pack is revealed.
+ */
+async function serveInvite({ request, env }: { request: Request; env: Env }): Promise<Response> {
+  const url = new URL(request.url);
+  const shell = await env.ASSETS.fetch(new Request(new URL(PACK_INVITE_SHELL_PATH, url), request));
+  if (!shell.ok) return shell;
+  const rewritten = new HTMLRewriter()
+    .on('title', { element: (el) => el.setInnerContent(PACK_INVITE_TITLE) })
+    .transform(shell);
+  const headers = new Headers(shell.headers);
+  headers.delete('ETag');
+  headers.set('Cache-Control', 'public, max-age=300');
+  const status = parseInviteToken(url.pathname) ? 200 : 404;
+  return new Response(rewritten.body, { status, headers });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
+    if (pathname.startsWith(PACK_INVITE_PREFIX)) return serveInvite({ request, env });
     if (pathname.startsWith(postRoute.prefix)) return serve({ request, env, route: postRoute });
     if (pathname.startsWith(packRoute.prefix)) return serve({ request, env, route: packRoute });
     return env.ASSETS.fetch(request);
