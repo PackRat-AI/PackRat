@@ -1,0 +1,102 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiClient } from 'expo-app/lib/api/packrat';
+import type { SharedPacksScope } from '../types';
+import { isEarlyAccessError, isNotMemberError } from '../utils/errors';
+import { sharedPacksTotal } from '../utils/format';
+import { sharedPacksKeys } from './queryKeys';
+import { sharedPacksRequest } from './request';
+import { useSharedPacksAvailable } from './useSharedPacksAvailable';
+
+/** Refusals never get better on retry; network and server failures might. */
+function retryUnlessRefused(failureCount: number, error: unknown) {
+  if (isEarlyAccessError(error) || isNotMemberError(error)) return false;
+  return failureCount < 2;
+}
+
+/** Packs shared with me, or by me, most recently changed first. */
+export function useSharedPacksList(scope: SharedPacksScope) {
+  const { canQuery } = useSharedPacksAvailable();
+  return useQuery({
+    queryKey: sharedPacksKeys.list(scope),
+    queryFn: () =>
+      sharedPacksRequest({
+        action: 'listSharedPacks',
+        extra: { scope },
+        request: () => apiClient['shared-packs'].get({ query: { scope } }),
+      }),
+    enabled: canQuery,
+    retry: retryUnlessRefused,
+  });
+}
+
+/** Invites addressed to me that I have not answered yet. */
+export function useMyPackInvites() {
+  const { canQuery } = useSharedPacksAvailable();
+  return useQuery({
+    queryKey: sharedPacksKeys.invites,
+    queryFn: () =>
+      sharedPacksRequest({
+        action: 'listMyInvites',
+        request: () => apiClient['shared-packs'].invites.get(),
+      }),
+    enabled: canQuery,
+    retry: retryUnlessRefused,
+  });
+}
+
+/** Accept or decline an invite; both refresh the invites and the Shared with me list. */
+export function useAnswerPackInvite() {
+  const queryClient = useQueryClient();
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: sharedPacksKeys.invites }),
+      queryClient.invalidateQueries({ queryKey: sharedPacksKeys.list('with-me') }),
+    ]);
+
+  const accept = useMutation({
+    mutationFn: (inviteId: string) =>
+      sharedPacksRequest({
+        action: 'acceptInvite',
+        extra: { inviteId },
+        request: () => apiClient['shared-packs'].invites({ inviteId }).accept.post(),
+      }),
+    onSettled: refresh,
+  });
+
+  const decline = useMutation({
+    mutationFn: (inviteId: string) =>
+      sharedPacksRequest({
+        action: 'declineInvite',
+        extra: { inviteId },
+        request: () => apiClient['shared-packs'].invites({ inviteId }).decline.post(),
+      }),
+    onSettled: refresh,
+  });
+
+  return { accept, decline };
+}
+
+/** Joins a pack from an invite-link token. Idempotent on the server. */
+export function useJoinSharedPack() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (token: string) =>
+      sharedPacksRequest({
+        action: 'joinWithToken',
+        request: () => apiClient['shared-packs'].join.post({ token }),
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: sharedPacksKeys.all }),
+  });
+}
+
+/**
+ * How many packs are shared with me and by me together, for the profile. Null while the flag is
+ * off, when signed out, or until both lists have loaded.
+ */
+export function useSharedPacksCount(): number | null {
+  const { canQuery } = useSharedPacksAvailable();
+  const withMe = useSharedPacksList('with-me');
+  const byMe = useSharedPacksList('by-me');
+  if (!canQuery) return null;
+  return sharedPacksTotal({ withMe: withMe.data, byMe: byMe.data });
+}
