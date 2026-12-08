@@ -232,6 +232,7 @@ export function PackDetailScreen() {
   };
 
   const overflowActions: OverflowAction[] = [
+    { key: 'share', title: t('packs.share'), onPress: handleSharePack },
     ...(isOwnedByUser
       ? [
           {
@@ -449,14 +450,6 @@ export function PackDetailScreen() {
             <Icon name="creation-outline" size={18} />
             <Text>{t('packs.askAI')}</Text>
           </Button>
-          <Button
-            variant="secondary"
-            size="icon"
-            onPress={handleSharePack}
-            accessibilityLabel={t('packs.share')}
-          >
-            <Icon name="share-variant-outline" size={20} />
-          </Button>
         </View>
 
         <SectionHeader title={t('packs.weight')} />
@@ -478,10 +471,10 @@ export function PackDetailScreen() {
                 {t('packs.packingProgress')}
               </Text>
               <Text variant="footnote" className="text-muted-foreground">
-                {t('packs.packedOf', {
+                {`${t('packs.packedOf', {
                   packed: packingProgress.packed,
                   total: packingProgress.total,
-                })}
+                })} · ${packingProgress.percentage}%`}
               </Text>
             </View>
             <LinearProgress value={packingProgress.percentage} />
