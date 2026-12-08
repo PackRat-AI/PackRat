@@ -1,22 +1,14 @@
 import { isArray } from '@packrat/guards';
 import { showAlert } from '@packrat/ui/src/alert-host';
 import { Text } from '@packrat/ui/src/text';
-import {
-  ListCard,
-  MetaRow,
-  type OverflowAction,
-  OverflowMenu,
-  WeightSplitBar,
-} from 'expo-app/components/md3';
+import { ListCard, MetaRow, type OverflowAction, OverflowMenu } from 'expo-app/components/md3';
 import { useFormatGrams } from 'expo-app/features/gear/lib/format';
 import { testIds } from 'expo-app/lib/testIds';
 import { router } from 'expo-router';
-import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useDeletePack, useDuplicatePack, usePackDetailsFromStore } from '../hooks';
 import { usePackOwnershipCheck } from '../hooks/usePackOwnershipCheck';
 import type { Pack, PackInStore } from '../types';
-import { computeWeightAnalysis } from '../utils/weightAnalysis';
 
 type PackCardProps = {
   pack: Pack | PackInStore;
@@ -27,8 +19,7 @@ type PackCardProps = {
 
 /**
  * One pack in a list, text first like a Keep note or a Strava activity: the name, category, item
- * count and visibility as quiet metadata, base and total weight, and a bar splitting the base
- * weight by category.
+ * count and visibility as quiet metadata, then base and total weight.
  */
 export function PackCard({
   pack: packArg,
@@ -46,14 +37,6 @@ export function PackCard({
   const pack = (isOwnedByUser ? packFromStore : packArg) as Pack;
 
   const items = 'items' in pack && isArray(pack.items) ? pack.items : [];
-  const segments = useMemo(
-    () =>
-      computeWeightAnalysis({ items, includeWornAndConsumable: false }).slices.map((slice) => ({
-        key: slice.name,
-        grams: slice.grams,
-      })),
-    [items],
-  );
 
   const actions: OverflowAction[] = [
     ...(isOwnedByUser && !isGenUI
@@ -121,7 +104,6 @@ export function PackCard({
         <WeightFigure label="Base" value={formatGrams(baseWeight)} />
         <WeightFigure label="Total" value={formatGrams(totalWeight)} />
       </View>
-      <WeightSplitBar segments={segments} className="mt-3" />
     </ListCard>
   );
 }
