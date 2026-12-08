@@ -1,6 +1,6 @@
 # Packs, gear and trips: lists, cards and detail screens
 
-How a hiker browses and reads their packs, the gear catalog, pack templates, trips and their profile: what each list shows, what each card says at a glance, and what each detail screen leads with.
+How a hiker browses and reads their packs, the gear catalog, pack templates and trips: what each list shows, what each card says at a glance, and what each detail screen leads with.
 
 ## The model in one paragraph
 
@@ -29,10 +29,6 @@ Templates use the same card as packs, with a verified seal on official templates
 ## Trips list
 
 Each trip card leads with a calendar tile showing the start date, then the trip name, place, and date range with its length in days. Chips flag an unread weather alert, a new trail report, or a trip left out of stats. Upcoming trips also show the countdown and how much of the trip's pack is packed. A ⋮ menu holds Edit and Delete.
-
-## Profile
-
-The profile opens on the hiker's photo with a camera badge for changing it, their name and email, and a summary of how many packs and trips they have. Below come rows with leading icons for name, email and trip stats, then an outlined Log out button.
 
 ## What the user controls
 
