@@ -1,6 +1,7 @@
 import { Text } from '@packrat/ui/src/text';
 import * as Sentry from '@sentry/react-native';
 import { Icon } from 'expo-app/components/Icon';
+import { MetaRow, StatGrid } from 'expo-app/components/md3';
 import { useTemperatureUnit } from 'expo-app/features/auth/hooks/useTemperatureUnit';
 import { getWeatherIconByCondition } from 'expo-app/features/weather/lib/weatherIcons';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
@@ -124,75 +125,53 @@ export function WeatherGenerativeUI({ toolInvocation }: WeatherGenerativeUIProps
       );
     case 'output-available':
       return toolInvocation.output.success ? (
-        <View className="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
-          {/* Header */}
-          <View className="border-b border-gray-100 dark:border-gray-700 bg-blue-50 dark:bg-blue-900/20 px-4 py-3">
-            <View className="flex-row items-center gap-2">
-              <Icon name="map-marker-radius-outline" size={16} color={colors.primary} />
-              <Text className="text-base font-semibold text-blue-800 dark:text-blue-200">
-                {t('ai.tools.weatherIn', {
+        <View
+          className="overflow-hidden rounded-xl p-4"
+          style={{ backgroundColor: colors.card, elevation: 1 }}
+        >
+          <MetaRow
+            items={[
+              {
+                icon: 'map-marker-radius-outline',
+                label: t('ai.tools.weatherIn', {
                   location: toolInvocation.output.data.name || toolInvocation.input.location,
-                })}
+                }),
+              },
+            ]}
+          />
+          <View className="flex-row items-center gap-4 py-3">
+            <Icon
+              name={getWeatherIconByCondition({
+                condition: toolInvocation.output.data.condition || '',
+                isDay: toolInvocation.output.data.details?.isDay,
+              })}
+              size={48}
+              color={colors.primary}
+            />
+            <View className="flex-1">
+              <Text variant="largeTitle" className="font-normal">
+                {displayTemperature(toolInvocation.output.data.temperature)}
+              </Text>
+              <Text variant="body" className="text-muted-foreground">
+                {toolInvocation.output.data.condition || '—'}
               </Text>
             </View>
           </View>
-
-          {/* Main Weather Display */}
-          <View className="p-4">
-            <View className="mb-4 flex-row items-center justify-between">
-              <View className="flex-row items-center">
-                <Icon
-                  name={getWeatherIconByCondition({
-                    condition: toolInvocation.output.data.condition || '',
-                    isDay: toolInvocation.output.data.details?.isDay,
-                  })}
-                  size={48}
-                  color="#3b82f6"
-                />
-                <View>
-                  <Text
-                    className={`text-4xl font-light ${getTemperatureColor(toolInvocation.output.data.temperature)}`}
-                  >
-                    {displayTemperature(toolInvocation.output.data.temperature)}
-                  </Text>
-                  <Text className="mt-1 text-base text-gray-600 dark:text-gray-300">
-                    {toolInvocation.output.data.condition || '—'}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Weather Details */}
-            <View className="rounded-lg bg-gray-50 dark:bg-gray-700 p-3">
-              <View className="flex-row justify-between">
-                <View className="flex-1 items-center">
-                  <View className="mb-1 flex-row items-center">
-                    <Icon name="water" size={16} color="#3b82f6" />
-                    <Text className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                      {t('weather.humidity')}
-                    </Text>
-                  </View>
-                  <Text className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                    {toolInvocation.output.data.details?.humidity ?? '—'}%
-                  </Text>
-                </View>
-
-                <View className="mx-3 w-px bg-gray-200 dark:bg-gray-600" />
-
-                <View className="flex-1 items-center">
-                  <View className="mb-1 flex-row items-center gap-1">
-                    <Icon name="cloud" size={16} color="#3b82f6" />
-                    <Text className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                      {t('ai.tools.wind')}
-                    </Text>
-                  </View>
-                  <Text className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                    {toolInvocation.output.data.details?.windSpeed ?? '—'} mph
-                  </Text>
-                </View>
-              </View>
-            </View>
-          </View>
+          <StatGrid
+            className="mx-0 border border-border"
+            stats={[
+              {
+                key: 'humidity',
+                label: t('weather.humidity'),
+                value: `${toolInvocation.output.data.details?.humidity ?? '—'}%`,
+              },
+              {
+                key: 'wind',
+                label: t('ai.tools.wind'),
+                value: `${toolInvocation.output.data.details?.windSpeed ?? '—'} mph`,
+              },
+            ]}
+          />
         </View>
       ) : (
         <ToolCard
@@ -215,11 +194,3 @@ export function WeatherGenerativeUI({ toolInvocation }: WeatherGenerativeUIProps
       return null;
   }
 }
-
-// Thresholds in Celsius: hot ≥27°C, mild ≥15°C, cool ≥4°C
-const getTemperatureColor = (tempC: number) => {
-  if (tempC >= 27) return 'text-red-600';
-  if (tempC >= 15) return 'text-orange-500';
-  if (tempC >= 4) return 'text-blue-500';
-  return 'text-blue-700';
-};
