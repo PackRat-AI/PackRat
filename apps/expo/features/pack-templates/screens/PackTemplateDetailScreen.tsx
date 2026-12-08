@@ -107,9 +107,6 @@ export function PackTemplateDetailScreen() {
             {packTemplate.category ? (
               <TonalChip icon="tag-outline" label={packTemplate.category} />
             ) : null}
-            {(packTemplate.tags ?? []).map((tag) => (
-              <TonalChip key={tag} label={`#${tag}`} />
-            ))}
           </View>
           {packTemplate.description ? (
             <Text wrap variant="body" className="text-muted-foreground">
