@@ -1,6 +1,8 @@
 import { isString } from '@packrat/guards';
 import { safeJsonParse } from '@packrat/utils';
 import type { ToolUIPart } from 'ai';
+import type { AddItemToPackTool } from './AddItemToPackGenerativeUI';
+import { AddItemToPackGenerativeUI } from './AddItemToPackGenerativeUI';
 import type { CatalogItemsTool } from './CatalogItemsGenerativeUI';
 import { CatalogItemsGenerativeUI } from './CatalogItemsGenerativeUI';
 import type { GuidesRAGTool } from './GuidesRAGGenerativeUI';
@@ -49,6 +51,11 @@ export function ToolInvocationRenderer({ toolInvocation }: ToolInvocationRendere
     case 'tool-getPackItemDetails':
       // safe-cast: case guard narrows type to discriminant literal
       return <PackItemDetailsGenerativeUI toolInvocation={normalizedInvocation as PackItemTool} />;
+    case 'tool-addItemToPack':
+      // safe-cast: case guard narrows type to discriminant literal
+      return (
+        <AddItemToPackGenerativeUI toolInvocation={normalizedInvocation as AddItemToPackTool} />
+      );
     default:
       return null;
   }

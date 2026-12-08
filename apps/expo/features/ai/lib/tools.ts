@@ -246,7 +246,8 @@ export function createLocalTools(isAuthenticated = false) {
             return { success: false, error: `No location found for "${location}"` };
           }
           const weatherData = await getWeatherData(firstResult.id);
-          return { success: true, data: formatWeatherData(weatherData) };
+          // Weather screens' data is °C and km/h; the card needs to know, as the cloud tool's is not.
+          return { success: true, data: { ...formatWeatherData(weatherData), units: 'metric' } };
         } catch (error) {
           Sentry.captureException(error, {
             tags: { feature: 'ai.tool', action: 'getWeatherForLocation' },

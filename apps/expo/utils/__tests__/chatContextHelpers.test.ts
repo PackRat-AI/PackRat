@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import i18next from 'i18next';
+import { beforeAll, describe, expect, it } from 'vitest';
+import en from '../../lib/i18n/locales/en.json';
 import {
   generatePromptWithContext,
   getContextualGreeting,
@@ -44,85 +46,112 @@ describe('generatePromptWithContext', () => {
   });
 });
 
+// A real i18next instance over en.json, so these tests check the shipped copy and interpolation.
+const i18n = i18next.createInstance();
+beforeAll(async () => {
+  await i18n.init({
+    lng: 'en',
+    resources: { en: { translation: en } },
+    interpolation: { escapeValue: false },
+    showSupportNotice: false,
+  });
+});
+const t = i18n.t.bind(i18n);
+
 describe('getContextualSuggestions', () => {
-  it('returns unauthenticated suggestions when no args provided', () => {
-    const suggestions = getContextualSuggestions();
-    expect(Array.isArray(suggestions)).toBe(true);
-    expect(suggestions.length).toBeGreaterThan(0);
-    // unauthenticated suggestions do not include tool-dependent prompts like weather lookups
-    expect(suggestions.some((s) => s.toLowerCase().includes('london'))).toBe(false);
+  it('offers the five general chips when no context is given', () => {
+    const suggestions = getContextualSuggestions({ t });
+    expect(suggestions.map((s) => s.label)).toEqual([
+      'Ultralight tips',
+      'Gear for a 3-day hike',
+      'Rain prep',
+      'Essential first aid',
+      'Food planning',
+    ]);
+    expect(suggestions[1]?.prompt).toBe('What gear should I pack for a 3-day summer hike?');
   });
 
-  it('returns unauthenticated suggestions when isAuthenticated is false', () => {
-    const suggestions = getContextualSuggestions({ isAuthenticated: false });
-    expect(suggestions.some((s) => s.toLowerCase().includes('ultralight'))).toBe(true);
+  it('offers the general chips for a general context', () => {
+    expect(getContextualSuggestions({ context: { contextType: 'general' }, t })).toEqual(
+      getContextualSuggestions({ t }),
+    );
   });
 
-  it('returns authenticated general suggestions when isAuthenticated is true', () => {
-    const suggestions = getContextualSuggestions({ isAuthenticated: true });
-    expect(Array.isArray(suggestions)).toBe(true);
-    expect(suggestions.length).toBeGreaterThan(0);
-    // authenticated suggestions include tool-driven prompts like weather
-    expect(suggestions.some((s) => s.toLowerCase().includes('weather'))).toBe(true);
-  });
-
-  it('returns authenticated suggestions for a general context', () => {
+  it('names the item in the first label and every prompt', () => {
     const suggestions = getContextualSuggestions({
-      context: { contextType: 'general' },
-      isAuthenticated: true,
+      context: { contextType: 'item', itemName: 'Rain Jacket' },
+      t,
     });
-    expect(Array.isArray(suggestions)).toBe(true);
-    expect(suggestions.length).toBeGreaterThan(0);
+    expect(suggestions.map((s) => s.label)).toEqual([
+      'About Rain Jacket',
+      'Alternatives',
+      'Lighter options',
+      'Care tips',
+    ]);
+    expect(suggestions.map((s) => s.prompt)).toEqual([
+      'Tell me more about Rain Jacket.',
+      'What are good alternatives to Rain Jacket?',
+      'How can I carry less weight than my Rain Jacket?',
+      'How should I care for and store my Rain Jacket?',
+    ]);
   });
 
-  it('returns unauthenticated suggestions for a general context', () => {
-    const suggestions = getContextualSuggestions({ context: { contextType: 'general' } });
-    expect(Array.isArray(suggestions)).toBe(true);
-    expect(suggestions.length).toBeGreaterThan(0);
+  it('falls back to the general chips for an item context without a name', () => {
+    expect(getContextualSuggestions({ context: { contextType: 'item' }, t })).toEqual(
+      getContextualSuggestions({ t }),
+    );
   });
 
-  it('returns item-specific suggestions with item name', () => {
+  it('offers the five named pack chips, quoting the pack in each prompt', () => {
     const suggestions = getContextualSuggestions({
-      context: {
-        contextType: 'item',
-        itemName: 'Rain Jacket',
-      },
+      context: { contextType: 'pack', packName: 'Weekend' },
+      t,
     });
-    expect(suggestions.some((s) => s.includes('Rain Jacket'))).toBe(true);
+    expect(suggestions.map((s) => s.label)).toEqual([
+      "What's missing?",
+      'Cut weight',
+      'Heaviest items',
+      'Redundant gear',
+      'Rain ready',
+    ]);
+    expect(suggestions[4]?.prompt).toBe('Is “Weekend” ready for wet weather? What should I add?');
+    expect(suggestions.every((s) => s.prompt.includes('“Weekend”'))).toBe(true);
   });
 
-  it('returns pack-specific suggestions for pack context', () => {
-    const suggestions = getContextualSuggestions({ context: { contextType: 'pack' } });
-    expect(suggestions.length).toBeGreaterThan(0);
+  it('refers to "my pack" when the pack has no name', () => {
+    const suggestions = getContextualSuggestions({ context: { contextType: 'pack' }, t });
+    expect(suggestions[0]?.prompt).toBe(
+      'Review my pack and tell me what essential gear is missing.',
+    );
   });
 });
 
 describe('getContextualGreeting', () => {
-  it('returns a general greeting when no context is provided', () => {
-    const greeting = getContextualGreeting();
-    expect(typeof greeting).toBe('string');
-    expect(greeting.length).toBeGreaterThan(0);
+  it('greets generally with no context', () => {
+    expect(getContextualGreeting({ t })).toBe('Ask me anything about gear, trips or packing.');
   });
 
-  it('returns a general greeting for general context', () => {
-    const greeting = getContextualGreeting({ contextType: 'general' });
-    expect(typeof greeting).toBe('string');
-    expect(greeting.length).toBeGreaterThan(0);
+  it('greets generally for a general context', () => {
+    expect(getContextualGreeting({ context: { contextType: 'general' }, t })).toBe(
+      'Ask me anything about gear, trips or packing.',
+    );
   });
 
-  it('includes the item name in the greeting for item context', () => {
-    const greeting = getContextualGreeting({ contextType: 'item', itemName: 'Tent' });
-    expect(greeting).toContain('Tent');
+  it('names the item for an item context', () => {
+    expect(getContextualGreeting({ context: { contextType: 'item', itemName: 'Tent' }, t })).toBe(
+      'Ask about Tent: alternatives, weight savings or how to care for it.',
+    );
   });
 
-  it('returns a pack greeting when pack name is provided', () => {
-    const greeting = getContextualGreeting({ contextType: 'pack', packName: 'Weekend Pack' });
-    expect(greeting).toContain('Weekend Pack');
+  it('names the pack for a pack context', () => {
+    expect(
+      getContextualGreeting({ context: { contextType: 'pack', packName: 'Weekend Pack' }, t }),
+    ).toBe("I can see what's in Weekend Pack. Ask about gaps, weight or what to leave behind.");
   });
 
-  it('returns a fallback greeting for pack context without a pack name', () => {
-    const greeting = getContextualGreeting({ contextType: 'pack' });
-    expect(typeof greeting).toBe('string');
-    expect(greeting.length).toBeGreaterThan(0);
+  it('greets generally for a pack context without a name', () => {
+    expect(getContextualGreeting({ context: { contextType: 'pack' }, t })).toBe(
+      'Ask me anything about gear, trips or packing.',
+    );
   });
 });
