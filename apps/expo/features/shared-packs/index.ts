@@ -14,5 +14,4 @@ export {
   useSharedPacksList,
 } from './hooks/useSharedPacks';
 export { useSharedPacksAvailable } from './hooks/useSharedPacksAvailable';
-export { SharedPacksScreen } from './screens/SharedPacksScreen';
 export type * from './types';
