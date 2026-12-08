@@ -28,65 +28,77 @@ export function generatePromptWithContext({
   return userMessage;
 }
 
+/** A suggestion chip: the short label shown, and the full question it sends. */
+export type ChatSuggestion = { label: string; prompt: string };
+
+const GENERAL_SUGGESTIONS: readonly ChatSuggestion[] = Object.freeze([
+  {
+    label: 'Ultralight tips',
+    prompt: 'What are the best ultralight backpacking tips for cutting pack weight?',
+  },
+  { label: 'Gear for a 3-day hike', prompt: 'What gear should I pack for a 3-day summer hike?' },
+  { label: 'Rain prep', prompt: 'How should I prepare my pack for a rainy trip?' },
+  { label: 'Essential first aid', prompt: 'What first aid items are must-haves in every pack?' },
+  {
+    label: 'Food planning',
+    prompt: 'How much food should I pack per day for a backpacking trip?',
+  },
+]);
+
+/**
+ * The chips an empty chat offers, matched to where it was opened: general questions from the app,
+ * pack questions from a pack, and questions about one item from an item.
+ */
 export function getContextualSuggestions({
   context,
-  isAuthenticated = false,
 }: {
   context?: ChatContext;
-  isAuthenticated?: boolean;
-} = {}): string[] {
-  if (!context || context.contextType === 'general') {
-    if (!isAuthenticated) {
-      return [
-        'What are ultralight hiking principles?',
-        'How do I organize my backpack efficiently?',
-        'What essential gear do I need for a day hike?',
-        'How can I reduce my pack weight?',
-        "What's the best way to layer clothing for cold weather?",
-      ];
-    }
+} = {}): ChatSuggestion[] {
+  if (context?.contextType === 'item' && context.itemName) {
+    const name = context.itemName;
     return [
-      'What is the weather in London this weekend?', // Primes AI to invoke weather tool
-      'Are there any deals on highly rated rain jackets right now?', // Primes AI to invoke web search tool
-      'Find me a lightweight tent for 2 people', // Primes AI to invoke vector search tool
-      'Need some guides on how I can reduce my pack weight.', // Primes AI to invoke guides tool
-      "What's the best way to organize my pack?", // General question
-      // TODO: SQL tool
+      { label: `About ${name}`, prompt: `Tell me more about ${name}.` },
+      { label: 'Alternatives', prompt: `What are good alternatives to ${name}?` },
+      { label: 'Lighter options', prompt: `How can I carry less weight than my ${name}?` },
+      { label: 'Care tips', prompt: `How should I care for and store my ${name}?` },
     ];
   }
 
-  if (context.contextType === 'item' && context.itemName) {
+  if (context?.contextType === 'pack') {
+    const pack = context.packName ? `“${context.packName}”` : 'my pack';
     return [
-      `Tell me more about ${context.itemName}`,
-      `What are alternatives to ${context.itemName}?`,
-      `How can I reduce the weight of my ${context.itemName}?`,
-      `Is ${context.itemName} worth bringing on a short trip?`,
+      {
+        label: "What's missing?",
+        prompt: `Review ${pack} and tell me what essential gear is missing.`,
+      },
+      {
+        label: 'Cut weight',
+        prompt: `How can I reduce the weight of ${pack}? Suggest the biggest wins.`,
+      },
+      {
+        label: 'Heaviest items',
+        prompt: `What are the heaviest items in ${pack} and what are lighter alternatives?`,
+      },
+      { label: 'Redundant gear', prompt: `Is there anything redundant or unnecessary in ${pack}?` },
+      { label: 'Rain ready', prompt: `Is ${pack} ready for wet weather? What should I add?` },
     ];
   }
 
-  if (context.contextType === 'pack') {
-    return [
-      'Analyze my pack for weight savings',
-      'What am I missing from my pack?',
-      'How can I better organize these items?',
-    ];
-  }
-
-  return [];
+  return [...GENERAL_SUGGESTIONS];
 }
 
 export function getContextualGreeting(context?: ChatContext): string {
   if (!context || context.contextType === 'general') {
-    return "Hi there! I'm your PackRat AI assistant. How can I help you with your gear today?";
+    return 'Ask me anything about gear, trips or packing.';
   }
 
   if (context.contextType === 'item' && context.itemName) {
-    return `I see you're looking at ${context.itemName}. What would you like to know about it?`;
+    return `Ask about ${context.itemName}: alternatives, weight savings or how to care for it.`;
   }
 
   if (context.contextType === 'pack' && context.packName) {
-    return `I see you're working with your ${context.packName}. How can I help optimize your pack?`;
+    return `I can see what's in ${context.packName}. Ask about gaps, weight or what to leave behind.`;
   }
 
-  return "Hi there! I'm your PackRat AI assistant. How can I help you with your gear today?";
+  return 'Ask me anything about gear, trips or packing.';
 }

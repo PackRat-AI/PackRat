@@ -1,18 +1,15 @@
 import { type UIMessage, useChat } from '@ai-sdk/react';
+import type { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
 import { clientEnvs } from '@packrat/env/expo-client';
 import { fromZod } from '@packrat/guards';
-import { Button } from '@packrat/ui/src/button';
+import { showAlert } from '@packrat/ui/src/alert-host';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
+import { Snackbar, type SnackbarHandle } from '@packrat/ui/src/snackbar';
 import { Text } from '@packrat/ui/src/text';
 import * as Sentry from '@sentry/react-native';
-import {
-  DefaultChatTransport,
-  lastAssistantMessageIsCompleteWithToolCalls,
-  type TextUIPart,
-} from 'ai';
-import * as Burnt from 'burnt';
+import { DefaultChatTransport, lastAssistantMessageIsCompleteWithToolCalls } from 'ai';
 import { fetch as expoFetch } from 'expo/fetch';
-import { AiChatHeader } from 'expo-app/components/ai-chatHeader';
+import { AI_CHAT_HEADER_HEIGHT, AiChatHeader } from 'expo-app/components/ai-chatHeader';
 import { Icon } from 'expo-app/components/Icon';
 import { TextInput } from 'expo-app/components/TextInput';
 import { aiModeAtom, localModelStatusAtom } from 'expo-app/features/ai/atoms/aiModeAtoms';
@@ -21,9 +18,11 @@ import {
   loadChatMessages,
   saveChatMessages,
 } from 'expo-app/features/ai/atoms/chatStorageAtoms';
-import { ChatBubble } from 'expo-app/features/ai/components/ChatBubble';
+import { ChatBubble, messageText } from 'expo-app/features/ai/components/ChatBubble';
 import { ErrorState } from 'expo-app/features/ai/components/ErrorState';
 import { LocationContext } from 'expo-app/features/ai/components/LocationContext';
+import { MessageActionsSheet } from 'expo-app/features/ai/components/MessageActionsSheet';
+import { ReportModal } from 'expo-app/features/ai/components/ReportModal';
 import { CustomChatTransport } from 'expo-app/features/ai/lib/CustomChatTransport';
 import {
   getLocalModel,
@@ -54,19 +53,17 @@ import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { getContextualGreeting, getContextualSuggestions } from 'expo-app/utils/chatContextHelpers';
-import { BlurView } from 'expo-blur';
+import * as Clipboard from 'expo-clipboard';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useAtomValue } from 'jotai';
 import * as React from 'react';
 import {
   AppState,
-  Dimensions,
-  Platform,
+  Pressable,
   ScrollView,
   type ScrollViewInstance,
   type TextInputContentSizeChangeEvent,
   type TextStyle,
-  TouchableOpacity,
   View,
   type ViewStyle,
 } from 'react-native';
@@ -83,8 +80,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const HEADER_HEIGHT = Platform.select({ ios: 88, default: 64 });
-const _dimensions = Dimensions.get('window');
+const HEADER_HEIGHT = AI_CHAT_HEADER_HEIGHT;
 
 const ROOT_STYLE: ViewStyle = {
   flex: 1,
@@ -92,7 +88,7 @@ const ROOT_STYLE: ViewStyle = {
 };
 
 export default function AIChat() {
-  const { colors, isDarkColorScheme } = useColorScheme();
+  const { colors } = useColorScheme();
   const insets = useSafeAreaInsets();
   const { progress } = useReanimatedKeyboardAnimation();
   const textInputHeight = useSharedValue(17);
@@ -130,6 +126,21 @@ export default function AIChat() {
   const [previousMessages, setPreviousMessages] = React.useState<UIMessage[]>([]);
   const [isArrowButtonVisible, setIsArrowButtonVisible] = React.useState(false);
   const isLoadingPersistedRef = React.useRef(false);
+  const snackbarRef = React.useRef<SnackbarHandle>(null);
+  const actionsSheetRef = React.useRef<BottomSheetModal>(null);
+  const [actionTarget, setActionTarget] = React.useState<{
+    message: UIMessage;
+    userQuery?: string;
+  } | null>(null);
+  const [reportTarget, setReportTarget] = React.useState<{
+    messageId: string;
+    userQuery: string;
+    aiResponse: string;
+  } | null>(null);
+  const notify = React.useCallback(
+    (message: string) => void snackbarRef.current?.show({ message }),
+    [],
+  );
 
   const initialMessages = React.useMemo<UIMessage[]>(
     () => [
@@ -309,7 +320,11 @@ export default function AIChat() {
   const { messages, setMessages, error, sendMessage, stop, status, addToolOutput } = useChat({
     id: transportKey,
     transport,
-    onError: (error: Error) => console.log(error, 'ERROR'),
+    onError: (error: Error) =>
+      Sentry.captureException(error, {
+        tags: { feature: 'ai.chat', action: 'answer' },
+        extra: { contextType: contextRef.current.contextType },
+      }),
     throttle: 200,
     messages: initialMessages,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
@@ -452,7 +467,7 @@ export default function AIChat() {
         }
       })
       .catch((error) => {
-        console.error('Failed to load persisted messages:', error);
+        Sentry.captureException(error, { tags: { feature: 'ai.chat', action: 'loadHistory' } });
       })
       .finally(() => {
         if (isMounted) {
@@ -497,7 +512,7 @@ export default function AIChat() {
           : modelStatus === 'preparing' || modelStatus === 'checking'
             ? t('ai.modelStillLoading')
             : t('ai.modelNotReady');
-      Burnt.toast({ title: toastTitle, preset: 'error' });
+      notify(toastTitle);
       return;
     }
 
@@ -522,11 +537,55 @@ export default function AIChat() {
     setMessages(initialMessages);
   }, [context, initialMessages, setMessages]);
 
+  const confirmClear = () =>
+    showAlert({
+      title: t('ai.clearTitle'),
+      message: t('ai.clearMessage'),
+      buttons: [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('ai.clear'), style: 'destructive', onPress: () => void handleClear() },
+      ],
+    });
+
+  const openMessageActions = React.useCallback(
+    (message: UIMessage) => {
+      let userQuery: string | undefined;
+      if (message.role === 'assistant') {
+        const index = messages.findIndex((m) => m.id === message.id);
+        const previous = index > 0 ? messages[index - 1] : undefined;
+        if (previous?.role === 'user') userQuery = messageText(previous);
+      }
+      setActionTarget({ message, userQuery });
+      actionsSheetRef.current?.present();
+    },
+    [messages],
+  );
+
+  const handleCopy = async () => {
+    if (!actionTarget) return;
+    try {
+      await Clipboard.setStringAsync(messageText(actionTarget.message));
+      notify(t('ai.copied'));
+    } catch (error) {
+      Sentry.captureException(error, { tags: { feature: 'ai.chat', action: 'copyText' } });
+      notify(t('ai.failedToCopyText'));
+    }
+  };
+
+  const handleReport = () => {
+    if (!actionTarget?.userQuery) return;
+    setReportTarget({
+      messageId: actionTarget.message.id,
+      userQuery: actionTarget.userQuery,
+      aiResponse: messageText(actionTarget.message),
+    });
+  };
+
   const toolbarHeightStyle = useAnimatedStyle(() => ({
     height: interpolate(
       progress.value,
       [0, 1],
-      [52 + insets.bottom, insets.bottom + textInputHeight.value - 2],
+      [72 + insets.bottom, insets.bottom + textInputHeight.value + 16],
     ),
   }));
 
@@ -562,16 +621,11 @@ export default function AIChat() {
     <>
       <Stack.Screen
         options={{
-          header: () => <AiChatHeader onClear={handleClear} />,
+          header: () => <AiChatHeader onClear={confirmClear} canClear={messages.length > 1} />,
         }}
       />
       <KeyboardAvoidingView
-        style={[
-          ROOT_STYLE,
-          {
-            backgroundColor: isDarkColorScheme ? colors.background : colors.card,
-          },
-        ]}
+        style={[ROOT_STYLE, { backgroundColor: colors.background }]}
         behavior="padding"
       >
         <ScrollView
@@ -585,16 +639,12 @@ export default function AIChat() {
           }}
         >
           <View>
-            <View
-              style={{
-                height: Platform.OS === 'ios' ? insets.top + 52 : HEADER_HEIGHT + insets.top,
-              }}
-            />
+            <View style={{ height: HEADER_HEIGHT + insets.top }} />
             <LocationContext location={location} onSetLocation={setLocation} />
             <DateSeparator
-              date={new Date().toLocaleDateString('en-US', {
+              date={new Date().toLocaleDateString(undefined, {
                 weekday: 'short',
-                day: '2-digit',
+                day: 'numeric',
                 month: 'short',
                 year: 'numeric',
               })}
@@ -602,21 +652,18 @@ export default function AIChat() {
           </View>
 
           {messages.map((item, index) => {
-            let userQuery: TextUIPart['text'] | undefined;
-            if (item.role === 'assistant' && index > 1) {
-              const userMessage = messages[index - 1];
-              userQuery = userMessage?.parts.find((p) => p.type === 'text')?.text;
-            }
-
+            // The greeting and the answer still being written have nothing to copy or report yet.
+            const isStreaming = index === messages.length - 1 && isLoading;
+            const hasActions = index > 0 && !isStreaming;
             return (
               <ChatBubble
                 key={item.id}
                 item={item}
-                userQuery={userQuery}
-                isLast={index === messages.length - 1}
-                status={status}
+                onLongPress={hasActions ? openMessageActions : undefined}
                 testID={
-                  item.role === 'assistant' ? testIds.aiChat.assistantMessage(item.id) : undefined
+                  item.role === 'assistant'
+                    ? testIds.aiChat.assistantMessage(item.id)
+                    : testIds.aiChat.userMessage(item.id)
                 }
               />
             );
@@ -626,26 +673,21 @@ export default function AIChat() {
             <ActivityIndicator
               size="small"
               color={colors.primary}
-              className="self-start ml-4 mb-8"
+              className="mb-8 ml-4 self-start"
             />
           )}
           {status === 'error' && (
             <ErrorState error={error} onRetry={() => handleRetry()} onClear={handleClear} />
           )}
           {messages.length < 2 && (
-            <View className="pl-4 pr-16">
-              <Text className="mb-2 text-xs text-muted-foreground mt-0">{t('ai.suggestions')}</Text>
-              <View className="flex-row flex-wrap gap-2">
-                {getContextualSuggestions({ context, isAuthenticated }).map((suggestion) => (
-                  <TouchableOpacity
-                    key={suggestion}
-                    onPress={() => handleSubmit(suggestion)}
-                    className="mb-2 rounded-3xl border border-border bg-card px-3 py-2"
-                  >
-                    <Text className="text-sm text-foreground">{suggestion}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+            <View className="flex-row flex-wrap gap-2 px-4">
+              {getContextualSuggestions({ context }).map((suggestion) => (
+                <SuggestionChip
+                  key={suggestion.label}
+                  label={suggestion.label}
+                  onPress={() => handleSubmit(suggestion.prompt)}
+                />
+              ))}
             </View>
           )}
           <Animated.View style={[toolbarHeightStyle, { marginBottom: 20 }]} />
@@ -672,30 +714,76 @@ export default function AIChat() {
         />
       </KeyboardStickyView>
       {isArrowButtonVisible && status === 'ready' && (
-        <TouchableOpacity
-          onPress={scrollToBottom}
-          className="absolute bottom-20 right-4 rounded-full bg-gray-200 p-3 mb-5 shadow-lg"
+        <View
+          className="absolute right-4 overflow-hidden rounded-xl"
+          style={{ bottom: insets.bottom + 88, backgroundColor: colors.card, elevation: 3 }}
         >
-          <Icon name="arrow-down" size={20} color="black" />
-        </TouchableOpacity>
+          <Pressable
+            onPress={scrollToBottom}
+            accessibilityRole="button"
+            accessibilityLabel={t('ai.scrollToBottom')}
+            testID={testIds.aiChat.scrollToBottomBtn}
+            android_ripple={{ color: colors.grey5 }}
+            className="h-10 w-10 items-center justify-center"
+          >
+            <Icon name="arrow-down" size={24} color={colors.primary} />
+          </Pressable>
+        </View>
       )}
+      <MessageActionsSheet
+        ref={actionsSheetRef}
+        canReport={!!actionTarget?.userQuery}
+        onCopy={() => void handleCopy()}
+        onReport={handleReport}
+      />
+      {reportTarget ? (
+        <ReportModal
+          isVisible
+          onClose={() => setReportTarget(null)}
+          messageId={reportTarget.messageId}
+          userQuery={reportTarget.userQuery}
+          aiResponse={reportTarget.aiResponse}
+          onSuccess={() => notify(t('ai.reportSubmitted'))}
+        />
+      ) : null}
+      <Snackbar
+        ref={snackbarRef}
+        testID={testIds.aiChat.snackbar}
+        bottomOffset={insets.bottom + 72}
+      />
     </>
   );
 }
 
 function DateSeparator({ date }: { date: string }) {
   return (
-    <View className="items-center px-4 pb-3 pt-5">
-      <Text variant="caption2" className="font-medium text-muted-foreground">
+    <View className="items-center px-4 pb-3 pt-4">
+      <Text variant="caption1" className="font-medium text-muted-foreground">
         {date}
       </Text>
     </View>
   );
 }
 
-const _BORDER_CURVE: ViewStyle = {
-  borderCurve: 'continuous',
-};
+/** MD3 suggestion chip: 32dp, 8dp corners, outlined; tapping sends its question. */
+function SuggestionChip({ label, onPress }: { label: string; onPress: () => void }) {
+  const { colors } = useColorScheme();
+  return (
+    <View className="overflow-hidden rounded-lg border border-border">
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        testID={testIds.aiChat.suggestionChip(label)}
+        android_ripple={{ color: colors.grey5 }}
+        className="h-8 justify-center px-4"
+      >
+        <Text variant="subhead" className="font-medium">
+          {label}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
 
 const COMPOSER_STYLE: ViewStyle = {
   position: 'absolute',
@@ -706,10 +794,13 @@ const COMPOSER_STYLE: ViewStyle = {
 };
 
 const TEXT_INPUT_STYLE: TextStyle = {
-  borderCurve: 'continuous',
-  maxHeight: 300,
+  maxHeight: 160,
 };
 
+/**
+ * The MD3 composer, as in Gemini: a pill-shaped filled field on surfaceContainerHigh with a 40dp
+ * filled icon button that sends, and turns into Stop while an answer is coming in.
+ */
 function Composer({
   textInputHeight,
   input,
@@ -727,66 +818,90 @@ function Composer({
   isLoading: boolean;
   placeholder: string;
 }) {
-  const { colors, isDarkColorScheme } = useColorScheme();
+  const { colors } = useColorScheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const canSend = input.trim().length > 0;
 
   function onContentSizeChange(event: TextInputContentSizeChangeEvent) {
-    textInputHeight.value = Math.max(
-      Math.min(event.nativeEvent.contentSize.height, 280),
-      Platform.select({ ios: 20, default: 38 }),
-    );
+    textInputHeight.value = Math.max(Math.min(event.nativeEvent.contentSize.height, 160), 40);
   }
 
   return (
-    <BlurView
-      intensity={Platform.select({ ios: 50, default: 0 })}
-      style={[
-        COMPOSER_STYLE,
-        {
-          backgroundColor: Platform.select({
-            ios: isDarkColorScheme ? '#00000080' : '#ffffff80',
-            default: isDarkColorScheme ? colors.background : colors.card,
-          }),
-          paddingBottom: insets.bottom,
-        },
-      ]}
+    <View
+      style={[COMPOSER_STYLE, { backgroundColor: colors.background, paddingBottom: insets.bottom }]}
     >
-      <View className="flex-row items-end gap-2 px-4 py-2">
+      <View
+        className="mx-3 my-2 flex-row items-end gap-2 rounded-[28px] py-1 pl-5 pr-1"
+        style={{ backgroundColor: colors.grey6 }}
+      >
         <TextInput
           testID={testIds.aiChat.input}
           placeholder={placeholder}
           style={TEXT_INPUT_STYLE}
-          className="ios:pt-[7px] ios:pb-1 min-h-9 flex-1 rounded-[18px] border border-border bg-background py-1 pl-3 pr-8 text-base leading-5 text-foreground"
-          placeholderTextColor={colors.grey2}
+          className="min-h-12 flex-1 py-3 text-base leading-5 text-foreground"
+          placeholderTextColor={colors.grey}
           multiline
           onContentSizeChange={onContentSizeChange}
           onChangeText={handleInputChange}
           value={input}
         />
-        <View className="absolute bottom-3 right-5">
+        <View className="pb-1">
           {isLoading ? (
-            <Button
-              testID={testIds.aiChat.stopBtn}
+            <ComposerButton
+              icon="stop"
+              label={t('ai.stop')}
               onPress={stop}
-              size="icon"
-              variant="primary"
-              className="h-7 w-7 rounded-full"
-            >
-              <Icon name="stop" size={18} />
-            </Button>
+              testID={testIds.aiChat.stopBtn}
+              enabled
+            />
           ) : (
-            <Button
-              testID={testIds.aiChat.sendBtn}
+            <ComposerButton
+              icon="send"
+              label={t('ai.send')}
               onPress={handleSubmit}
-              disabled={!input.length}
-              size="icon"
-              className="ios:rounded-full h-7 w-7 rounded-full"
-            >
-              <Icon name="arrow-up" size={18} />
-            </Button>
+              testID={testIds.aiChat.sendBtn}
+              enabled={canSend}
+            />
           )}
         </View>
       </View>
-    </BlurView>
+    </View>
+  );
+}
+
+/** A 40dp filled icon button; disabled it drops to onSurface at 12% with a 38% glyph. */
+function ComposerButton({
+  icon,
+  label,
+  onPress,
+  testID,
+  enabled,
+}: {
+  icon: string;
+  label: string;
+  onPress: () => void;
+  testID: string;
+  enabled: boolean;
+}) {
+  const { colors } = useColorScheme();
+  return (
+    <View
+      className="h-10 w-10 overflow-hidden rounded-full"
+      style={{ backgroundColor: enabled ? colors.primary : colors.grey5 }}
+    >
+      <Pressable
+        onPress={onPress}
+        disabled={!enabled}
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: !enabled }}
+        android_ripple={{ color: colors.grey4 }}
+        className="h-10 w-10 items-center justify-center"
+      >
+        <Icon name={icon} size={20} color={enabled ? colors.primaryForeground : colors.grey} />
+      </Pressable>
+    </View>
   );
 }

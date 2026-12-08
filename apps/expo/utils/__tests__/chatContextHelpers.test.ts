@@ -45,55 +45,61 @@ describe('generatePromptWithContext', () => {
 });
 
 describe('getContextualSuggestions', () => {
-  it('returns unauthenticated suggestions when no args provided', () => {
-    const suggestions = getContextualSuggestions();
-    expect(Array.isArray(suggestions)).toBe(true);
-    expect(suggestions.length).toBeGreaterThan(0);
-    // unauthenticated suggestions do not include tool-dependent prompts like weather lookups
-    expect(suggestions.some((s) => s.toLowerCase().includes('london'))).toBe(false);
+  it('offers the general chips when no context is given', () => {
+    expect(getContextualSuggestions().map((s) => s.label)).toEqual([
+      'Ultralight tips',
+      'Gear for a 3-day hike',
+      'Rain prep',
+      'Essential first aid',
+      'Food planning',
+    ]);
   });
 
-  it('returns unauthenticated suggestions when isAuthenticated is false', () => {
-    const suggestions = getContextualSuggestions({ isAuthenticated: false });
-    expect(suggestions.some((s) => s.toLowerCase().includes('ultralight'))).toBe(true);
+  it('offers the general chips for a general context', () => {
+    expect(getContextualSuggestions({ context: { contextType: 'general' } })).toEqual(
+      getContextualSuggestions(),
+    );
   });
 
-  it('returns authenticated general suggestions when isAuthenticated is true', () => {
-    const suggestions = getContextualSuggestions({ isAuthenticated: true });
-    expect(Array.isArray(suggestions)).toBe(true);
-    expect(suggestions.length).toBeGreaterThan(0);
-    // authenticated suggestions include tool-driven prompts like weather
-    expect(suggestions.some((s) => s.toLowerCase().includes('weather'))).toBe(true);
+  it('returns a copy, so callers cannot change the shared list', () => {
+    const first = getContextualSuggestions();
+    first.pop();
+    expect(getContextualSuggestions()).toHaveLength(5);
   });
 
-  it('returns authenticated suggestions for a general context', () => {
+  it('names the item in every item prompt', () => {
     const suggestions = getContextualSuggestions({
-      context: { contextType: 'general' },
-      isAuthenticated: true,
+      context: { contextType: 'item', itemName: 'Rain Jacket' },
     });
-    expect(Array.isArray(suggestions)).toBe(true);
-    expect(suggestions.length).toBeGreaterThan(0);
+    expect(suggestions).toHaveLength(4);
+    expect(suggestions.every((s) => s.prompt.includes('Rain Jacket'))).toBe(true);
   });
 
-  it('returns unauthenticated suggestions for a general context', () => {
-    const suggestions = getContextualSuggestions({ context: { contextType: 'general' } });
-    expect(Array.isArray(suggestions)).toBe(true);
-    expect(suggestions.length).toBeGreaterThan(0);
+  it('falls back to the general chips for an item context without a name', () => {
+    expect(getContextualSuggestions({ context: { contextType: 'item' } })).toEqual(
+      getContextualSuggestions(),
+    );
   });
 
-  it('returns item-specific suggestions with item name', () => {
+  it('offers the five named pack chips, quoting the pack in each prompt', () => {
     const suggestions = getContextualSuggestions({
-      context: {
-        contextType: 'item',
-        itemName: 'Rain Jacket',
-      },
+      context: { contextType: 'pack', packName: 'Weekend' },
     });
-    expect(suggestions.some((s) => s.includes('Rain Jacket'))).toBe(true);
+    expect(suggestions.map((s) => s.label)).toEqual([
+      "What's missing?",
+      'Cut weight',
+      'Heaviest items',
+      'Redundant gear',
+      'Rain ready',
+    ]);
+    expect(suggestions.every((s) => s.prompt.includes('“Weekend”'))).toBe(true);
   });
 
-  it('returns pack-specific suggestions for pack context', () => {
+  it('refers to "my pack" when the pack has no name', () => {
     const suggestions = getContextualSuggestions({ context: { contextType: 'pack' } });
-    expect(suggestions.length).toBeGreaterThan(0);
+    expect(suggestions[0]?.prompt).toBe(
+      'Review my pack and tell me what essential gear is missing.',
+    );
   });
 });
 
