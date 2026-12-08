@@ -31,7 +31,7 @@ import { useWeatherAlertRefresh } from 'expo-app/features/weather/hooks/useWeath
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import type { TranslationFunction } from 'expo-app/lib/i18n/types';
 import 'expo-app/lib/devClient';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TOP_APP_BAR_SCREEN_OPTIONS } from '@packrat/ui/src/app-bar';
 import { type Href, router, Stack } from 'expo-router';
 import { useAtomValue } from 'jotai';
 import { useEffect, useRef } from 'react';
@@ -329,6 +329,7 @@ export default function AppLayout() {
 }
 
 const SCREEN_OPTIONS = {
+  ...TOP_APP_BAR_SCREEN_OPTIONS,
   animation: 'ios_from_right', // for android
   // Screens set their own titles, some only once their data loads; until then the header stays
   // blank rather than showing the route's file name.
@@ -342,8 +343,8 @@ const TABS_OPTIONS = {
 
 const getSettingsOptions = (t: TranslationFunction) =>
   ({
+    ...getAppBarOptions(),
     title: t('profile.settings'),
-    headerLargeTitle: true,
     headerRight: () => <ThemeToggle />,
   }) as const;
 
