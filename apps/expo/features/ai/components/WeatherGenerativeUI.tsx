@@ -2,6 +2,7 @@ import { Text } from '@packrat/ui/src/text';
 import * as Sentry from '@sentry/react-native';
 import { Icon } from 'expo-app/components/Icon';
 import { MetaRow, StatGrid } from 'expo-app/components/md3';
+import { useSpeedUnit } from 'expo-app/features/auth/hooks/useSpeedUnit';
 import { useTemperatureUnit } from 'expo-app/features/auth/hooks/useTemperatureUnit';
 import { getWeatherIconByCondition } from 'expo-app/features/weather/lib/weatherIcons';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
@@ -9,6 +10,7 @@ import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import type { ToolInvocation } from '../types';
+import { toMetricWeather } from '../utils/weatherToolUnits';
 import { ToolCard } from './ToolCard';
 
 type WeatherToolOutput =
@@ -18,6 +20,8 @@ type WeatherToolOutput =
         name: string;
         temperature: number;
         condition: string;
+        /** Set by the on-device tool; the cloud tool reports imperial and leaves it out. */
+        units?: 'metric' | 'imperial';
         details: {
           humidity: number;
           windSpeed: number;
@@ -47,6 +51,7 @@ export function WeatherGenerativeUI({ toolInvocation }: WeatherGenerativeUIProps
   const { colors } = useColorScheme();
   const { t } = useTranslation();
   const { displayTemperature } = useTemperatureUnit();
+  const { displayWindSpeed } = useSpeedUnit();
 
   useEffect(() => {
     const { toolCallId } = toolInvocation;
@@ -123,8 +128,15 @@ export function WeatherGenerativeUI({ toolInvocation }: WeatherGenerativeUIProps
           icon="loading"
         />
       );
-    case 'output-available':
-      return toolInvocation.output.success ? (
+    case 'output-available': {
+      const reading = toolInvocation.output.success
+        ? toMetricWeather({
+            temperature: toolInvocation.output.data.temperature,
+            windSpeed: toolInvocation.output.data.details?.windSpeed,
+            units: toolInvocation.output.data.units,
+          })
+        : null;
+      return toolInvocation.output.success && reading ? (
         <View
           className="overflow-hidden rounded-xl p-4"
           style={{ backgroundColor: colors.card, elevation: 1 }}
@@ -150,7 +162,7 @@ export function WeatherGenerativeUI({ toolInvocation }: WeatherGenerativeUIProps
             />
             <View className="flex-1">
               <Text variant="largeTitle" className="font-normal">
-                {displayTemperature(toolInvocation.output.data.temperature)}
+                {displayTemperature(reading.celsius)}
               </Text>
               <Text variant="body" className="text-muted-foreground">
                 {toolInvocation.output.data.condition || '—'}
@@ -168,7 +180,7 @@ export function WeatherGenerativeUI({ toolInvocation }: WeatherGenerativeUIProps
               {
                 key: 'wind',
                 label: t('ai.tools.wind'),
-                value: `${toolInvocation.output.data.details?.windSpeed ?? '—'} mph`,
+                value: reading.kph === null ? '—' : displayWindSpeed(reading.kph),
               },
             ]}
           />
@@ -181,6 +193,7 @@ export function WeatherGenerativeUI({ toolInvocation }: WeatherGenerativeUIProps
           icon="error"
         />
       );
+    }
     case 'output-error':
       return (
         <ToolCard
