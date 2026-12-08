@@ -415,7 +415,7 @@ export function CatalogItemDetailScreen() {
               <View
                 key={fact.key}
                 className="gap-1 rounded-xl p-3"
-                style={{ backgroundColor: colors.card, flexBasis: '47%', flexGrow: 1 }}
+                style={{ backgroundColor: colors.grey5, flexBasis: '47%', flexGrow: 1 }}
                 accessible
               >
                 <View className="flex-row items-center gap-1">
