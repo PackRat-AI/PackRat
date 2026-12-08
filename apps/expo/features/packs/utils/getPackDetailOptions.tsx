@@ -1,16 +1,20 @@
+import { use$ } from '@legendapp/state/react';
 import { useSheetRef } from '@packrat/ui/src/bottom-sheet';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
+import { useQueryClient } from '@tanstack/react-query';
 import { appAlert } from 'expo-app/app/_layout';
 import { Icon } from 'expo-app/components/Icon';
+import { userStore } from 'expo-app/features/auth/store/user';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { t } from 'expo-app/lib/i18n';
 import { testIds } from 'expo-app/lib/testIds';
-import { useRouter } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
 import { Platform, View } from 'react-native';
 import AddPackItemActions from '../components/AddPackItemActions';
 import { useDeletePack, usePackOwnershipCheck } from '../hooks';
 import { useDuplicatePackAction } from '../hooks/useDuplicatePackAction';
+import { isOwnSeededPack } from './seededOwnCopy';
 
 /**
  * Header action on someone else's pack: copy it into My Packs, then show the copy in place of the
@@ -18,10 +22,15 @@ import { useDuplicatePackAction } from '../hooks/useDuplicatePackAction';
  */
 function DuplicatePackHeaderAction({ id }: { id: string }) {
   const router = useRouter();
+  const navigation = useNavigation();
   const { colors } = useColorScheme();
   const { canDuplicate, isDuplicating, duplicate } = useDuplicatePackAction({
-    onDuplicated: (newPackId) =>
-      router.replace({ pathname: '/pack/[id]', params: { id: newPackId } }),
+    onDuplicated: (newPackId) => {
+      // If the user left this pack while the copy was made, replacing would swap out whatever
+      // screen they are on now. The copy still appears in My Packs.
+      if (!navigation.isFocused()) return;
+      router.replace({ pathname: '/pack/[id]', params: { id: newPackId } });
+    },
   });
 
   if (!canDuplicate) return null;
@@ -58,7 +67,12 @@ export function getPackDetailOptions(id: string) {
 
       const deletePack = useDeletePack();
 
-      const isOwner = usePackOwnershipCheck(id as string);
+      const queryClient = useQueryClient();
+      const userId = use$(() => userStore.get()?.id);
+      const isInStore = usePackOwnershipCheck(id as string);
+      // A fresh copy is seeded into the `['pack', id]` query before the store pulls it down.
+      const isOwner =
+        isInStore || isOwnSeededPack({ pack: queryClient.getQueryData(['pack', id]), userId });
 
       if (!isOwner) return <DuplicatePackHeaderAction id={id} />;
 

@@ -8,9 +8,13 @@ import { nanoid } from 'nanoid';
 import { useCallback } from 'react';
 import { packItemsStore, packItemsSyncState, packsStore, packsSyncState } from '../store';
 import { DuplicatePackError } from '../utils/duplicatePackError';
+import { createPendingCopyIds, isDefinitiveDuplicateFailure } from '../utils/pendingCopyIds';
 
 /** How long to wait for the synced store to pull the copy down before opening it anyway. */
 const STORE_ARRIVAL_TIMEOUT_MS = 5000;
+
+/** Shared across screens so a retry from anywhere replays the same copy id. */
+const pendingCopyIds = createPendingCopyIds(() => nanoid());
 
 /**
  * Resolves once the copy and its items are in the synced stores, or after the timeout.
@@ -45,7 +49,7 @@ export function useDuplicatePack() {
 
   const mutation = useMutation({
     mutationFn: async (sourcePackId: string) => {
-      const newPackId = nanoid();
+      const newPackId = pendingCopyIds.idFor(sourcePackId);
       Sentry.addBreadcrumb({
         category: 'packs',
         message: 'Duplicating pack',
@@ -58,6 +62,7 @@ export function useDuplicatePack() {
         .duplicate.post({ id: newPackId });
 
       if (error || !data) {
+        if (isDefinitiveDuplicateFailure(error?.status)) pendingCopyIds.release(sourcePackId);
         const failure = new DuplicatePackError({
           sourcePackId,
           status: error?.status,
@@ -79,6 +84,7 @@ export function useDuplicatePack() {
         throw failure;
       }
 
+      pendingCopyIds.release(sourcePackId);
       const copy = PackWithWeightsSchema.parse(data);
       queryClient.setQueryData(['pack', copy.id], copy);
       await waitForCopyInStore({ packId: copy.id, itemCount: copy.items?.length ?? 0 });

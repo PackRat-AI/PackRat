@@ -39,6 +39,7 @@ import { packsStore } from '../store';
 import { packingModeStore } from '../store/packingMode';
 import type { Pack, PackCategory, PackItem } from '../types';
 import { packLinkUrl } from '../utils/packLinkUrl';
+import { storeHasSeededItems } from '../utils/seededOwnCopy';
 
 export function PackDetailScreen() {
   const { t } = useTranslation();
@@ -85,9 +86,21 @@ export function PackDetailScreen() {
     enabled: !isOwnedByUser,
   });
 
+  // A fresh copy from Duplicate is seeded into the query before the store has all its items. Keep
+  // showing the seeded copy until the store catches up, then stay on the store for good.
+  const [storeCaughtUp, setStoreCaughtUp] = useState(false);
+  const storeReady =
+    isOwnedByUser &&
+    (storeCaughtUp ||
+      storeHasSeededItems({
+        storeItemCount: packFromStore.items.length,
+        seededItemCount: packFromApi ? (packFromApi.items?.length ?? 0) : undefined,
+      }));
+  if (storeReady && !storeCaughtUp) setStoreCaughtUp(true);
+
   // safe-cast: pack is guaranteed non-undefined by the early-return guard below;
   // TypeScript cannot track narrowing across the closure boundary.
-  const pack = (isOwnedByUser ? packFromStore : packFromApi) as Pack;
+  const pack = (storeReady ? packFromStore : packFromApi) as Pack;
 
   const { colors } = useColorScheme();
 

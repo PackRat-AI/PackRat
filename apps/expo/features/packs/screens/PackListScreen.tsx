@@ -128,11 +128,14 @@ export function PackListScreen() {
   const {
     canDuplicate,
     isDuplicating,
+    isBusy: isDuplicateBusy,
     duplicate: duplicateExplorePack,
   } = useDuplicatePackAction({ onDuplicated: openDuplicatedPack });
 
   const handleDuplicatePack = useCallback(
     async (pack: Pack) => {
+      // One copy at a time: a second request must not take over the first card's spinner.
+      if (isDuplicateBusy()) return;
       setDuplicatingPackId(pack.id);
       try {
         await duplicateExplorePack(pack.id);
@@ -140,7 +143,7 @@ export function PackListScreen() {
         setDuplicatingPackId(null);
       }
     },
-    [duplicateExplorePack],
+    [duplicateExplorePack, isDuplicateBusy],
   );
 
   const renderFilterChip = ({ label, value }: FilterOption) => (
@@ -331,7 +334,7 @@ export function PackListScreen() {
                 </Text>
                 <Button
                   testID={testIds.packs.emptyCreateBtn}
-                  accessibilityLabel={testIds.packs.emptyCreateBtn}
+                  accessibilityLabel={t('packs.createNewPack')}
                   onPress={handleCreatePack}
                   label={t('packs.createNewPack')}
                 />
