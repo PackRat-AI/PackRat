@@ -40,43 +40,60 @@ export async function duplicatePack({
       : { ok: false, reason: 'id_taken' };
   }
 
-  // Someone else's private pack reads as missing, matching GET /packs/:packId.
-  const [source] = await db
-    .tag('packs.duplicate.source')
-    .select({
-      name: packs.name,
-      description: packs.description,
-      category: packs.category,
-      tags: packs.tags,
-    })
-    .from(packs)
-    .where(
-      and(
-        eq(packs.id, sourcePackId),
-        eq(packs.deleted, false),
-        or(eq(packs.isPublic, true), eq(packs.userId, userId)),
-      ),
-    )
-    .limit(1);
-  if (!source) return { ok: false, reason: 'not_found' };
-
   const now = new Date();
-  await db.transaction(async (tx) => {
-    await tx.insert(packs).values({
-      id: newPackId,
-      userId,
-      name: duplicateName(source.name),
-      description: source.description,
-      category: source.category,
-      tags: source.tags,
-      isPublic: false,
-      deleted: false,
-      isAIGenerated: false,
-      localCreatedAt: now,
-      localUpdatedAt: now,
-      createdAt: now,
-      updatedAt: now,
-    });
+  return db.transaction(async (tx): Promise<DuplicatePackResult> => {
+    // Someone else's private pack reads as missing, matching GET /packs/:packId.
+    // FOR SHARE holds the source row until the copy commits, so an owner making
+    // the pack private waits rather than racing the item copy below.
+    const [source] = await tx
+      .select({
+        name: packs.name,
+        description: packs.description,
+        category: packs.category,
+        tags: packs.tags,
+      })
+      .from(packs)
+      .where(
+        and(
+          eq(packs.id, sourcePackId),
+          eq(packs.deleted, false),
+          or(eq(packs.isPublic, true), eq(packs.userId, userId)),
+        ),
+      )
+      .limit(1)
+      .for('share');
+    if (!source) return { ok: false, reason: 'not_found' };
+
+    // Two overlapping requests with the same id: the loser finds the winner's row.
+    const [inserted] = await tx
+      .insert(packs)
+      .values({
+        id: newPackId,
+        userId,
+        name: duplicateName(source.name),
+        description: source.description,
+        category: source.category,
+        tags: source.tags,
+        isPublic: false,
+        deleted: false,
+        isAIGenerated: false,
+        localCreatedAt: now,
+        localUpdatedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoNothing({ target: packs.id })
+      .returning();
+    if (!inserted) {
+      const [winner] = await tx
+        .select({ userId: packs.userId })
+        .from(packs)
+        .where(eq(packs.id, newPackId))
+        .limit(1);
+      return winner?.userId === userId
+        ? { ok: true, packId: newPackId, created: false }
+        : { ok: false, reason: 'id_taken' };
+    }
 
     // Template and gear links belong to the original owner, so the copy drops them.
     await tx.execute(sql`
@@ -93,7 +110,7 @@ export async function duplicatePack({
       from ${packItems}
       where pack_id = ${sourcePackId} and deleted = false
     `);
-  });
 
-  return { ok: true, packId: newPackId, created: true };
+    return { ok: true, packId: newPackId, created: true };
+  });
 }

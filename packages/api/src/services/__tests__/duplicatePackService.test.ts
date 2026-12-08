@@ -1,19 +1,45 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
+  // Each select (outside or inside the transaction) shifts its rows from here, in call order.
   const selectRows: unknown[][] = [];
+  const insertedRows: unknown[][] = [];
+  const forLock = vi.fn();
   const packValues = vi.fn();
   const execute = vi.fn();
-  const tx = { insert: vi.fn(() => ({ values: packValues })), execute };
-  const transaction = vi.fn((fn: (t: typeof tx) => Promise<unknown>) => fn(tx));
-  const db = {
-    tag: () => db,
-    select: () => ({
-      from: () => ({ where: () => ({ limit: () => Promise.resolve(selectRows.shift() ?? []) }) }),
+  const select = () => ({
+    from: () => ({
+      where: () => ({
+        limit: () => {
+          const rows = selectRows.shift() ?? [];
+          const result = Promise.resolve(rows);
+          return Object.assign(result, {
+            for: (strength: string) => {
+              forLock(strength);
+              return Promise.resolve(rows);
+            },
+          });
+        },
+      }),
     }),
-    transaction,
+  });
+  const tx = {
+    select,
+    insert: vi.fn(() => ({
+      values: (v: unknown) => {
+        packValues(v);
+        return {
+          onConflictDoNothing: () => ({
+            returning: () => Promise.resolve(insertedRows.shift() ?? []),
+          }),
+        };
+      },
+    })),
+    execute,
   };
-  return { selectRows, packValues, execute, transaction, db };
+  const transaction = vi.fn((fn: (t: typeof tx) => Promise<unknown>) => fn(tx));
+  const db = { tag: () => db, select, transaction };
+  return { selectRows, insertedRows, forLock, packValues, execute, transaction, db };
 });
 
 vi.mock('@packrat/api/db', () => ({ createDb: () => mocks.db }));
@@ -21,9 +47,11 @@ vi.mock('@packrat/api/db', () => ({ createDb: () => mocks.db }));
 import { duplicateName, duplicatePack } from '../duplicatePackService';
 
 const args = { sourcePackId: 'src-1', newPackId: 'new-1', userId: 'me' };
+const source = { name: 'JMT', description: 'Sierra', category: 'hiking', tags: ['sierra'] };
 
 beforeEach(() => {
   mocks.selectRows.length = 0;
+  mocks.insertedRows.length = 0;
   vi.clearAllMocks();
 });
 
@@ -35,16 +63,15 @@ describe('duplicateName', () => {
 
 describe('duplicatePack', () => {
   it('creates a private pack owned by the caller and copies items in one statement', async () => {
-    mocks.selectRows.push(
-      [],
-      [{ name: 'JMT', description: 'Sierra', category: 'hiking', tags: ['sierra'] }],
-    );
+    mocks.selectRows.push([], [source]);
+    mocks.insertedRows.push([{ id: 'new-1' }]);
 
     await expect(duplicatePack(args)).resolves.toEqual({
       ok: true,
       packId: 'new-1',
       created: true,
     });
+    expect(mocks.forLock).toHaveBeenCalledWith('share');
     expect(mocks.packValues).toHaveBeenCalledWith(
       expect.objectContaining({
         id: 'new-1',
@@ -82,6 +109,26 @@ describe('duplicatePack', () => {
     mocks.selectRows.push([], []);
 
     await expect(duplicatePack(args)).resolves.toEqual({ ok: false, reason: 'not_found' });
-    expect(mocks.transaction).toHaveBeenCalledTimes(0);
+    expect(mocks.packValues).toHaveBeenCalledTimes(0);
+  });
+
+  it('returns the winning copy when an overlapping request inserted it first', async () => {
+    mocks.selectRows.push([], [source], [{ userId: 'me' }]);
+    mocks.insertedRows.push([]);
+
+    await expect(duplicatePack(args)).resolves.toEqual({
+      ok: true,
+      packId: 'new-1',
+      created: false,
+    });
+    expect(mocks.execute).toHaveBeenCalledTimes(0);
+  });
+
+  it('reports the id as taken when an overlapping insert came from someone else', async () => {
+    mocks.selectRows.push([], [source], [{ userId: 'other' }]);
+    mocks.insertedRows.push([]);
+
+    await expect(duplicatePack(args)).resolves.toEqual({ ok: false, reason: 'id_taken' });
+    expect(mocks.execute).toHaveBeenCalledTimes(0);
   });
 });

@@ -4,6 +4,7 @@ import { ImageDetectionService, PackService } from '@packrat/api/services';
 import { applyPackTemplate } from '@packrat/api/services/applyPackTemplateService';
 import { duplicatePack } from '@packrat/api/services/duplicatePackService';
 import { generateEmbedding } from '@packrat/api/services/embeddingService';
+import { listExplorePacks, PACK_ITEM_LIST_COLUMNS } from '@packrat/api/services/packListService';
 import { getPublicPack } from '@packrat/api/services/publicPackService';
 import {
   computePackBreakdown,
@@ -43,7 +44,6 @@ import {
   type AnyColumn,
   and,
   cosineDistance,
-  desc,
   eq,
   getTableColumns,
   isNotNull,
@@ -57,30 +57,6 @@ import { Elysia, NotFoundError, status } from 'elysia';
 import { z } from 'zod';
 
 // Drop packItems.embedding (1536-dim) from list payloads.
-const PACK_ITEM_LIST_COLUMNS = Object.freeze({
-  id: true,
-  name: true,
-  description: true,
-  weight: true,
-  weightUnit: true,
-  quantity: true,
-  category: true,
-  consumable: true,
-  worn: true,
-  image: true,
-  notes: true,
-  packId: true,
-  catalogItemId: true,
-  userId: true,
-  deleted: true,
-  isAIGenerated: true,
-  templateItemId: true,
-  createdAt: true,
-  updatedAt: true,
-} as const);
-
-const EXPLORE_DEFAULT_LIMIT = 50;
-
 type PackItemEmbeddingParams = {
   value: string;
   env: ReturnType<typeof getEnv>;
@@ -193,19 +169,10 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
   .get(
     '/explore',
     async ({ query, user }) => {
-      const db = createDb();
-      const result = await db.tag('packs.explore').query.packs.findMany({
-        where: and(
-          eq(packs.isPublic, true),
-          eq(packs.deleted, false),
-          ne(packs.userId, user.userId),
-        ),
-        orderBy: desc(packs.updatedAt),
-        limit: query.limit ?? EXPLORE_DEFAULT_LIMIT,
-        offset: query.offset ?? 0,
-        with: {
-          items: { columns: PACK_ITEM_LIST_COLUMNS, where: eq(packItems.deleted, false) },
-        },
+      const result = await listExplorePacks({
+        viewerId: user.userId,
+        limit: query.limit,
+        offset: query.offset,
       });
       return z.array(PackWithWeightsSchema).parse(computePacksWeights({ packs: result }));
     },
@@ -1162,7 +1129,20 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
             where: and(eq(packItems.id, itemId), eq(packItems.userId, user.userId)),
           });
           const oldImage = item?.image ?? null;
-          if (oldImage) {
+          // Duplicated packs share image keys with their source, so only drop an
+          // image no other item still points at.
+          const stillReferenced =
+            oldImage !== null &&
+            (oldImage === data.image ||
+              (
+                await db
+                  .tag('packs.imageStillReferenced')
+                  .select({ id: packItems.id })
+                  .from(packItems)
+                  .where(and(eq(packItems.image, oldImage), ne(packItems.id, itemId)))
+                  .limit(1)
+              ).length > 0);
+          if (oldImage && !stillReferenced) {
             const { PACKRAT_BUCKET } = getEnv();
             await PACKRAT_BUCKET.delete(oldImage);
           }
