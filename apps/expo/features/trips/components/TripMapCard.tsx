@@ -27,7 +27,7 @@ export function TripMapCard({ location, outdoors, onExpand, actions }: TripMapCa
       };
 
   return (
-    <View className="overflow-hidden rounded-3xl border border-border bg-card">
+    <View className="overflow-hidden rounded-3xl bg-muted">
       <View className="h-52">
         <TripMap location={location} outdoors={outdoors} interactive />
         <View
