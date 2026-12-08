@@ -647,6 +647,18 @@ export const testIds = Object.freeze({
     upgradeToProBtn: 'settings:upgrade-to-pro',
     manageSubscriptionBtn: 'settings:manage-subscription',
     restorePurchasesBtn: 'settings:restore-purchases',
+    planRow: 'settings:plan',
+    syncStatusRow: 'settings:sync-status',
+    syncNowBtn: 'settings:sync-now',
+    syncSignInBtn: 'settings:sync-sign-in',
+    notificationsToggle: 'settings:notifications',
+    blockedPeopleRow: 'settings:blocked-people',
+    modelDownloadBtn: 'settings:model-download',
+    modelCancelBtn: 'settings:model-cancel',
+    modelDeleteBtn: 'settings:model-delete',
+    resetPreferencesBtn: 'settings:reset-preferences',
+    aboutRow: 'settings:about',
+    snackbar: 'settings:snackbar',
   }),
 
   // ── Paywall ───────────────────────────────────────────────────────────────
