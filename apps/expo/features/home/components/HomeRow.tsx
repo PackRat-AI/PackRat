@@ -43,7 +43,8 @@ export function HomeRow({
   const { colors } = useColorScheme();
   return (
     <ListItem
-      className="ios:pl-0 pl-2"
+      // Transparent with no top border: the group behind draws the surface and owns the dividers.
+      className="ios:pl-0 border-t-0 bg-transparent pl-2"
       titleClassName="text-lg"
       textNumberOfLines={1}
       subTitleNumberOfLines={1}
