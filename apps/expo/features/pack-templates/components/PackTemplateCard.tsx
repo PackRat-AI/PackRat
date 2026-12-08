@@ -1,19 +1,11 @@
 import { isArray } from '@packrat/guards';
 import { Text } from '@packrat/ui/src/text';
 import { appAlert } from 'expo-app/app/_layout';
-import {
-  ListCard,
-  MetaRow,
-  type OverflowAction,
-  OverflowMenu,
-  WeightSplitBar,
-} from 'expo-app/components/md3';
+import { ListCard, MetaRow, type OverflowAction, OverflowMenu } from 'expo-app/components/md3';
 import { useFormatGrams } from 'expo-app/features/gear/lib/format';
-import { computeWeightAnalysis } from 'expo-app/features/packs/utils/weightAnalysis';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { router } from 'expo-router';
-import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useDeletePackTemplate, usePackTemplateDetails } from '../hooks';
 import { useWritePermissionCheck } from '../hooks/useWritePermissionCheck';
@@ -34,25 +26,19 @@ export function PackTemplateCard({ templateId, onPress }: PackTemplateCard) {
   const formatGrams = useFormatGrams();
 
   const items = template.items && isArray(template.items) ? template.items : [];
-  const segments = useMemo(
-    () =>
-      computeWeightAnalysis({ items, includeWornAndConsumable: false }).slices.map((slice) => ({
-        key: slice.name,
-        grams: slice.grams,
-      })),
-    [items],
-  );
 
   const actions: OverflowAction[] = canWrite
     ? [
         {
           key: 'edit',
+          icon: 'pencil-outline',
           title: t('common.edit'),
           onPress: () =>
             router.push({ pathname: '/pack-templates/[id]/edit', params: { id: template.id } }),
         },
         {
           key: 'delete',
+          icon: 'delete-outline',
           title: t('common.delete'),
           destructive: true,
           onPress: () =>
@@ -118,7 +104,6 @@ export function PackTemplateCard({ templateId, onPress }: PackTemplateCard) {
           </Text>
         </View>
       </View>
-      <WeightSplitBar segments={segments} className="mt-3" />
     </ListCard>
   );
 }
