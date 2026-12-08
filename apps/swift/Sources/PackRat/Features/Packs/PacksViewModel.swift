@@ -30,7 +30,44 @@ final class PacksViewModel {
         self.service = service
         self.outbox = outbox ?? .shared
         self.publicPacks = Self.lastPublicPacks
+        self.fetchExplorePage = { [service] query, limit, offset in
+            try await service.explorePacks(
+                limit: limit, offset: offset, search: query.search, category: query.category
+            )
+        }
     }
+
+    // MARK: - Explore paging
+
+    /// What Explore is filtered by. Applied by the server across every public
+    /// pack, not just the pages already loaded.
+    struct ExploreQuery: Equatable, Sendable {
+        var search: String = ""
+        var category: PackCategory?
+
+        /// The query as the server sees it: surrounding whitespace is ignored.
+        var normalized: ExploreQuery {
+            ExploreQuery(search: search.trimmingCharacters(in: .whitespacesAndNewlines), category: category)
+        }
+    }
+
+    static let explorePageSize = 30
+
+    /// The filter Explore should show. `loadPublicPacks()` loads page one of it.
+    var exploreQuery = ExploreQuery()
+    /// The filter `publicPacks` was loaded with, or `nil` before any page has
+    /// arrived — lets a view tell whether a reload is needed.
+    private(set) var loadedExploreQuery: ExploreQuery?
+    private(set) var isLoadingPublic = false
+    private(set) var isLoadingMorePublic = false
+    private(set) var hasMorePublic = true
+    /// Server offset of the next page: rows received so far, tombstones included.
+    private var publicOffset = 0
+    /// Bumped by every first-page load, so a response for an older filter, or
+    /// a next page requested before the reset, is dropped rather than shown.
+    private var exploreGeneration = 0
+    /// One Explore page. Injectable so paging can be tested without a server.
+    var fetchExplorePage: @Sendable (ExploreQuery, Int, Int) async throws -> [Pack]
 
     var currentPage = 1
     var hasMore = true
@@ -55,15 +92,73 @@ final class PacksViewModel {
     /// already holds are updated — see `PackRevisionStore.reconcile`.
     /// The user's own pack with this id, or an Explore pack if it isn't theirs.
     func pack(withId id: String) -> Pack? {
-        packs.first { $0.id == id } ?? publicPacks.first { $0.id == id }
+        packs.first { $0.id == id } ?? publicPacks.first { $0.id == id } ?? lookedUpPacks[id]
     }
 
-    /// Loads Explore's public packs. Keeps the last good list when offline.
+    /// Loads the first page of Explore for `exploreQuery`, replacing what is
+    /// shown. Keeps the last good list when offline.
     func loadPublicPacks() async {
+        exploreGeneration += 1
+        let generation = exploreGeneration
+        let query = exploreQuery.normalized
+        isLoadingPublic = true
+        isLoadingMorePublic = false
+        defer { if generation == exploreGeneration { isLoadingPublic = false } }
         do {
-            publicPacks = try await service.explorePacks(limit: 50).activePacks
+            let page = try await fetchExplorePage(query, Self.explorePageSize, 0)
+            guard generation == exploreGeneration else { return }
+            publicPacks = Self.dedupedById(page.activePacks)
+            publicOffset = page.count
+            // Raw count, not the filtered one: a page holding tombstones is
+            // still a full page.
+            hasMorePublic = page.count == Self.explorePageSize
+            loadedExploreQuery = query
             Self.lastPublicPacks = publicPacks
         } catch {}
+    }
+
+    /// Appends the next Explore page once `current` — the row just shown — is
+    /// among the last few. Does nothing while another Explore load is running.
+    func loadMorePublicPacksIfNeeded(current pack: Pack) async {
+        let tail = publicPacks.suffix(5).map(\.id)
+        guard tail.contains(pack.id) else { return }
+        await loadMorePublicPacks()
+    }
+
+    func loadMorePublicPacks() async {
+        guard hasMorePublic, !isLoadingPublic, !isLoadingMorePublic,
+              let query = loadedExploreQuery else { return }
+        let generation = exploreGeneration
+        isLoadingMorePublic = true
+        defer { if generation == exploreGeneration { isLoadingMorePublic = false } }
+        do {
+            let page = try await fetchExplorePage(query, Self.explorePageSize, publicOffset)
+            guard generation == exploreGeneration else { return }
+            // Packs edited while paging move up the order, so a later page can
+            // repeat one already shown; ids must stay unique for `List`.
+            let known = Set(publicPacks.map(\.id))
+            publicPacks.append(contentsOf: Self.dedupedById(page.activePacks).filter { !known.contains($0.id) })
+            publicOffset += page.count
+            hasMorePublic = page.count == Self.explorePageSize
+            Self.lastPublicPacks = publicPacks
+        } catch {}
+    }
+
+    /// A pack opened by id that is neither the user's nor on a loaded Explore
+    /// page, e.g. a pack window restored for a pack deep in Explore.
+    private var lookedUpPacks: [String: Pack] = [:]
+
+    /// Fetches one pack by id so it can be shown without paging Explore to it.
+    func lookUpPack(_ id: String) async {
+        guard pack(withId: id) == nil,
+              let found = try? await service.getPack(id),
+              !found.deleted else { return }
+        lookedUpPacks[id] = found
+    }
+
+    private static func dedupedById(_ packs: [Pack]) -> [Pack] {
+        var seen = Set<String>()
+        return packs.filter { seen.insert($0.id).inserted }
     }
 
     /// Copies someone else's pack into My Packs and returns the copy, or `nil`
@@ -237,6 +332,14 @@ final class PacksViewModel {
         packs = []
         publicPacks = []
         Self.lastPublicPacks = []
+        exploreGeneration += 1
+        exploreQuery = ExploreQuery()
+        loadedExploreQuery = nil
+        isLoadingPublic = false
+        isLoadingMorePublic = false
+        hasMorePublic = true
+        publicOffset = 0
+        lookedUpPacks = [:]
         isLoading = false
         isCacheLoaded = false
         error = nil

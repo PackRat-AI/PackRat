@@ -16,8 +16,17 @@ final class PackService: Sendable {
 
     /// Explore: other people's public packs, newest first. Never includes the
     /// caller's own packs, public or private — those live in My Packs.
-    func explorePacks(limit: Int = 50, offset: Int = 0) async throws -> [Pack] {
-        try await api.send(Self.exploreEndpoint(limit: limit, offset: offset))
+    /// `search` matches pack names, case-insensitively; `category` narrows to
+    /// one category. Both apply server-side, across every page.
+    func explorePacks(
+        limit: Int = 50,
+        offset: Int = 0,
+        search: String? = nil,
+        category: PackCategory? = nil
+    ) async throws -> [Pack] {
+        try await api.send(Self.exploreEndpoint(
+            limit: limit, offset: offset, search: search, category: category
+        ))
     }
 
     /// Copies a pack into a new private pack the caller owns, items included.
@@ -28,8 +37,19 @@ final class PackService: Sendable {
         try await api.send(Self.duplicateEndpoint(packId: packId, newId: newId))
     }
 
-    static func exploreEndpoint(limit: Int, offset: Int) -> Endpoint {
-        Endpoint(.get, "/api/packs/explore", query: ["limit": "\(limit)", "offset": "\(offset)"])
+    static func exploreEndpoint(
+        limit: Int,
+        offset: Int,
+        search: String? = nil,
+        category: PackCategory? = nil
+    ) -> Endpoint {
+        let trimmed = search?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return Endpoint(.get, "/api/packs/explore", query: [
+            "limit": "\(limit)",
+            "offset": "\(offset)",
+            "search": trimmed?.isEmpty == false ? trimmed : nil,
+            "category": category?.rawValue,
+        ])
     }
 
     static func duplicateEndpoint(packId: String, newId: String) -> Endpoint {
