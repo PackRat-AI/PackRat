@@ -32,6 +32,11 @@ struct PackLinkPresenter: ViewModifier {
             .animation(.easeInOut(duration: 0.2), value: isOpening)
             .sheet(item: $presented) { presented in
                 LinkedPackSheet(pack: presented.pack, viewModel: appState.packsVM)
+                    #if os(iOS)
+                    // Sheets don't inherit it on iPhone, and the detail needs it
+                    // to switch to My Packs and open a copy made from here.
+                    .environment(appState)
+                    #endif
             }
             .alert(
                 failure?.title ?? "",

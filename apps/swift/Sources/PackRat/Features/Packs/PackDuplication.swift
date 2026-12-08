@@ -149,7 +149,8 @@ private struct PackDuplicationPresenter: ViewModifier {
                 source.id, newId: copyId, context: modelContext
             )
             reset()
-            onDuplicated(copy)
+            // `nil`: the account changed mid-request, so there is nothing to open.
+            if let copy { onDuplicated(copy) }
         } catch {
             handle(error, sourceId: source.id)
         }

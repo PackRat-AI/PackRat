@@ -66,7 +66,9 @@ final class PacksViewModel {
         } catch {}
     }
 
-    /// Copies someone else's pack into My Packs and returns the copy.
+    /// Copies someone else's pack into My Packs and returns the copy, or `nil`
+    /// when the account changed while the request was in flight — the copy
+    /// belongs to the account that asked for it, not the one signed in now.
     ///
     /// Needs the server: the copy is made there, items included. `newId` is
     /// reused across retries of the same tap so a request that landed but whose
@@ -75,19 +77,37 @@ final class PacksViewModel {
         _ sourceId: String,
         newId: String,
         context: ModelContext? = nil
-    ) async throws -> Pack {
+    ) async throws -> Pack? {
+        let owner = AccountScope.currentOwnerId
         let copy = try await service.duplicatePack(sourceId, newId: newId)
-        adoptDuplicatedPack(copy, context: context)
-        return copy
+        return adoptDuplicatedPack(copy, requestedBy: owner, context: context) ? copy : nil
     }
+
+    /// Ids of packs adopted by a duplicate, stamped with `adoptionGeneration`,
+    /// so a list refresh already in flight keeps copies made while it ran.
+    private var adoptedGenerations: [String: Int] = [:]
+    private var adoptionGeneration = 0
 
     /// Puts a freshly duplicated pack at the top of My Packs. A replayed
     /// duplicate returns a pack already in the list, so it replaces that entry
     /// rather than appearing twice.
-    func adoptDuplicatedPack(_ copy: Pack, context: ModelContext? = nil) {
+    ///
+    /// Returns `false` and changes nothing when `owner` (the account that made
+    /// the request) is no longer the signed-in account.
+    @discardableResult
+    func adoptDuplicatedPack(
+        _ copy: Pack,
+        requestedBy owner: String?,
+        currentOwner: String? = AccountScope.currentOwnerId,
+        context: ModelContext? = nil
+    ) -> Bool {
+        guard owner == currentOwner else { return false }
         packs.removeAll { $0.id == copy.id }
         packs.insert(copy, at: 0)
+        adoptionGeneration += 1
+        adoptedGenerations[copy.id] = adoptionGeneration
         upsertCachedPack(copy, context: context)
+        return true
     }
 
     /// Drops a pack from Explore, e.g. once it stops being public.
@@ -156,8 +176,9 @@ final class PacksViewModel {
         }
 
         do {
+            let refreshStart = adoptionGeneration
             let fresh = try await service.listPacks(page: 1, limit: pageSize)
-            let active = fresh.activePacks
+            let active = mergingAdoptions(since: refreshStart, into: fresh.activePacks)
             packs = active
             PendingItemPhotos.prune(keeping: Set(active.flatMap { $0.items ?? [] }.compactMap(\.image)))
             currentPage = 1
@@ -178,6 +199,16 @@ final class PacksViewModel {
                 self.error = error.localizedDescription
             }
         }
+    }
+
+    /// Keeps duplicates adopted after a refresh started: the server's list was
+    /// read before they existed, so replacing `packs` outright would drop them.
+    func mergingAdoptions(since generation: Int, into fresh: [Pack]) -> [Pack] {
+        let freshIds = Set(fresh.map(\.id))
+        let late = packs.filter {
+            (adoptedGenerations[$0.id] ?? 0) > generation && !freshIds.contains($0.id)
+        }
+        return late + fresh
     }
 
     func loadMore() async {
@@ -212,6 +243,7 @@ final class PacksViewModel {
         searchText = ""
         currentPage = 1
         hasMore = true
+        adoptedGenerations = [:]
 
         if let context {
             // Only this account's rows; another account's stay dormant.

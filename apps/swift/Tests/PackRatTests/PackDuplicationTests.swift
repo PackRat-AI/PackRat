@@ -63,7 +63,7 @@ struct PacksViewModelDuplicateTests {
     @MainActor func adoptsCopyAtTop() {
         let vm = PacksViewModel()
         vm.packs = [pack("a"), pack("b")]
-        vm.adoptDuplicatedPack(pack("copy", name: "Trail (copy)"))
+        vm.adoptDuplicatedPack(pack("copy", name: "Trail (copy)"), requestedBy: "u1", currentOwner: "u1")
         #expect(vm.packs.map(\.id) == ["copy", "a", "b"])
         #expect(vm.pack(withId: "copy")?.name == "Trail (copy)")
     }
@@ -72,9 +72,48 @@ struct PacksViewModelDuplicateTests {
     @MainActor func replayDoesNotDuplicateRow() {
         let vm = PacksViewModel()
         vm.packs = [pack("a"), pack("copy", name: "Old")]
-        vm.adoptDuplicatedPack(pack("copy", name: "Trail (copy)"))
+        vm.adoptDuplicatedPack(pack("copy", name: "Trail (copy)"), requestedBy: "u1", currentOwner: "u1")
         #expect(vm.packs.map(\.id) == ["copy", "a"])
         #expect(vm.packs.first?.name == "Trail (copy)")
+    }
+
+    @Test("a copy that returns after the account changed is not adopted")
+    @MainActor func skipsCopyAfterAccountSwitch() {
+        let vm = PacksViewModel()
+        vm.packs = [pack("b-own")]
+        let adopted = vm.adoptDuplicatedPack(
+            pack("copy", name: "Trail (copy)"), requestedBy: "account-a", currentOwner: "account-b"
+        )
+        #expect(!adopted)
+        #expect(vm.packs.map(\.id) == ["b-own"])
+    }
+
+    @Test("a copy that returns after sign-out is not adopted")
+    @MainActor func skipsCopyAfterSignOut() {
+        let vm = PacksViewModel()
+        let adopted = vm.adoptDuplicatedPack(pack("copy"), requestedBy: "account-a", currentOwner: nil)
+        #expect(!adopted)
+        #expect(vm.packs.isEmpty)
+    }
+
+    @Test("a refresh in flight keeps a copy adopted while it ran")
+    @MainActor func refreshKeepsLateAdoption() {
+        let vm = PacksViewModel()
+        vm.packs = [pack("a")]
+        vm.adoptDuplicatedPack(pack("old-copy"), requestedBy: "u1", currentOwner: "u1")
+        // The refresh starts here, then a second copy lands before it returns.
+        let refreshStart = 1
+        vm.adoptDuplicatedPack(pack("copy"), requestedBy: "u1", currentOwner: "u1")
+        let merged = vm.mergingAdoptions(since: refreshStart, into: [pack("a"), pack("b")])
+        #expect(merged.map(\.id) == ["copy", "a", "b"])
+    }
+
+    @Test("a refresh that already has the copy lists it once")
+    @MainActor func refreshDedupesAdoption() {
+        let vm = PacksViewModel()
+        vm.adoptDuplicatedPack(pack("copy"), requestedBy: "u1", currentOwner: "u1")
+        let merged = vm.mergingAdoptions(since: 0, into: [pack("copy"), pack("a")])
+        #expect(merged.map(\.id) == ["copy", "a"])
     }
 
     @Test("a pack that stopped being public leaves Explore")
