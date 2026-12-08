@@ -1,4 +1,4 @@
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { SelectableText } from '@packrat/ui/src/selectable-text';
 import { Text } from '@packrat/ui/src/text';
@@ -23,6 +23,7 @@ cssInterop(FlashList, {
 
 export default function Screen() {
   const [hasSeenConsent, _setHasSeenConsent] = useState(false);
+  const appBarScroll = useTopAppBarScroll();
 
   const searchValue = useHeaderSearchBar({
     hideWhenScrolling: COMPONENTS.length === 0,
@@ -58,6 +59,8 @@ export default function Screen() {
         ItemSeparatorComponent={renderItemSeparator}
         renderItem={renderItem}
         ListEmptyComponent={COMPONENTS.length === 0 ? ListEmptyComponent : undefined}
+        ListHeaderComponent={<TopAppBarLargeTitle title="Demo" />}
+        {...appBarScroll}
       />
     </>
   );

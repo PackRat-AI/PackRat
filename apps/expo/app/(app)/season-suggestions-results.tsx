@@ -1,4 +1,4 @@
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { Text } from '@packrat/ui/src/text';
 import * as Burnt from 'burnt';
@@ -330,6 +330,7 @@ function ErrorCard({ error, onRetry, onGoBack, onGoToInventory, onSignIn }: Erro
 export default function SeasonSuggestionsResultsScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const { location, date } = useLocalSearchParams<{ location: string; date: string }>();
   const seasonSuggestions = useSeasonSuggestions();
   const createPackWithItems = useCreatePackWithItems();
@@ -377,7 +378,15 @@ export default function SeasonSuggestionsResultsScreen() {
     <>
       <Stack.Screen options={{ ...getAppBarOptions(), title: t('seasons.seasonSuggestions') }} />
 
-      <ScrollView contentInsetAdjustmentBehavior="automatic" className="flex-1 px-4">
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        className="flex-1 px-4"
+        {...appBarScroll}
+      >
+        {/* The large title carries its own 16dp inset; cancel the list's px-4. */}
+        <View className="-mx-4">
+          <TopAppBarLargeTitle title={t('seasons.seasonSuggestions')} />
+        </View>
         <View className="pt-6">
           {__DEV__ && <DevErrorPanel active={devForcedError} onSelect={setDevForcedError} />}
 

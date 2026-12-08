@@ -1,4 +1,4 @@
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Avatar, AvatarFallback, AvatarImage } from '@packrat/ui/src/avatar';
 import { Text } from '@packrat/ui/src/text';
 import { cn } from 'expo-app/lib/cn';
@@ -176,10 +176,12 @@ function SharedPackCard({ pack }: { pack: (typeof SHARED_PACKS)[0] }) {
 
 export default function SharedPacksScreen() {
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   return (
     <SafeAreaView className="flex-1" edges={['bottom']}>
       <Stack.Screen options={{ ...getAppBarOptions(), title: t('packs.sharedPacks') }} />
-      <ScrollView className="flex-1" contentInsetAdjustmentBehavior="automatic">
+      <ScrollView className="flex-1" contentInsetAdjustmentBehavior="automatic" {...appBarScroll}>
+        <TopAppBarLargeTitle title={t('packs.sharedPacks')} />
         <View className="p-4">
           <Text variant="subhead" className="mb-2 text-muted-foreground" wrap>
             {t('packs.collaborateOnPacks')}

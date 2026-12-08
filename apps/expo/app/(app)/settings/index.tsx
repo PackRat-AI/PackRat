@@ -1,4 +1,5 @@
 import { use$ } from '@legendapp/state/react';
+import { TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
@@ -57,6 +58,7 @@ export default function SettingsScreen() {
   const { colorScheme, colors } = useColorScheme();
   const { isAuthenticated } = useAuth();
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const modelStatus = useAtomValue(localModelStatusAtom);
   const progress = useAtomValue(localModelProgressAtom);
   const isDownloaded = useAtomValue(localModelFileAvailableAtom);
@@ -179,7 +181,18 @@ export default function SettingsScreen() {
   const iconName: MaterialIconName = isApple ? 'apple' : 'atom';
 
   return (
-    <ScrollView className="flex-1 px-4 py-6" contentInsetAdjustmentBehavior="automatic">
+    <ScrollView
+      // On Android the padding moves into the content so the large title can sit flush under the
+      // top app bar and scroll up beneath it.
+      className={Platform.OS === 'ios' ? 'flex-1 px-4 py-6' : 'flex-1'}
+      contentContainerClassName={Platform.OS === 'ios' ? undefined : 'px-4 pb-6'}
+      contentInsetAdjustmentBehavior="automatic"
+      {...appBarScroll}
+    >
+      {/* The large title carries its own 16dp inset; cancel the content's px-4. */}
+      <View className="-mx-4">
+        <TopAppBarLargeTitle title={t('profile.settings')} />
+      </View>
       <View className="gap-6">
         <StatusBar
           style={Platform.OS === 'ios' ? 'light' : colorScheme === 'dark' ? 'light' : 'dark'}

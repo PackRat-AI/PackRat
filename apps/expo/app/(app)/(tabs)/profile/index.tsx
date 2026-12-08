@@ -2,7 +2,7 @@ import { use$ } from '@legendapp/state/react';
 import { clientEnvs } from '@packrat/env/expo-client';
 import { isRemoteUrl, isString } from '@packrat/guards';
 import { showAlert } from '@packrat/ui/src/alert-host';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Avatar, AvatarFallback } from '@packrat/ui/src/avatar';
 import { Button } from '@packrat/ui/src/button';
 import { List, ListItem, type ListRenderItemInfo, ListSectionHeader } from '@packrat/ui/src/list';
@@ -90,6 +90,7 @@ function DemoIcon() {
 function Profile() {
   const user = useUser();
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
 
   const SCREEN_OPTIONS = {
     ...getAppBarOptions(),
@@ -164,7 +165,13 @@ function Profile() {
         data={DATA}
         sectionHeaderAsGap={Platform.OS === 'ios'}
         renderItem={renderItem}
-        ListHeaderComponent={<ListHeaderComponent />}
+        {...appBarScroll}
+        ListHeaderComponent={
+          <>
+            <TopAppBarLargeTitle title={t('profile.profile')} />
+            <ListHeaderComponent />
+          </>
+        }
         ListFooterComponent={<ListFooterComponent />}
       />
     </>

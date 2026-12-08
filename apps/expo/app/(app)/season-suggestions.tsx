@@ -1,7 +1,7 @@
 import type { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
 import { assertDefined } from '@packrat/guards';
 import { showAlert } from '@packrat/ui/src/alert-host';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { Text } from '@packrat/ui/src/text';
 import * as Sentry from '@sentry/react-native';
@@ -19,6 +19,7 @@ import { ActivityIndicator, Linking, Platform, ScrollView, View } from 'react-na
 export default function SeasonSuggestionsScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const { colors } = useColorScheme();
   const [isGettingLocation, setIsGettingLocation] = useState(false);
   const locationSourceSheetRef = useRef<BottomSheetModal>(null);
@@ -123,7 +124,15 @@ export default function SeasonSuggestionsScreen() {
     <>
       <Stack.Screen options={{ ...getAppBarOptions(), title: t('seasons.seasonSuggestions') }} />
 
-      <ScrollView contentInsetAdjustmentBehavior="automatic" className="flex-1 px-4">
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        className="flex-1 px-4"
+        {...appBarScroll}
+      >
+        {/* The large title carries its own 16dp inset; cancel the list's px-4. */}
+        <View className="-mx-4">
+          <TopAppBarLargeTitle title={t('seasons.seasonSuggestions')} />
+        </View>
         <View className="py-6">
           <View className="mb-6">
             <Text variant="body" className="text-muted-foreground" wrap>
