@@ -28,7 +28,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDuplicatePackAction } from '../hooks/useDuplicatePackAction';
-import { useExplorePacks } from '../hooks/useExplorePacks';
+import { type ExplorePack, useExplorePacks } from '../hooks/useExplorePacks';
 import { usePacks } from '../hooks/usePacks';
 import type { Pack, PackCategory, PackInStore } from '../types';
 
@@ -75,7 +75,12 @@ export function PackListScreen() {
   const [selectedTypeIndex, setSelectedTypeIndex] = useState(
     isExploreView ? EXPLORE_INDEX : USER_PACKS_INDEX,
   );
-  const explorePacksQuery = useExplorePacks(selectedTypeIndex === EXPLORE_INDEX);
+  const isExploreSelected = selectedTypeIndex === EXPLORE_INDEX;
+  const explorePacksQuery = useExplorePacks({
+    enabled: isExploreSelected,
+    search: searchValue,
+    category: activeFilter,
+  });
   const [duplicatingPackId, setDuplicatingPackId] = useState<string | null>(null);
 
   const { colors } = useColorScheme();
@@ -91,13 +96,21 @@ export function PackListScreen() {
     { label: t('packs.categories.custom'), value: 'custom' },
   ];
 
-  const packs = selectedTypeIndex === USER_PACKS_INDEX ? userPacks : explorePacksQuery.data;
+  // Explore is searched, filtered and paged on the server; My Packs is local, so it filters here.
+  const explorePacks = explorePacksQuery.data?.pages.flat();
+  const filteredPacks: (ExplorePack | PackInStore)[] | undefined = isExploreSelected
+    ? explorePacks
+    : userPacks.filter((pack: PackListRow) => {
+        const matchesSearch = pack.name.toLowerCase().includes(searchValue.toLowerCase());
+        const matchesCategory = activeFilter === 'all' || pack.category === activeFilter;
+        return matchesSearch && matchesCategory;
+      });
 
-  const filteredPacks = packs?.filter((pack: PackListRow) => {
-    const matchesSearch = pack.name.toLowerCase().includes(searchValue.toLowerCase());
-    const matchesCategory = activeFilter === 'all' || pack.category === activeFilter;
-    return matchesSearch && matchesCategory;
-  });
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = explorePacksQuery;
+  const handleEndReached = useCallback(() => {
+    if (!isExploreSelected || !hasNextPage || isFetchingNextPage) return;
+    fetchNextPage();
+  }, [isExploreSelected, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const handlePackPress = useCallback(
     (pack: Pack | PackInStore) => {
@@ -341,7 +354,18 @@ export function PackListScreen() {
               </View>
             )
           }
-          ListFooterComponent={<AndroidTabBarInsetFix />}
+          onEndReached={handleEndReached}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={
+            <>
+              {isExploreSelected && isFetchingNextPage && (
+                <View className="items-center py-4">
+                  <ActivityIndicator />
+                </View>
+              )}
+              <AndroidTabBarInsetFix />
+            </>
+          }
           contentContainerStyle={{ flexGrow: 1 }}
         />
       </IosTransparentHeaderOverlapFix>
