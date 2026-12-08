@@ -2,7 +2,7 @@ import { ListItem } from '@packrat/ui/src/list';
 import { Icon, type MaterialIconName } from 'expo-app/components/Icon';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import type { ReactNode } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 
 type HomeRowProps = {
   title: string;
@@ -71,7 +71,7 @@ export function HomeRow({
       onPress={onPress}
       target="Cell"
       index={0}
-      removeSeparator={Platform.OS === 'ios'}
+      removeSeparator
     />
   );
 }
