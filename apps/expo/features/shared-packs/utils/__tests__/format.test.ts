@@ -28,6 +28,17 @@ describe('avatarStack', () => {
     expect(avatarStack({ people: ['a', 'b'], max: 1 })).toEqual({ visible: [], overflow: 2 });
   });
 
+  it('counts people beyond the list from the total', () => {
+    expect(avatarStack({ people: ['a', 'b'], max: 4, total: 6 })).toEqual({
+      visible: ['a', 'b'],
+      overflow: 4,
+    });
+    expect(avatarStack({ people: ['a', 'b'], max: 4, total: 3 })).toEqual({
+      visible: ['a', 'b'],
+      overflow: 0,
+    });
+  });
+
   it('treats a negative max as zero', () => {
     expect(avatarStack({ people: [], max: -2 })).toEqual({ visible: [], overflow: 0 });
     expect(avatarStack({ people: ['a'], max: -2 })).toEqual({ visible: [], overflow: 1 });

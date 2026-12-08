@@ -4,16 +4,28 @@ const WHITESPACE = /\s+/;
  * Pure formatting for shared-pack cards and member rows, kept out of components so it is tested.
  */
 
-/** The first `max` people, and how many more there are, for an overlapping avatar row. */
-export function avatarStack<T>({ people, max }: { people: readonly T[]; max: number }): {
+/**
+ * The first `max` people, and how many more there are, for an overlapping avatar row. `total` is
+ * the full head count when the list holds only some of them.
+ */
+export function avatarStack<T>({
+  people,
+  max,
+  total,
+}: {
+  people: readonly T[];
+  max: number;
+  total?: number;
+}): {
   visible: T[];
   overflow: number;
 } {
   const limit = Math.max(0, Math.floor(max));
-  if (people.length <= limit) return { visible: [...people], overflow: 0 };
+  const count = Math.max(people.length, total ?? 0);
+  if (count <= limit) return { visible: [...people], overflow: 0 };
   // The "+N" bubble takes the last slot, so a full row never shows "+1".
-  const shown = Math.max(0, limit - 1);
-  return { visible: people.slice(0, shown), overflow: people.length - shown };
+  const shown = Math.min(people.length, Math.max(0, limit - 1));
+  return { visible: people.slice(0, shown), overflow: count - shown };
 }
 
 /** One or two initials for an avatar without a photo. */
