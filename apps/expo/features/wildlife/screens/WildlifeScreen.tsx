@@ -1,4 +1,4 @@
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
@@ -74,6 +74,9 @@ export function WildlifeScreen() {
           headerBackVisible: false,
         }}
       />
+      {/* The identify button and history label stay pinned above the list, so on Android the
+          large title sits fixed above them. */}
+      <TopAppBarLargeTitle title={t('wildlife.wildlife')} />
 
       {/* Identify FAB */}
       <View className="px-4 mb-4">

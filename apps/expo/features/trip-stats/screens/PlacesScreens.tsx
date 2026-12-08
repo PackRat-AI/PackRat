@@ -1,4 +1,4 @@
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
 import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
@@ -112,6 +112,7 @@ export function PlacesScreen() {
   const { scope, places } = useScopedPlaces();
   const scopeTitle = useScopeTitle(scope);
   const regions = regionCount(places);
+  const appBarScroll = useTopAppBarScroll();
   const rows = useMemo(
     () =>
       places.countries.flatMap((country): ListRow[] => [
@@ -127,48 +128,55 @@ export function PlacesScreen() {
     <SafeAreaView className="flex-1" edges={['bottom']}>
       <Stack.Screen options={{ ...getAppBarOptions(), title: t('tripStats.places.title') }} />
       {rows.length === 0 ? (
-        <View className="flex-1 items-center justify-center gap-3 px-8">
-          <Icon name="earth" size={48} color={colors.grey} />
-          <Text variant="title3" className="text-center font-medium">
-            {t('tripStats.places.emptyTitle')}
-          </Text>
-          <Text variant="body" className="text-center text-muted-foreground">
-            {t('tripStats.places.emptyBody')}
-          </Text>
-        </View>
+        <>
+          <TopAppBarLargeTitle title={t('tripStats.places.title')} />
+          <View className="flex-1 items-center justify-center gap-3 px-8">
+            <Icon name="earth" size={48} color={colors.grey} />
+            <Text variant="title3" className="text-center font-medium">
+              {t('tripStats.places.emptyTitle')}
+            </Text>
+            <Text variant="body" className="text-center text-muted-foreground">
+              {t('tripStats.places.emptyBody')}
+            </Text>
+          </View>
+        </>
       ) : (
         <FlatList
           data={rows}
           keyExtractor={(row) => row.key}
           contentContainerClassName="pb-8"
+          {...appBarScroll}
           ListHeaderComponent={
-            <View className="gap-2 px-4 pt-2 pb-3">
-              <View className="flex-row gap-6">
-                <View>
-                  <Text variant="title2" className="font-bold">
-                    {formatNumber(places.countries.length)}
-                  </Text>
-                  <Text variant="subhead" className="text-muted-foreground">
-                    {t('tripStats.places.countries', { count: places.countries.length })}
-                  </Text>
-                </View>
-                {regions > 0 ? (
+            <>
+              <TopAppBarLargeTitle title={t('tripStats.places.title')} />
+              <View className="gap-2 px-4 pt-2 pb-3">
+                <View className="flex-row gap-6">
                   <View>
                     <Text variant="title2" className="font-bold">
-                      {formatNumber(regions)}
+                      {formatNumber(places.countries.length)}
                     </Text>
                     <Text variant="subhead" className="text-muted-foreground">
-                      {t(`tripStats.places.nouns.${regionLabel(places)}`)}
+                      {t('tripStats.places.countries', { count: places.countries.length })}
                     </Text>
                   </View>
-                ) : null}
+                  {regions > 0 ? (
+                    <View>
+                      <Text variant="title2" className="font-bold">
+                        {formatNumber(regions)}
+                      </Text>
+                      <Text variant="subhead" className="text-muted-foreground">
+                        {t(`tripStats.places.nouns.${regionLabel(places)}`)}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+                {isAllScope(scope) ? null : (
+                  <Text variant="footnote" className="text-muted-foreground">
+                    {t('tripStats.places.scopeNote', { scope: scopeTitle })}
+                  </Text>
+                )}
               </View>
-              {isAllScope(scope) ? null : (
-                <Text variant="footnote" className="text-muted-foreground">
-                  {t('tripStats.places.scopeNote', { scope: scopeTitle })}
-                </Text>
-              )}
-            </View>
+            </>
           }
           renderItem={({ item: row }) =>
             row.kind === 'country' ? (
@@ -248,6 +256,7 @@ export function PlaceDetailScreen() {
   const enableOfflineMaps = useFeatureFlag('enableOfflineMaps');
   const { country, region } = findPlace({ places, code: code ?? '' });
   const place = country ?? region;
+  const appBarScroll = useTopAppBarScroll();
 
   const shapes = useMemo(() => {
     const atlas = getPlaceAtlas();
@@ -279,7 +288,8 @@ export function PlaceDetailScreen() {
   return (
     <SafeAreaView className="flex-1" edges={['bottom']}>
       <Stack.Screen options={{ ...getAppBarOptions(), title }} />
-      <ScrollView contentContainerClassName="pb-8">
+      <ScrollView contentContainerClassName="pb-8" {...appBarScroll}>
+        <TopAppBarLargeTitle title={title} />
         {initialRegion ? (
           <View style={{ height: MAP_HEIGHT }} testID={testIds.tripStats.placeDetailMap}>
             {enableOfflineMaps ? (

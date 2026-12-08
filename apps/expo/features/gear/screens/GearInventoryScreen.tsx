@@ -1,6 +1,6 @@
 import type { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
 import type { GearItem } from '@packrat/schemas/gear';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -308,6 +308,9 @@ export function GearInventoryScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['bottom']} testID={testIds.gear.screen}>
       <Stack.Screen options={{ title: t('gear.title'), ...header }} />
+      {/* The filters stay pinned outside the list (their Compose host cannot sit in an RN
+          scroller), so on Android the large title sits fixed above them. */}
+      <TopAppBarLargeTitle title={t('gear.title')} />
       {emptyInventory ? (
         <EmptyInventory
           onSearch={() => router.push('/gear-inventory/add')}

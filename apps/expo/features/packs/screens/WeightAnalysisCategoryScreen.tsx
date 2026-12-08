@@ -1,4 +1,4 @@
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
 import { useWeightUnit } from 'expo-app/features/auth/hooks/useWeightUnit';
@@ -7,7 +7,7 @@ import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePackOwnershipCheck } from '../hooks/usePackOwnershipCheck';
 import { useWeightAnalysisPack } from '../hooks/useWeightAnalysisPack';
@@ -24,6 +24,7 @@ export function WeightAnalysisCategoryScreen() {
   const id = String(params.id);
   const name = String(params.name);
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const router = useRouter();
   const { colors } = useColorScheme();
   const { unit } = useWeightUnit();
@@ -48,7 +49,13 @@ export function WeightAnalysisCategoryScreen() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerClassName="gap-4 px-4 pb-10 pt-4"
         testID={testIds.weightAnalysis.categoryScreen}
+        {...appBarScroll}
       >
+        {Platform.OS === 'android' ? (
+          <View className="-mx-4 -mt-4">
+            <TopAppBarLargeTitle title={title} />
+          </View>
+        ) : null}
         {category ? (
           <>
             <View className="px-1">

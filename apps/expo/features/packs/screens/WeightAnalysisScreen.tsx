@@ -1,5 +1,5 @@
 import { Alert, type AlertMethods } from '@packrat/ui/src/alert';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
@@ -11,7 +11,7 @@ import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { categoryColor } from '../components/weight-analysis/palette';
 import { usePackOwnershipCheck } from '../hooks/usePackOwnershipCheck';
@@ -35,6 +35,7 @@ export function WeightAnalysisScreen() {
   const { id: rawId } = useLocalSearchParams<{ id: string }>();
   const id = String(rawId);
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const router = useRouter();
   const { colors } = useColorScheme();
   const { unit } = useWeightUnit();
@@ -73,47 +74,57 @@ export function WeightAnalysisScreen() {
   const header = (
     <Stack.Screen options={{ ...getAppBarOptions(), title: t('weightAnalysis.title') }} />
   );
+  const largeTitle = <TopAppBarLargeTitle title={t('weightAnalysis.title')} />;
 
   if (!hasPack && isLoading) {
     return (
-      <View className="flex-1 items-center justify-center">
+      <View className="flex-1">
         {header}
-        <ActivityIndicator />
+        {largeTitle}
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator />
+        </View>
       </View>
     );
   }
 
   if (!hasPack || isError) {
     return (
-      <View className="flex-1 items-center justify-center gap-4 p-8">
+      <View className="flex-1">
         {header}
-        <Text className="text-center text-muted-foreground">{t('weightAnalysis.loadError')}</Text>
-        <Button variant="tonal" onPress={refetch} label={t('common.retry')} />
+        {largeTitle}
+        <View className="flex-1 items-center justify-center gap-4 p-8">
+          <Text className="text-center text-muted-foreground">{t('weightAnalysis.loadError')}</Text>
+          <Button variant="tonal" onPress={refetch} label={t('common.retry')} />
+        </View>
       </View>
     );
   }
 
   if (items.length === 0) {
     return (
-      <View
-        className="flex-1 items-center justify-center gap-3 p-8"
-        testID={testIds.weightAnalysis.empty}
-      >
+      <View className="flex-1">
         {header}
-        <View className="mb-2 h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-          <Icon name="scale-balance" size={30} color={colors.primary} />
+        {largeTitle}
+        <View
+          className="flex-1 items-center justify-center gap-3 p-8"
+          testID={testIds.weightAnalysis.empty}
+        >
+          <View className="mb-2 h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+            <Icon name="scale-balance" size={30} color={colors.primary} />
+          </View>
+          <Text variant="title3" className="text-center font-semibold">
+            {t('weightAnalysis.emptyTitle')}
+          </Text>
+          <Text className="text-center text-muted-foreground">{t('weightAnalysis.emptyBody')}</Text>
+          {isOwnedByUser ? (
+            <Button
+              className="mt-3"
+              onPress={() => router.push({ pathname: '/item/new', params: { packId: id } })}
+              label={t('weightAnalysis.addItem')}
+            />
+          ) : null}
         </View>
-        <Text variant="title3" className="text-center font-semibold">
-          {t('weightAnalysis.emptyTitle')}
-        </Text>
-        <Text className="text-center text-muted-foreground">{t('weightAnalysis.emptyBody')}</Text>
-        {isOwnedByUser ? (
-          <Button
-            className="mt-3"
-            onPress={() => router.push({ pathname: '/item/new', params: { packId: id } })}
-            label={t('weightAnalysis.addItem')}
-          />
-        ) : null}
       </View>
     );
   }
@@ -125,7 +136,9 @@ export function WeightAnalysisScreen() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerClassName="gap-6 px-4 pb-10 pt-4"
         testID={testIds.weightAnalysis.screen}
+        {...appBarScroll}
       >
+        {Platform.OS === 'android' ? <View className="-mx-4 -mt-4">{largeTitle}</View> : null}
         {/* Base weight */}
         <View className="rounded-xl border border-border bg-card p-4">
           <Text variant="subhead" className="text-muted-foreground">

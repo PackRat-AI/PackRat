@@ -1,5 +1,5 @@
 import type { ShoppingListItem } from '@packrat/schemas/shoppingList';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -169,6 +169,9 @@ export function ShoppingListScreen() {
           headerRight: empty ? undefined : () => sortMenu,
         }}
       />
+      {/* The search field and total stay pinned above the list, so on Android the large title
+          sits fixed above them. */}
+      <TopAppBarLargeTitle title={t('shoppingList.title')} />
       {isLoading ? (
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator />

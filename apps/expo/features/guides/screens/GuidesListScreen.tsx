@@ -1,4 +1,4 @@
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { IosTransparentHeaderOverlapFix } from '@packrat/ui/src/ios-transparent-header-overlap-fix';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -217,6 +217,9 @@ export const GuidesListScreen = () => {
 
       <View className="flex-1 bg-background">
         <IosTransparentHeaderOverlapFix />
+        {/* The filters stay pinned outside the list (their Compose host cannot sit in an RN
+            scroller), so on Android the large title sits fixed above them. */}
+        <TopAppBarLargeTitle title={t('guides.guides')} />
         {/* Rendered from the first frame with just "All", so the list never shifts down when the
             topics arrive. */}
         <GuideCategoryChips

@@ -1,4 +1,4 @@
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { SearchOverlay } from '@packrat/ui/src/search-overlay';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
@@ -11,7 +11,7 @@ import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { Link, Stack, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { FlatList, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TripCard } from '../components/TripCard';
 import { useTrips, useUnreadTripWeatherAlerts } from '../hooks';
@@ -70,6 +70,7 @@ function TripsHeaderActions() {
 export function TripsListScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const trips = useTrips();
   const unreadTripIds = useUnreadTripIds();
   const unreadWeatherTripIds = useUnreadTripWeatherAlerts();
@@ -210,16 +211,22 @@ export function TripsListScreen() {
       <FlatList
         data={visibleTrips}
         keyExtractor={(trip) => trip.id}
+        {...appBarScroll}
         ListHeaderComponent={
-          trips.length > 0 ? (
-            <View className="px-4 pt-3">
-              <SegmentedControl
-                testID={testIds.trips.timingSegments}
-                values={[t('trips.upcoming'), t('trips.past')]}
-                selectedIndex={timing === 'upcoming' ? 0 : 1}
-                onIndexChange={(index) => setTiming(index === 0 ? 'upcoming' : 'past')}
-              />
-            </View>
+          Platform.OS === 'android' || trips.length > 0 ? (
+            <>
+              <TopAppBarLargeTitle title={t('trips.trips')} />
+              {trips.length > 0 ? (
+                <View className="px-4 pt-3">
+                  <SegmentedControl
+                    testID={testIds.trips.timingSegments}
+                    values={[t('trips.upcoming'), t('trips.past')]}
+                    selectedIndex={timing === 'upcoming' ? 0 : 1}
+                    onIndexChange={(index) => setTiming(index === 0 ? 'upcoming' : 'past')}
+                  />
+                </View>
+              ) : null}
+            </>
           ) : undefined
         }
         contentInsetAdjustmentBehavior="automatic"

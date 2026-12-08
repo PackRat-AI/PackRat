@@ -1,4 +1,4 @@
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { IosTransparentHeaderOverlapFix } from '@packrat/ui/src/ios-transparent-header-overlap-fix';
 import { SearchOverlay } from '@packrat/ui/src/search-overlay';
@@ -28,6 +28,7 @@ function CatalogItemsScreen() {
   const router = useRouter();
   const { colors } = useColorScheme();
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const [searchValue, setSearchValue] = useAtom(searchValueAtom);
   const [activeFilter, setActiveFilter] = useState<'All' | string>('All');
   const [isManualRefresh, setIsManualRefresh] = useState(false);
@@ -101,6 +102,7 @@ function CatalogItemsScreen() {
     return (
       <>
         <IosTransparentHeaderOverlapFix />
+        <TopAppBarLargeTitle title={t('catalog.title')} />
         <CategoriesFilter
           data={categories}
           onFilter={setActiveFilter}
@@ -112,7 +114,7 @@ function CatalogItemsScreen() {
         />
       </>
     );
-  }, [isSearching, categories, activeFilter, categoriesError, refetchCategories]);
+  }, [isSearching, categories, activeFilter, categoriesError, refetchCategories, t]);
 
   return (
     <>
@@ -195,6 +197,7 @@ function CatalogItemsScreen() {
         )}
         ItemSeparatorComponent={ItemSeparatorComponent}
         ListHeaderComponent={listHeader}
+        {...appBarScroll}
         refreshControl={<RefreshControl refreshing={isManualRefresh} onRefresh={handleRefresh} />}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
