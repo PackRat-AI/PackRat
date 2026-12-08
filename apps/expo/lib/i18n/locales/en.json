@@ -1565,7 +1565,78 @@
     "answerFailedBody": "Check your connection and try again.",
     "scrollToBottom": "Jump to the latest message",
     "send": "Send",
-    "stop": "Stop"
+    "stop": "Stop",
+    "greeting": {
+      "general": "Ask me anything about gear, trips or packing.",
+      "item": "Ask about {{item}}: alternatives, weight savings or how to care for it.",
+      "pack": "I can see what's in {{pack}}. Ask about gaps, weight or what to leave behind."
+    },
+    "suggestionChips": {
+      "myPack": "my pack",
+      "quotedPack": "“{{name}}”",
+      "general": {
+        "ultralight": {
+          "label": "Ultralight tips",
+          "prompt": "What are the best ultralight backpacking tips for cutting pack weight?"
+        },
+        "threeDayHike": {
+          "label": "Gear for a 3-day hike",
+          "prompt": "What gear should I pack for a 3-day summer hike?"
+        },
+        "rainPrep": {
+          "label": "Rain prep",
+          "prompt": "How should I prepare my pack for a rainy trip?"
+        },
+        "firstAid": {
+          "label": "Essential first aid",
+          "prompt": "What first aid items are must-haves in every pack?"
+        },
+        "food": {
+          "label": "Food planning",
+          "prompt": "How much food should I pack per day for a backpacking trip?"
+        }
+      },
+      "pack": {
+        "missing": {
+          "label": "What's missing?",
+          "prompt": "Review {{pack}} and tell me what essential gear is missing."
+        },
+        "cutWeight": {
+          "label": "Cut weight",
+          "prompt": "How can I reduce the weight of {{pack}}? Suggest the biggest wins."
+        },
+        "heaviest": {
+          "label": "Heaviest items",
+          "prompt": "What are the heaviest items in {{pack}} and what are lighter alternatives?"
+        },
+        "redundant": {
+          "label": "Redundant gear",
+          "prompt": "Is there anything redundant or unnecessary in {{pack}}?"
+        },
+        "rainReady": {
+          "label": "Rain ready",
+          "prompt": "Is {{pack}} ready for wet weather? What should I add?"
+        }
+      },
+      "item": {
+        "about": {
+          "label": "About {{item}}",
+          "prompt": "Tell me more about {{item}}."
+        },
+        "alternatives": {
+          "label": "Alternatives",
+          "prompt": "What are good alternatives to {{item}}?"
+        },
+        "lighter": {
+          "label": "Lighter options",
+          "prompt": "How can I carry less weight than my {{item}}?"
+        },
+        "care": {
+          "label": "Care tips",
+          "prompt": "How should I care for and store my {{item}}?"
+        }
+      }
+    }
   },
   "settings": {
     "weightSubtitle": "Gear, pack and trip weights use this unit.",

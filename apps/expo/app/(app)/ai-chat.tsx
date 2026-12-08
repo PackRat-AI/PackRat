@@ -147,10 +147,10 @@ export default function AIChat() {
       {
         id: '1',
         role: 'assistant',
-        parts: [{ type: 'text', text: getContextualGreeting(context) }],
+        parts: [{ type: 'text', text: getContextualGreeting({ context, t }) }],
       } satisfies UIMessage,
     ],
-    [context],
+    [context, t],
   );
 
   // Kick off model init check on mount (prepares already-downloaded models).
@@ -681,7 +681,7 @@ export default function AIChat() {
           )}
           {messages.length < 2 && (
             <View className="flex-row flex-wrap gap-2 px-4">
-              {getContextualSuggestions({ context }).map((suggestion) => (
+              {getContextualSuggestions({ context, t }).map((suggestion) => (
                 <SuggestionChip
                   key={suggestion.label}
                   label={suggestion.label}
