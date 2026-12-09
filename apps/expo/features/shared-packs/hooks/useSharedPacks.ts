@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from 'expo-app/lib/api/packrat';
-import type { SharedPacksScope } from '../types';
+import type { MyPackInvite, SharedPacksScope } from '../types';
 import { isEarlyAccessError, isNotMemberError } from '../utils/errors';
 import { sharedPacksTotal } from '../utils/format';
+import { withoutMyInvite } from '../utils/membersCache';
 import { sharedPacksKeys } from './queryKeys';
 import { sharedPacksRequest } from './request';
 import { useSharedPacksAvailable } from './useSharedPacksAvailable';
@@ -63,6 +64,7 @@ export function useAnswerPackInvite() {
     onSettled: refresh,
   });
 
+  /** Removes the invite from the cached list straight away; restores it if the server refuses. */
   const decline = useMutation({
     mutationFn: (inviteId: string) =>
       sharedPacksRequest({
@@ -70,6 +72,18 @@ export function useAnswerPackInvite() {
         extra: { inviteId },
         request: () => apiClient['shared-packs'].invites({ inviteId }).decline.post(),
       }),
+    onMutate: async (inviteId: string) => {
+      await queryClient.cancelQueries({ queryKey: sharedPacksKeys.invites });
+      const previous = queryClient.getQueryData<MyPackInvite[]>(sharedPacksKeys.invites);
+      if (previous) {
+        queryClient.setQueryData(sharedPacksKeys.invites, withoutMyInvite(previous, inviteId));
+      }
+      return { previous };
+    },
+    // biome-ignore lint/complexity/useMaxParams: TanStack Query passes the rollback snapshot third
+    onError: (_error, _inviteId, context) => {
+      if (context?.previous) queryClient.setQueryData(sharedPacksKeys.invites, context.previous);
+    },
     onSettled: refresh,
   });
 

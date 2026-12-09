@@ -182,6 +182,7 @@ export const testIds = Object.freeze({
   sharedPacks: Object.freeze({
     screen: 'shared-packs:screen',
     scopeControl: 'shared-packs:scope',
+    snackbar: 'shared-packs:snackbar',
     list: 'shared-packs:list',
     skeleton: 'shared-packs:skeleton',
     emptyState: 'shared-packs:empty',

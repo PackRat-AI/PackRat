@@ -1,11 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from 'expo-app/lib/api/packrat';
 import { useEffect, useRef } from 'react';
-import type { PackMemberRole } from '../types';
+import type { PackMemberRole, PackMembersResponse, SharedPackCard } from '../types';
 import { isEarlyAccessError, isNotMemberError } from '../utils/errors';
+import {
+  optimisticInviteId,
+  unshared,
+  withEditorsCanInvite,
+  withInviteLinkRole,
+  withMemberRole,
+  withoutInviteLink,
+  withoutMember,
+  withoutPendingInvite,
+  withoutSharedPack,
+  withPendingInvite,
+} from '../utils/membersCache';
 import { sharedPacksKeys } from './queryKeys';
 import { sharedPacksRequest } from './request';
 import { useSharedPacksAvailable } from './useSharedPacksAvailable';
+
+type MembersSnapshot = { previous: PackMembersResponse | undefined };
 
 /**
  * A pack's owner, members, pending invites, invite link and my role. A 404 means I am not a
@@ -27,96 +41,159 @@ export function usePackMembers({ packId, enabled = true }: { packId: string; ena
   });
 }
 
-/** Every change the members sheet can make, each refreshing the members and both lists. */
+/** Shared by every members-sheet mutation, so a refresh waits until the last one settles. */
+const membersMutationKey = (packId: string) =>
+  [...sharedPacksKeys.members(packId), 'change'] as const;
+
+/**
+ * Every change the members sheet can make. Each writes its result into the cached members before
+ * the server answers, rolls back if the server refuses, and refreshes once nothing else is in
+ * flight (an earlier refresh would overwrite a later change still on its way).
+ */
 export function usePackMemberActions(packId: string) {
   const queryClient = useQueryClient();
-  const refresh = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: sharedPacksKeys.members(packId) }),
+  const membersKey = sharedPacksKeys.members(packId);
+  const mutationKey = membersMutationKey(packId);
+
+  const refresh = async () => {
+    // This mutation still counts as in flight while its onSettled runs.
+    if (queryClient.isMutating({ mutationKey }) > 1) return;
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: membersKey }),
       queryClient.invalidateQueries({ queryKey: sharedPacksKeys.list('by-me') }),
       queryClient.invalidateQueries({ queryKey: sharedPacksKeys.list('with-me') }),
     ]);
+  };
+
+  /** onMutate/onError/onSettled for a change that can be shown before the server confirms it. */
+  const optimistic = <TVariables>(
+    update: (data: PackMembersResponse, variables: TVariables) => PackMembersResponse,
+  ) => ({
+    mutationKey,
+    onMutate: async (variables: TVariables): Promise<MembersSnapshot> => {
+      await queryClient.cancelQueries({ queryKey: membersKey });
+      const previous = queryClient.getQueryData<PackMembersResponse>(membersKey);
+      if (previous) {
+        queryClient.setQueryData<PackMembersResponse>(membersKey, update(previous, variables));
+      }
+      return { previous };
+    },
+    // biome-ignore lint/complexity/useMaxParams: TanStack Query passes the rollback snapshot third
+    onError: (_error: unknown, _variables: TVariables, context: MembersSnapshot | undefined) => {
+      if (context?.previous) queryClient.setQueryData(membersKey, context.previous);
+    },
+    onSettled: refresh,
+  });
 
   const invite = useMutation({
+    ...optimistic<{ email: string; role: PackMemberRole }>((data, { email, role }) =>
+      withPendingInvite(data, {
+        id: optimisticInviteId(email),
+        email,
+        role,
+        createdAt: new Date().toISOString(),
+      }),
+    ),
     mutationFn: ({ email, role }: { email: string; role: PackMemberRole }) =>
       sharedPacksRequest({
         action: 'createInvite',
         extra: { packId, role },
         request: () => apiClient.packs({ packId }).invites.post({ email, role }),
       }),
-    onSettled: refresh,
   });
 
   const cancelInvite = useMutation({
+    ...optimistic<string>(withoutPendingInvite),
     mutationFn: (inviteId: string) =>
       sharedPacksRequest({
         action: 'cancelInvite',
         extra: { packId, inviteId },
         request: () => apiClient.packs({ packId }).invites({ inviteId }).delete(),
       }),
-    onSettled: refresh,
   });
 
   const changeRole = useMutation({
+    ...optimistic<{ userId: string; role: PackMemberRole }>(withMemberRole),
     mutationFn: ({ userId, role }: { userId: string; role: PackMemberRole }) =>
       sharedPacksRequest({
         action: 'updateMemberRole',
         extra: { packId, memberUserId: userId, role },
         request: () => apiClient.packs({ packId }).members({ userId }).patch({ role }),
       }),
-    onSettled: refresh,
   });
 
-  /** Removes a member; passing my own id leaves the pack. */
+  /** The owner removes someone else. Leaving is `leave`. */
   const removeMember = useMutation({
+    ...optimistic<string>(withoutMember),
     mutationFn: (userId: string) =>
       sharedPacksRequest({
         action: 'removeMember',
         extra: { packId, memberUserId: userId },
         request: () => apiClient.packs({ packId }).members({ userId }).delete(),
       }),
-    onSettled: refresh,
+  });
+
+  /**
+   * Leaves the pack. Waits for the server, since the caller navigates away on success. Afterwards
+   * the pack's members are dropped rather than refetched: I am no longer allowed to read them.
+   */
+  const leave = useMutation({
+    mutationFn: (myUserId: string) =>
+      sharedPacksRequest({
+        action: 'leavePack',
+        extra: { packId },
+        request: () => apiClient.packs({ packId }).members({ userId: myUserId }).delete(),
+      }),
+    onSuccess: async () => {
+      await queryClient.cancelQueries({ queryKey: sharedPacksKeys.list('with-me') });
+      queryClient.setQueryData<SharedPackCard[]>(sharedPacksKeys.list('with-me'), (packs) =>
+        packs ? withoutSharedPack(packs, packId) : packs,
+      );
+      await queryClient.cancelQueries({ queryKey: membersKey });
+      queryClient.removeQueries({ queryKey: membersKey });
+      void queryClient.invalidateQueries({ queryKey: sharedPacksKeys.list('with-me') });
+    },
   });
 
   /** Creates the invite link, changes its role, or resets it: each call issues a new link. */
   const setInviteLink = useMutation({
+    ...optimistic<PackMemberRole>(withInviteLinkRole),
     mutationFn: (role: PackMemberRole) =>
       sharedPacksRequest({
         action: 'resetInviteLink',
         extra: { packId, role },
         request: () => apiClient.packs({ packId })['invite-link'].put({ role }),
       }),
-    onSettled: refresh,
   });
 
   const disableInviteLink = useMutation({
+    ...optimistic<void>(withoutInviteLink),
     mutationFn: () =>
       sharedPacksRequest({
         action: 'disableInviteLink',
         extra: { packId },
         request: () => apiClient.packs({ packId })['invite-link'].delete(),
       }),
-    onSettled: refresh,
   });
 
   const setEditorsCanInvite = useMutation({
+    ...optimistic<boolean>(withEditorsCanInvite),
     mutationFn: (editorsCanInvite: boolean) =>
       sharedPacksRequest({
         action: 'updateSharingSettings',
         extra: { packId, editorsCanInvite },
         request: () => apiClient.packs({ packId }).sharing.patch({ editorsCanInvite }),
       }),
-    onSettled: refresh,
   });
 
   const stopSharing = useMutation({
+    ...optimistic<void>(unshared),
     mutationFn: () =>
       sharedPacksRequest({
         action: 'stopSharing',
         extra: { packId },
         request: () => apiClient.packs({ packId }).sharing.delete(),
       }),
-    onSettled: refresh,
   });
 
   return {
@@ -124,6 +201,7 @@ export function usePackMemberActions(packId: string) {
     cancelInvite,
     changeRole,
     removeMember,
+    leave,
     setInviteLink,
     disableInviteLink,
     setEditorsCanInvite,

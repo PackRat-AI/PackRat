@@ -25,8 +25,9 @@ import type {
   PendingPackInvite,
   SharedPackMember,
 } from '../types';
-import { isEarlyAccessError, sharedPackErrorKey } from '../utils/errors';
+import { isEarlyAccessError, isNotMemberError, sharedPackErrorKey } from '../utils/errors';
 import { normalizeInviteEmail } from '../utils/format';
+import { isOptimisticInviteId } from '../utils/membersCache';
 import { type SharingPermissions, sharingPermissions } from '../utils/permissions';
 import { PersonAvatar } from './PersonAvatar';
 
@@ -121,6 +122,9 @@ function MembersSheetBody({
     );
   }
 
+  // After leaving (or being removed) the pack reads as missing; the sheet is already closing.
+  if (membersQuery.isError && isNotMemberError(membersQuery.error)) return title;
+
   if (membersQuery.isError) {
     const earlyAccess = isEarlyAccessError(membersQuery.error);
     return (
@@ -162,7 +166,6 @@ function MembersSheetBody({
           onClose();
           onLeft?.();
         }}
-        onStopped={onClose}
       />
     </View>
   );
@@ -171,7 +174,10 @@ function MembersSheetBody({
 function useErrorAlert() {
   const { t } = useTranslation();
   return (error: unknown) =>
-    showAlert({ title: t('sharedPacks.errors.title'), message: t(sharedPackErrorKey(error)) });
+    showAlert({
+      title: t('sharedPacks.errors.notSavedTitle'),
+      message: t(sharedPackErrorKey(error)),
+    });
 }
 
 function MembersContent({
@@ -179,13 +185,11 @@ function MembersContent({
   packName,
   data,
   onLeft,
-  onStopped,
 }: {
   packId: string;
   packName: string;
   data: PackMembersResponse;
   onLeft: () => void;
-  onStopped: () => void;
 }) {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
@@ -223,7 +227,7 @@ function MembersContent({
           style: 'destructive',
           onPress: () => {
             if (!myUserId) return;
-            actions.removeMember.mutate(myUserId, { onSuccess: onLeft, onError: alertError });
+            actions.leave.mutate(myUserId, { onSuccess: onLeft, onError: alertError });
           },
         },
       ],
@@ -238,11 +242,17 @@ function MembersContent({
         {
           text: t('sharedPacks.members.stopAction'),
           style: 'destructive',
-          onPress: () =>
-            actions.stopSharing.mutate(undefined, { onSuccess: onStopped, onError: alertError }),
+          // The sheet stays open on the unshared state; the pack is still mine.
+          onPress: () => actions.stopSharing.mutate(undefined, { onError: alertError }),
         },
       ],
     });
+
+  // The switch already shows the new value; a second tap before the first saves would race it.
+  const setEditorsCanInvite = (value: boolean) => {
+    if (actions.setEditorsCanInvite.isPending) return;
+    actions.setEditorsCanInvite.mutate(value, { onError: alertError });
+  };
 
   const hasSharing =
     data.members.length > 0 || data.pendingInvites.length > 0 || data.inviteLink !== null;
@@ -298,7 +308,7 @@ function MembersContent({
             <PendingInviteRow
               key={invite.id}
               invite={invite}
-              canCancel={permissions.canManageMembers}
+              canCancel={permissions.canManageMembers && !isOptimisticInviteId(invite.id)}
               onCancel={() => actions.cancelInvite.mutate(invite.id, { onError: alertError })}
             />
           ))}
@@ -316,9 +326,7 @@ function MembersContent({
 
       {permissions.canChangeSettings ? (
         <Pressable
-          onPress={() =>
-            actions.setEditorsCanInvite.mutate(!data.editorsCanInvite, { onError: alertError })
-          }
+          onPress={() => setEditorsCanInvite(!data.editorsCanInvite)}
           accessibilityRole="switch"
           accessibilityState={{ checked: data.editorsCanInvite }}
           android_ripple={{ color: colors.grey5 }}
@@ -329,9 +337,7 @@ function MembersContent({
           </Text>
           <Toggle
             value={data.editorsCanInvite}
-            onValueChange={(value) =>
-              actions.setEditorsCanInvite.mutate(value, { onError: alertError })
-            }
+            onValueChange={setEditorsCanInvite}
             testID={testIds.sharedPacks.editorsCanInviteToggle}
           />
         </Pressable>
@@ -342,7 +348,7 @@ function MembersContent({
           <Button
             variant="text"
             onPress={confirmLeave}
-            disabled={actions.removeMember.isPending}
+            disabled={actions.leave.isPending}
             testID={testIds.sharedPacks.leaveBtn}
           >
             <Icon name="logout" size={18} color={colors.destructive} />
@@ -386,19 +392,23 @@ function InviteForm({ packId }: { packId: string }) {
       setShowError(true);
       return;
     }
+    // The invite shows as pending straight away; the field is ready for the next address.
+    setEmail('');
+    setShowError(false);
     actions.invite.mutate(
       { email: normalized, role },
       {
         onSuccess: (invite) => {
-          setEmail('');
-          setShowError(false);
           setStatus(
             invite.hasAccount
               ? t('sharedPacks.members.invitedWithAccount', { email: invite.email })
               : t('sharedPacks.members.invitedByEmail', { email: invite.email }),
           );
         },
-        onError: alertError,
+        onError: (error) => {
+          setEmail((current) => (current.length === 0 ? normalized : current));
+          alertError(error);
+        },
       },
     );
   };
@@ -458,7 +468,7 @@ function InviteForm({ packId }: { packId: string }) {
         <Button
           variant="filled"
           onPress={submit}
-          disabled={actions.invite.isPending || email.trim().length === 0}
+          disabled={email.trim().length === 0}
           testID={testIds.sharedPacks.inviteSubmitBtn}
         >
           <Icon name="send-outline" size={18} />
@@ -616,14 +626,17 @@ function InviteLinkSection({
   // An editor who may invite sees the link the owner made, but cannot create one.
   if (!link && !permissions.canManageLink) return null;
 
+  // A new or reset link has no URL until the server answers.
+  const linkReady = Boolean(link?.url) && !actions.setInviteLink.isPending;
+
   const copy = async () => {
-    if (!link) return;
+    if (!link || !linkReady) return;
     await Clipboard.setStringAsync(link.url);
     setCopied(true);
   };
 
   const send = async () => {
-    if (!link) return;
+    if (!link || !linkReady) return;
     try {
       await Share.share({
         message: t('sharedPacks.members.shareMessage', { name: packName, url: link.url }),
@@ -739,6 +752,7 @@ function InviteLinkSection({
             <Button
               variant="outlined"
               onPress={() => void copy()}
+              disabled={!linkReady}
               testID={testIds.sharedPacks.copyLinkBtn}
             >
               <Icon name={copied ? 'check' : 'content-copy'} size={18} />
@@ -749,6 +763,7 @@ function InviteLinkSection({
             <Button
               variant="outlined"
               onPress={() => void send()}
+              disabled={!linkReady}
               testID={testIds.sharedPacks.sendLinkBtn}
             >
               <Icon name="share-variant-outline" size={18} />
@@ -759,7 +774,6 @@ function InviteLinkSection({
           <Button
             variant="tonal"
             onPress={() => actions.setInviteLink.mutate('viewer', { onError: alertError })}
-            disabled={actions.setInviteLink.isPending}
             testID={testIds.sharedPacks.createLinkBtn}
           >
             <Icon name="link-variant-plus" size={18} />

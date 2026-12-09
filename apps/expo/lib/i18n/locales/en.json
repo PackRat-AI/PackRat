@@ -3118,6 +3118,7 @@
       "stopConfirmTitle": "Stop sharing this pack?",
       "stopConfirmBody": "Everyone else loses access and pending invites are cancelled. The pack stays yours.",
       "stopAction": "Stop sharing",
+      "left": "You left “{{name}}”.",
       "loadError": "Couldn't load the people in this pack. Check your connection and try again."
     },
     "detail": {
@@ -3140,6 +3141,7 @@
     },
     "errors": {
       "title": "Something went wrong",
+      "notSavedTitle": "Your change wasn't saved",
       "packNotFound": "We couldn't find this pack. Try again in a moment.",
       "ownerOnly": "Only the pack's owner can do that.",
       "cannotInvite": "You can't invite people to this pack.",
