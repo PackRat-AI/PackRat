@@ -45,6 +45,8 @@ import type { DropdownItem, DropdownMenuProps, DropdownSubMenu } from './types';
  *
  * Other gaps, handled explicitly rather than silently dropped:
  * - `subTitle` — no second-line slot, so it is appended to the label.
+ * - `androidIcon` — a MaterialCommunityIcons name, drawn in the `LeadingIcon` slot through an RN host
+ *   view, tinted red on a destructive item.
  * - `icon` — no `LeadingIcon` slot is emitted, because ours is a name string and the native slot needs
  *   a drawable. Note the RN implementation doesn't render these icons on Android either: call sites
  *   pass SF Symbol names (`house.fill`), so both old and new show the same `?` placeholder. Verified by
@@ -109,6 +111,19 @@ function DropdownMenu({ items, children, onItemPress, enabled, testID }: Dropdow
                       {item.state.checked ? (
                         <Icon name="check" size={24} color={colors.foreground} />
                       ) : null}
+                    </View>
+                  </RNHostView>
+                </JCDropdownMenuItem.LeadingIcon>
+              ) : item.androidIcon ? (
+                <JCDropdownMenuItem.LeadingIcon>
+                  <RNHostView matchContents>
+                    <View style={{ width: 24, height: 24 }}>
+                      <Icon
+                        name={item.androidIcon}
+                        materialIcon={{ type: 'MaterialCommunityIcons' }}
+                        size={24}
+                        color={item.destructive ? colors.destructive : colors.grey2}
+                      />
                     </View>
                   </RNHostView>
                 </JCDropdownMenuItem.LeadingIcon>

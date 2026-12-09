@@ -11,6 +11,7 @@ import { Text } from '@packrat/ui/src/text';
 import * as Sentry from '@sentry/react-native';
 import { AndroidTabBarInsetFix } from 'expo-app/components/AndroidTabBarInsetFix';
 import { Icon } from 'expo-app/components/Icon';
+import { StatGrid } from 'expo-app/components/md3';
 import { showSignOutPromptAtom } from 'expo-app/features/auth/atoms/authAtoms';
 import { withAuthWall } from 'expo-app/features/auth/hocs';
 import { useAuth } from 'expo-app/features/auth/hooks/useAuth';
@@ -19,11 +20,11 @@ import { openReauthPrompt } from 'expo-app/features/auth/lib/session';
 import { sessionExpired } from 'expo-app/features/auth/store';
 import { CachedImage } from 'expo-app/features/packs/components/CachedImage';
 import { useImagePicker } from 'expo-app/features/packs/hooks/useImagePicker';
+import { usePacks } from 'expo-app/features/packs/hooks/usePacks';
 import { uploadImage } from 'expo-app/features/packs/utils/uploadImage';
 import { ProfileAuthWall } from 'expo-app/features/profile/components';
 import { useUpdateProfile } from 'expo-app/features/profile/hooks/useUpdateProfile';
-import { useTripStatsRecord } from 'expo-app/features/trip-stats/hooks/useTripStats';
-import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
+import { useTrips } from 'expo-app/features/trips/hooks/useTrips';
 import { cn } from 'expo-app/lib/cn';
 import { hasUnsyncedChanges } from 'expo-app/lib/hasUnsyncedChanges';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
@@ -36,7 +37,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { Link, router, Stack } from 'expo-router';
 import { useSetAtom } from 'jotai';
 import { type ReactNode, useState } from 'react';
-import { Platform, Pressable, TouchableOpacity, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const AVATAR_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -105,8 +106,6 @@ function Profile() {
   } as const;
 
   const needsSignIn = use$(sessionExpired);
-  const enableTripStats = useFeatureFlag('enableTripStats');
-  const tripStats = useTripStatsRecord();
 
   // Generate display data based on user information
   const displayName =
@@ -134,6 +133,7 @@ function Profile() {
     {
       id: 'name',
       title: t('common.name'),
+      leftView: <RowIcon name="account-outline" />,
       testID: testIds.profile.nameEditBtn,
       onPress: () => router.push('/(app)/(tabs)/profile/name'),
       ...(Platform.OS === 'ios' ? { value: displayName } : { subTitle: displayName }),
@@ -141,18 +141,9 @@ function Profile() {
     {
       id: 'email',
       title: t('common.email'),
+      leftView: <RowIcon name="email-outline" />,
       ...(Platform.OS === 'ios' ? { value: email } : { subTitle: email }),
     },
-    ...(enableTripStats && tripStats.hasTrips
-      ? [
-          {
-            id: 'trip-stats',
-            title: t('tripStats.title'),
-            testID: testIds.tripStats.profileRow,
-            onPress: () => router.push('/trip-stats'),
-          },
-        ]
-      : []),
   ];
 
   return (
@@ -172,6 +163,16 @@ function Profile() {
 }
 
 export default withAuthWall({ Component: Profile, AuthWall: ProfileAuthWall });
+
+/** A 24dp leading icon in onSurfaceVariant, the MD3 list-item leading slot. */
+function RowIcon({ name }: { name: string }) {
+  const { colors } = useColorScheme();
+  return (
+    <View className="pr-4 pl-4">
+      <Icon name={name} size={24} color={colors.grey2} />
+    </View>
+  );
+}
 
 function renderItem(info: ListRenderItemInfo<DataItem>) {
   return <Item info={info} />;
@@ -216,6 +217,8 @@ function ListHeaderComponent() {
       : user?.email?.split('@')[0] || 'User';
 
   const username = user?.email || '';
+  const packs = usePacks();
+  const trips = useTrips();
 
   // Build the full avatar URL from the stored R2 key or an absolute URL
   const avatarKey = user?.avatarUrl ?? null;
@@ -270,43 +273,58 @@ function ListHeaderComponent() {
   }
 
   return (
-    <SafeAreaView className="ios:pb-8 items-center pb-4" edges={['bottom']}>
-      <TouchableOpacity onPress={handleAvatarPress} disabled={isUploading}>
+    <SafeAreaView className="items-center gap-1 px-4 pt-4 pb-6" edges={['bottom']}>
+      <Pressable
+        onPress={handleAvatarPress}
+        disabled={isUploading}
+        accessibilityRole="button"
+        accessibilityLabel={t('profile.changePhoto')}
+        testID={testIds.profile.avatarBtn}
+      >
         <Avatar alt={`${displayName}'s Profile`} className="h-24 w-24">
           {renderAvatarImage()}
-          <AvatarFallback>
+          <AvatarFallback style={{ backgroundColor: colors.secondary }}>
             <Text
               variant="largeTitle"
-              className={cn(
-                'font-medium text-white dark:text-background',
-                Platform.OS === 'ios' && 'dark:text-foreground',
-              )}
+              className="font-medium"
+              style={{ color: colors.secondaryForeground }}
             >
               {initials}
             </Text>
           </AvatarFallback>
         </Avatar>
-        {isUploading && (
+        {isUploading ? (
           <View className="absolute inset-0 items-center justify-center rounded-full bg-black/40">
             <ActivityIndicator color="white" />
           </View>
-        )}
-        {!isUploading && (
+        ) : (
           <View
-            className="absolute bottom-0 right-0 items-center justify-center rounded-full p-1.5"
+            className="absolute right-0 bottom-0 h-8 w-8 items-center justify-center rounded-full"
             style={{
-              backgroundColor: colors.grey,
+              backgroundColor: colors.primary,
               borderWidth: 2,
               borderColor: colors.background,
             }}
           >
-            <Icon name="camera" size={14} color={colors.background} />
+            <Icon name="camera-outline" size={16} color={colors.primaryForeground} />
           </View>
         )}
-      </TouchableOpacity>
-      <View className="p-1" />
-      <Text variant="title1">{displayName}</Text>
-      <Text className="text-muted-foreground">{username}</Text>
+      </Pressable>
+      <Text variant="title2" className="pt-3 font-semibold">
+        {displayName}
+      </Text>
+      <Text variant="subhead" className="text-muted-foreground">
+        {username}
+      </Text>
+      <View className="w-full pt-5">
+        <StatGrid
+          className="mx-0"
+          stats={[
+            { key: 'packs', label: t('profile.packsStat'), value: String(packs.length) },
+            { key: 'trips', label: t('profile.tripsStat'), value: String(trips.length) },
+          ]}
+        />
+      </View>
     </SafeAreaView>
   );
 }
@@ -317,6 +335,7 @@ function ListFooterComponent() {
   const setShowSignOutPrompt = useSetAtom(showSignOutPromptAtom);
 
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const { colors } = useColorScheme();
 
   const handleSignOut = async () => {
     setIsSigningOut(true);
@@ -332,6 +351,7 @@ function ListFooterComponent() {
     <>
       <View className="ios:px-0 px-4 pt-8">
         <Button
+          className="w-full"
           testID={testIds.profile.signOutBtn}
           disabled={isSigningOut}
           onPress={() => {
@@ -358,14 +378,15 @@ function ListFooterComponent() {
               ],
             });
           }}
-          size="lg"
-          variant={Platform.select({ ios: 'primary', default: 'secondary' })}
-          className="border-border bg-card"
+          variant="secondary"
         >
           {isSigningOut ? (
             <ActivityIndicator className="text-destructive" />
           ) : (
-            <Text className="text-destructive">{t('auth.logOut')}</Text>
+            <>
+              <Icon name="logout" size={18} color={colors.destructive} />
+              <Text style={{ color: colors.destructive }}>{t('auth.logOut')}</Text>
+            </>
           )}
         </Button>
       </View>

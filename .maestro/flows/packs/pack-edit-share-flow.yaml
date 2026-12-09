@@ -29,7 +29,7 @@ appId: ${APP_ID}
 
 # Assert pack detail loaded
 - assertVisible:
-    text: "Pack Details"
+    id: "pack-more-actions"
 
 # Open edit form from the header action and verify the created pack is loaded.
 - tapOn:
@@ -48,13 +48,9 @@ appId: ${APP_ID}
 - assertVisible:
     text: ${PACK_NAME}
 
-# Verify key sections are present
+# Verify the add-item button is present
 - assertVisible:
-    text: "Add Item"
-
-# Verify item tabs exist
-- assertVisible:
-    text: "All Items"
+    id: "add-item-button"
 
 # Go back to packs list
 - back
