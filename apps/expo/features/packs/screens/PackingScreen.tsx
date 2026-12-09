@@ -9,7 +9,7 @@ import { EmptyState, LinearProgress } from 'expo-app/components/md3';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { obs } from 'expo-app/lib/store';
 import { testIds } from 'expo-app/lib/testIds';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,6 +27,7 @@ const FILTERS = Object.freeze(['all', 'unpacked', 'packed'] as const);
  */
 export function PackingScreen() {
   const { t } = useTranslation();
+  const router = useRouter();
   const params = useLocalSearchParams();
   const id = (Array.isArray(params.id) ? params.id[0] : params.id) as string;
   const isOwnedByUser = usePackOwnershipCheck(id);
@@ -128,7 +129,18 @@ export function PackingScreen() {
             )}
           />
         ) : total === 0 ? (
-          <EmptyState icon="bag-personal-outline" title={t('packs.emptyPackTitle')} />
+          <EmptyState
+            icon="bag-personal-outline"
+            title={t('packs.emptyPackTitle')}
+            body={t('packs.emptyPackBody')}
+            action={
+              <Button
+                testID={testIds.packs.packingOpenPackBtn}
+                onPress={() => router.replace({ pathname: '/pack/[id]', params: { id } })}
+                label={t('packs.openPack')}
+              />
+            }
+          />
         ) : (
           <View className="items-center p-8">
             <Text variant="body" className="text-muted-foreground">

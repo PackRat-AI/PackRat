@@ -1,5 +1,6 @@
 import { Alert, type AlertMethods } from '@packrat/ui/src/alert';
 import { Text } from '@packrat/ui/src/text';
+import { Icon } from 'expo-app/components/Icon';
 import {
   ListCard,
   MetaRow,
@@ -12,12 +13,13 @@ import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
+import { parseLocalDate } from 'expo-app/lib/utils/dateUtils';
 import { useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { View } from 'react-native';
 import { useDeleteTrip } from '../hooks/useDeleteTrip';
 import type { Trip } from '../types';
-import { countdownLabel, isTripUnderway } from '../utils/tripDateUtils';
+import { countdownLabel, isTripUnderway, splitTripsByTiming } from '../utils/tripDateUtils';
 
 interface TripCardProps {
   trip: Trip;
@@ -26,8 +28,6 @@ interface TripCardProps {
   hasUnreadReport?: boolean;
   /** A weather alert at the destination the user hasn't seen on this trip. */
   hasUnreadWeatherAlert?: boolean;
-  /** Shows the countdown and how much of the trip's pack is packed. */
-  showUpcomingStatus?: boolean;
 }
 
 function getTripDurationDays({
@@ -50,15 +50,14 @@ function formatShortDate(isoString?: string): string {
 
 /**
  * A trip in a list. A calendar tile leads, the way Google Calendar and Apple's Wallet passes
- * anchor an event on its date; then the name, place and date range, status chips, and for an
- * upcoming trip the countdown and how much of its pack is packed.
+ * anchor an event on its date; then the name, where the trip stands (a countdown, Underway or
+ * Completed), place, dates, how much of its pack is packed, and status chips.
  */
 export function TripCard({
   trip,
   onPress,
   hasUnreadReport = false,
   hasUnreadWeatherAlert = false,
-  showUpcomingStatus = false,
 }: TripCardProps) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -66,15 +65,28 @@ export function TripCard({
   const alertRef = useRef<AlertMethods>(null);
   const enableTripStats = useFeatureFlag('enableTripStats');
   const durationDays = getTripDurationDays({ startDate: trip.startDate, endDate: trip.endDate });
+  const progress = usePackingProgress(trip.packId);
+  const { colors } = useColorScheme();
+  const isPast = splitTripsByTiming({ trips: [trip] }).past.length > 0;
+  // Where the trip stands, inline under its name as on iOS: a countdown, Underway, or Completed.
+  const status = isPast
+    ? t('trips.completed')
+    : isTripUnderway({ trip })
+      ? t('trips.underway')
+      : trip.startDate
+        ? countdownLabel({ dateString: trip.startDate, t })
+        : null;
 
   const actions: OverflowAction[] = [
     {
       key: 'edit',
+      icon: 'pencil-outline',
       title: t('common.edit'),
       onPress: () => router.push({ pathname: '/trip/[id]/edit', params: { id: trip.id } }),
     },
     {
       key: 'delete',
+      icon: 'delete-outline',
       title: t('common.delete'),
       destructive: true,
       onPress: () =>
@@ -118,6 +130,19 @@ export function TripCard({
               accessibilityLabel={`${t('common.more')} ${trip.name}`}
             />
           </View>
+          {status ? (
+            <View className="flex-row items-center gap-1" testID={testIds.trips.status(trip.id)}>
+              {isPast ? <Icon name="check-circle-outline" size={16} color={colors.grey2} /> : null}
+              <Text
+                variant="footnote"
+                className={
+                  isPast ? 'font-medium text-muted-foreground' : 'font-semibold text-primary'
+                }
+              >
+                {status}
+              </Text>
+            </View>
+          ) : null}
           <MetaRow
             items={[
               place ? { icon: 'map-marker-outline', label: place } : null,
@@ -128,6 +153,15 @@ export function TripCard({
                       durationDays !== null
                         ? `${dates} · ${t('trips.days', { count: durationDays })}`
                         : dates,
+                  }
+                : null,
+              !isPast && progress && progress.total > 0
+                ? {
+                    icon: 'checkbox-marked-outline',
+                    label: t('trips.packedCount', {
+                      packed: progress.packed,
+                      total: progress.total,
+                    }),
                   }
                 : null,
             ]}
@@ -161,7 +195,6 @@ export function TripCard({
           ) : null}
         </View>
       </View>
-      {showUpcomingStatus ? <UpcomingStatus trip={trip} /> : null}
       <Alert title="" buttons={[]} ref={alertRef} />
     </ListCard>
   );
@@ -170,7 +203,7 @@ export function TripCard({
 /** Month over day number on a tonal tile; a map pin when the trip has no date yet. */
 function DateTile({ iso }: { iso?: string }) {
   const { colors } = useColorScheme();
-  const date = iso ? new Date(iso) : null;
+  const date = parseLocalDate(iso);
   return (
     <View
       className="items-center justify-center rounded-xl"
@@ -198,50 +231,6 @@ function DateTile({ iso }: { iso?: string }) {
           –
         </Text>
       )}
-    </View>
-  );
-}
-
-function UpcomingStatus({ trip }: { trip: Trip }) {
-  const { t } = useTranslation();
-  const { colors } = useColorScheme();
-  const progress = usePackingProgress(trip.packId);
-  const timing = isTripUnderway({ trip })
-    ? t('trips.underway')
-    : trip.startDate
-      ? countdownLabel({ dateString: trip.startDate, t })
-      : '';
-  const showPacked = progress !== null && progress.total > 0;
-  if (!timing && !showPacked) return null;
-
-  return (
-    <View
-      className="mt-4 gap-2 rounded-lg px-3 py-2"
-      style={{ backgroundColor: colors.background }}
-      testID={testIds.trips.upcomingStatus(trip.id)}
-    >
-      <View className="flex-row items-center justify-between">
-        {timing ? (
-          <Text variant="footnote" className="font-semibold text-primary">
-            {timing}
-          </Text>
-        ) : (
-          <View />
-        )}
-        {showPacked ? (
-          <Text variant="footnote" className="text-muted-foreground">
-            {t('trips.packedCount', { packed: progress.packed, total: progress.total })}
-          </Text>
-        ) : null}
-      </View>
-      {showPacked ? (
-        <View className="h-1 overflow-hidden rounded-full bg-primary/15">
-          <View
-            className="h-1 rounded-full bg-primary"
-            style={{ width: `${Math.round((progress.packed / progress.total) * 100)}%` }}
-          />
-        </View>
-      ) : null}
     </View>
   );
 }

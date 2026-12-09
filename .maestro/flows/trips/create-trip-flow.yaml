@@ -5,7 +5,7 @@ appId: ${APP_ID}
 - runFlow:
     when:
       visible:
-        text: "Trip Details"
+        id: "trips:more-actions"
     commands:
       - back
       - waitForAnimationToEnd
@@ -153,7 +153,7 @@ appId: ${APP_ID}
 - runFlow:
     when:
       visible:
-        text: "Trip Details"
+        id: "trips:more-actions"
     commands:
       - assertVisible:
           text: ${TRIP_NAME}

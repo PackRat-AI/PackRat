@@ -3,11 +3,11 @@ import { use$ } from '@legendapp/state/react';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { Snackbar, type SnackbarHandle } from '@packrat/ui/src/snackbar';
 import { Text } from '@packrat/ui/src/text';
+import { capitalize } from '@packrat/utils';
 import * as Sentry from '@sentry/react-native';
 import { catalogGroupVariantsAtom } from 'expo-app/atoms/catalogGroupAtom';
 import { Icon } from 'expo-app/components/Icon';
 import { ExpandableText } from 'expo-app/components/initial/ExpandableText';
-import { StatGrid, TonalChip } from 'expo-app/components/md3';
 import { useWeightUnit } from 'expo-app/features/auth/hooks/useWeightUnit';
 import { ItemLinks } from 'expo-app/features/catalog/components/ItemLinks';
 import { ItemReviews } from 'expo-app/features/catalog/components/ItemReviews';
@@ -356,60 +356,96 @@ export function CatalogItemDetailScreen() {
           </ScrollView>
         ) : null}
 
-        <View className="gap-1 px-4 pt-4">
+        {/* Title block and key facts, as on iOS: name, brand, rating, then Weight, Price and
+            Category tiles two to a row. */}
+        <View className="gap-1.5 px-4 pt-4">
+          <Text variant="title2" className="font-bold">
+            {item.name}
+          </Text>
           {item.brand || item.model ? (
-            <Text variant="subhead" className="font-medium text-primary">
+            <Text variant="callout" className="text-primary">
               {[item.brand, item.model].filter(Boolean).join(' · ')}
             </Text>
           ) : null}
-          <Text variant="title1" className="font-semibold">
-            {item.name}
-          </Text>
-          {item.price ? (
-            <Text variant="title2" className="pt-1 font-semibold">
-              {formatPrice({ value: item.price, currencyCode: item.currency })}
-            </Text>
+          {item.ratingValue ? (
+            <View
+              className="flex-row items-center gap-1"
+              accessible
+              accessibilityLabel={`${item.ratingValue.toFixed(1)} ${t('catalog.rating')}`}
+            >
+              <StarRow value={item.ratingValue} color={colors.primary} empty={colors.grey3} />
+              <Text variant="callout">{item.ratingValue.toFixed(1)}</Text>
+              {item.reviewCount ? (
+                <Text variant="caption1" className="text-muted-foreground">
+                  ({t('catalog.reviewsCount', { count: item.reviewCount })})
+                </Text>
+              ) : null}
+            </View>
           ) : null}
         </View>
 
-        {/* At a glance, like the rating / size / age row on a Google Play listing */}
-        <View className="pt-4">
-          <StatGrid
-            stats={[
-              item.ratingValue
-                ? {
-                    key: 'rating',
-                    label: item.reviewCount
-                      ? t('catalog.reviewsCount', { count: item.reviewCount })
-                      : t('catalog.rating'),
-                    value: `${item.ratingValue.toFixed(1)} ★`,
-                  }
-                : null,
-              {
-                key: 'weight',
-                label: t('catalog.weight'),
-                value:
-                  item.weight != null
-                    ? `${convertWeight({ weight: item.weight, fromUnit: item.weightUnit ?? 'g' })} ${unit}`
-                    : '—',
-              },
-              item.usageCount && item.usageCount > 0
-                ? {
-                    key: 'packs',
-                    label: t('catalog.inPacksLabel'),
-                    value: String(item.usageCount),
-                  }
-                : null,
-            ]}
-          />
+        <View className="flex-row flex-wrap gap-2.5 px-4 pt-5">
+          {[
+            item.weight != null
+              ? {
+                  key: 'weight',
+                  icon: 'scale',
+                  label: t('catalog.weight'),
+                  value: `${convertWeight({ weight: item.weight, fromUnit: item.weightUnit ?? 'g' })} ${unit}`,
+                }
+              : null,
+            item.price
+              ? {
+                  key: 'price',
+                  icon: 'tag-outline',
+                  label: t('catalog.price'),
+                  value: formatPrice({ value: item.price, currencyCode: item.currency }),
+                }
+              : null,
+            item.categories?.[0]
+              ? {
+                  key: 'category',
+                  icon: 'view-grid-outline',
+                  label: t('catalog.category'),
+                  value: capitalize(decodeHtmlEntities(item.categories[0])),
+                }
+              : null,
+          ]
+            .filter((fact) => fact !== null)
+            .map((fact) => (
+              <View
+                key={fact.key}
+                className="gap-1 rounded-xl p-3"
+                style={{ backgroundColor: colors.grey5, flexBasis: '47%', flexGrow: 1 }}
+                accessible
+              >
+                <View className="flex-row items-center gap-1">
+                  <Icon name={fact.icon} size={14} color={colors.grey2} />
+                  <Text variant="caption1" className="text-muted-foreground">
+                    {fact.label}
+                  </Text>
+                </View>
+                <Text variant="body" className="font-semibold" numberOfLines={2}>
+                  {fact.value}
+                </Text>
+              </View>
+            ))}
         </View>
+        {item.usageCount && item.usageCount > 0 ? (
+          <Text variant="footnote" className="px-4 pt-3 text-muted-foreground">
+            {t('catalog.inPacksCount', { count: item.usageCount })}
+          </Text>
+        ) : null}
 
         <View className="p-4">
-          {item.categories && item.categories.length > 0 ? (
-            <View className="mb-4 flex-row flex-wrap gap-2">
-              {item.categories.map((category: string) => (
-                <TonalChip key={category} label={decodeHtmlEntities(category)} />
-              ))}
+          {item.categories && item.categories.length > 1 ? (
+            <View className="mb-4 gap-1">
+              <Text variant="callout" className="font-medium" accessibilityRole="header">
+                {t('catalog.categories')}
+              </Text>
+              <Text variant="body">
+                {item.categories.map((category) => decodeHtmlEntities(category)).join(', ')}
+              </Text>
             </View>
           ) : null}
           {item.material ? (
@@ -623,5 +659,20 @@ function YoursChip({
         {label}
       </Text>
     </Pressable>
+  );
+}
+
+/** Five stars filled to the rating, in whole and half steps. */
+function StarRow({ value, color, empty }: { value: number; color: string; empty: string }) {
+  return (
+    <View className="flex-row">
+      {[1, 2, 3, 4, 5].map((star) => {
+        const name =
+          value >= star ? 'star' : value >= star - 0.5 ? 'star-half-full' : 'star-outline';
+        return (
+          <Icon key={star} name={name} size={16} color={name === 'star-outline' ? empty : color} />
+        );
+      })}
+    </View>
   );
 }

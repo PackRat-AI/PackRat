@@ -1,3 +1,4 @@
+import { makeEnumGuard } from '@packrat/guards';
 import { getAppBarOptions } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { IosTransparentHeaderOverlapFix } from '@packrat/ui/src/ios-transparent-header-overlap-fix';
@@ -44,6 +45,7 @@ const CATEGORIES = Object.freeze([
   'desert',
   'custom',
 ] as const satisfies readonly PackCategory[]);
+const isListedCategory = makeEnumGuard(CATEGORIES);
 
 /**
  * Packs, laid out like Gmail and Google Keep: search in the top app bar, a Mine / Community
@@ -199,9 +201,10 @@ export function PackListScreen() {
                   selected: activeFilter === category,
                   testID: `packs:filter-${category}`,
                 }))}
-                onToggle={(key) =>
-                  setActiveFilter(activeFilter === key ? 'all' : (key as PackCategory))
-                }
+                onToggle={(key) => {
+                  if (activeFilter === key) setActiveFilter('all');
+                  else if (isListedCategory(key)) setActiveFilter(key);
+                }}
               />
               {filteredPacks && filteredPacks.length > 0 ? (
                 <Text variant="footnote" className="px-4 text-muted-foreground">

@@ -30,6 +30,7 @@ export function PackTemplateItemCard({
     : [
         {
           key: 'edit',
+          icon: 'pencil-outline',
           title: t('common.edit'),
           onPress: () =>
             router.push({
@@ -39,6 +40,7 @@ export function PackTemplateItemCard({
         },
         {
           key: 'delete',
+          icon: 'delete-outline',
           title: t('common.delete'),
           destructive: true,
           onPress: () =>

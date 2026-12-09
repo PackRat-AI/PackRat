@@ -173,6 +173,7 @@ export const testIds = Object.freeze({
     startPackingBtn: 'packs:start-packing',
     resetPackingBtn: 'packs:reset-packing',
     moreActionsBtn: 'pack-more-actions', // keep Maestro value
+    packingOpenPackBtn: 'packs:packing-open-pack',
     listItem: (id: string | number) => `packs:list-item-${id}`,
     categoryChip: (category: string) => `packs:category-chip-${category}`,
     publicToggle: 'packs:public-toggle',
@@ -370,6 +371,7 @@ export const testIds = Object.freeze({
     descriptionInputContainer: 'trips:description-input-container',
     submitBtn: 'submit-trip-button', // keep Maestro value
     deleteBtn: 'trips:delete',
+    moreActionsBtn: 'trips:more-actions',
     deleteConfirmBtn: 'trips:delete-confirm',
     editBtn: 'trips:edit',
     inlineDeleteBtn: 'trips:inline-delete',
@@ -382,8 +384,8 @@ export const testIds = Object.freeze({
     listItem: (id: string | number) => `trips:list-item-${id}`,
     newTrailReportLabel: (id: string) => `trips:new-trail-report-${id}`,
     weatherAlertLabel: (id: string) => `trips:weather-alert-${id}`,
-    upcomingStatus: (id: string) => `trips:upcoming-status-${id}`,
-    timingSegments: 'trips:timing-segments',
+    status: (id: string) => `trips:status-${id}`,
+    filterBtn: 'trips:filter',
     weatherSection: 'trips:weather-section',
     weatherBeyondRange: 'trips:weather-beyond-range',
     weatherPartial: 'trips:weather-partial',

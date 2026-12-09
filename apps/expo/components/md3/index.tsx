@@ -1,7 +1,7 @@
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { Text } from '@packrat/ui/src/text';
 import { Toggle } from '@packrat/ui/src/toggle';
-import { Icon } from 'expo-app/components/Icon';
+import { Icon, type MaterialIconName } from 'expo-app/components/Icon';
 import { cn } from 'expo-app/lib/cn';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import type { ReactNode } from 'react';
@@ -23,6 +23,7 @@ export function ListCard({
   testID,
   className,
   selected = false,
+  dimmed = false,
   children,
 }: {
   onPress?: () => void;
@@ -30,16 +31,20 @@ export function ListCard({
   testID?: string;
   className?: string;
   selected?: boolean;
+  /** Fades the content of a done item (a packed checklist row). The card itself stays flat. */
+  dimmed?: boolean;
   children: ReactNode;
 }) {
   const { colors } = useColorScheme();
+  // A dimmed row stays selected for assistive tech but drops the selected styling.
+  const highlighted = selected && !dimmed;
   return (
     <View
       className={cn('mb-2 overflow-hidden rounded-xl', className)}
       style={{
-        backgroundColor: selected ? colors.secondary : colors.card,
-        elevation: selected ? 0 : 1,
-        borderWidth: selected ? 1 : 0,
+        backgroundColor: highlighted ? colors.secondary : colors.card,
+        elevation: highlighted || dimmed ? 0 : 1,
+        borderWidth: highlighted ? 1 : 0,
         borderColor: colors.primary,
       }}
     >
@@ -51,6 +56,7 @@ export function ListCard({
         accessibilityState={{ selected }}
         android_ripple={{ color: colors.grey5 }}
         className="p-4"
+        style={dimmed ? { opacity: 0.5 } : undefined}
       >
         {children}
       </Pressable>
@@ -151,6 +157,8 @@ export function TonalChip({
 export type OverflowAction = {
   key: string;
   title: string;
+  /** Leading icon in the menu, a MaterialCommunityIcons name. */
+  icon?: MaterialIconName;
   destructive?: boolean;
   onPress: () => void;
 };
@@ -174,6 +182,7 @@ export function OverflowMenu({
           actionKey: action.key,
           title: action.title,
           destructive: action.destructive,
+          androidIcon: action.icon,
         }),
       )}
       onItemPress={(item) => actions.find((action) => action.key === item.actionKey)?.onPress()}

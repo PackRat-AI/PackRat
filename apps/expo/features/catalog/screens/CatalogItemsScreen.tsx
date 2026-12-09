@@ -12,6 +12,7 @@ import { EmptyState } from 'expo-app/components/md3';
 import { withAuthWall } from 'expo-app/features/auth/hocs';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
+import { decodeHtmlEntities } from 'expo-app/lib/utils/decodeHtmlEntities';
 import { Stack, useRouter } from 'expo-router';
 import { useAtom, useSetAtom } from 'jotai';
 import { useMemo, useState } from 'react';
@@ -115,7 +116,7 @@ function CatalogItemsScreen() {
             <FilterChipRow
               options={(categories ?? []).map((category) => ({
                 key: category,
-                label: category,
+                label: decodeHtmlEntities(category),
                 selected: activeFilter === category,
                 testID: `catalog:filter-${category}`,
               }))}

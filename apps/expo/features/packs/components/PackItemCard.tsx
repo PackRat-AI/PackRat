@@ -3,6 +3,7 @@ import { showAlert } from '@packrat/ui/src/alert-host';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
 import { ListCard, type OverflowAction, OverflowMenu, TonalChip } from 'expo-app/components/md3';
+import { useWeightUnit } from 'expo-app/features/auth/hooks/useWeightUnit';
 import { useFormatGrams } from 'expo-app/features/gear/lib/format';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { testIds } from 'expo-app/lib/testIds';
@@ -15,6 +16,7 @@ import {
 } from '../hooks';
 import type { PackItem } from '../types';
 import { convertToGrams } from '../utils/convertToGrams';
+import { formatAnalysisWeight } from '../utils/weightAnalysis';
 import { PackItemImage } from './PackItemImage';
 
 /** How an item shows in a shared pack: who added it, and API-backed edits for an editor. */
@@ -70,6 +72,7 @@ export function PackItemCard({
       ? [
           {
             key: 'edit',
+            icon: 'pencil-outline' as const,
             title: 'Edit',
             onPress: () =>
               router.push({
@@ -79,6 +82,7 @@ export function PackItemCard({
           },
           {
             key: 'delete',
+            icon: 'delete-outline' as const,
             title: 'Delete',
             destructive: true,
             onPress: () =>
@@ -121,7 +125,7 @@ export function PackItemCard({
         : [];
 
   return (
-    <View testID={testIds.items.card(item.id)} style={dimmed ? { opacity: 0.5 } : undefined}>
+    <View testID={testIds.items.card(item.id)}>
       <ItemListCard
         name={item.name}
         category={item.category}
@@ -133,7 +137,8 @@ export function PackItemCard({
         supporting={shared?.addedByLabel ?? undefined}
         supportingTestID={testIds.sharedPacks.addedBy(item.id)}
         image={<PackItemImage item={item} className="h-14 w-14 rounded-xl" resizeMode="cover" />}
-        selected={Boolean(selected) && !dimmed}
+        selected={Boolean(selected)}
+        dimmed={Boolean(dimmed)}
         onPress={() => (isSelectable ? restProps.onSelect(item) : onPress?.(item))}
         trailing={
           isSelectable ? (
@@ -166,6 +171,7 @@ export function ItemListCard({
   consumable,
   image,
   selected = false,
+  dimmed = false,
   onPress,
   trailing,
   testID,
@@ -182,6 +188,7 @@ export function ItemListCard({
   consumable: boolean;
   image: React.ReactNode;
   selected?: boolean;
+  dimmed?: boolean;
   onPress?: () => void;
   trailing?: React.ReactNode;
   testID?: string;
@@ -190,7 +197,11 @@ export function ItemListCard({
   supporting?: string;
   supportingTestID?: string;
 }) {
-  const formatGrams = useFormatGrams();
+  const formatInUnit = useFormatGrams();
+  const { unit } = useWeightUnit();
+  // kg and lb drop to g and oz for small items, so a 5 g item never reads "0 kg".
+  const formatGrams = (g: number) =>
+    unit === 'kg' || unit === 'lb' ? formatAnalysisWeight({ grams: g, unit }) : formatInUnit(g);
   const grams = convertToGrams({ weight: Number(weight) || 0, unit: weightUnit });
   const weightLine = [
     quantity > 1 ? `${formatGrams(grams)} × ${quantity}` : formatGrams(grams),
@@ -200,7 +211,7 @@ export function ItemListCard({
     .join(' · ');
 
   return (
-    <ListCard onPress={onPress} selected={selected} testID={testID}>
+    <ListCard onPress={onPress} selected={selected} dimmed={dimmed} testID={testID}>
       <View className="flex-row items-center gap-4">
         {image}
         <View className="flex-1 gap-0.5">

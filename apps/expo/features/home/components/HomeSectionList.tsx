@@ -10,7 +10,7 @@ type HomeSectionListProps = {
   rowComponents: Readonly<Record<HomeRowId, ComponentType>>;
 };
 
-/** Titled groups of rows, each group one rounded surface with dividers between its rows. */
+/** Titled groups of rows, each group one soft rounded surface with no outline with dividers between its rows. */
 export function HomeSectionList({ sections, sectionTitles, rowComponents }: HomeSectionListProps) {
   return (
     <View className="gap-6">
@@ -19,7 +19,7 @@ export function HomeSectionList({ sections, sectionTitles, rowComponents }: Home
           <Text variant="subhead" className="mb-2 px-1 font-semibold text-primary">
             {sectionTitles[section.id]}
           </Text>
-          <View className="overflow-hidden rounded-xl border border-border bg-card">
+          <View className="overflow-hidden rounded-xl bg-card">
             {section.rows.map((row, index) => {
               const Row = rowComponents[row];
               return (

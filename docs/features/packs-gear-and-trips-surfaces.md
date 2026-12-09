@@ -8,32 +8,33 @@ Every object in PackRat has one card and one detail screen, and the two agree. T
 
 ## Packs list
 
-Packs appear as a vertical list of cards, most recently edited first, with a Mine / Community switch and category filter chips above them and a "New pack" button floating at the bottom. Each pack card shows the pack name, its category, the item count, base and total weight, and a bar that splits the base weight by category. A pack with a photo shows it as a leading thumbnail; one without shows a backpack on a tinted tile. Public packs carry a Public chip. A ⋮ menu on each card holds Edit and Delete for your own packs, and Copy to my packs for someone else's.
+Packs appear as a vertical list of cards, most recently edited first, with a Mine / Community switch and category filter chips above them and a "New pack" button floating at the bottom. Each pack card is text first: the pack name, then its category, item count and, for public packs, a quiet Public label, then base and total weight. A new pack opens as soon as it is created. A ⋮ menu on each card holds Edit and Delete for your own packs, and Copy to my packs for someone else's.
 
 ## Pack detail
 
-The pack opens on its photo, then the name with chips for category, visibility and tags, and the description. One row of buttons follows: Start packing, Ask AI, Share, and a ⋮ menu with Find missing gear and the weight breakdown. The weight summary shows base, worn, consumable and total weight side by side, with a category bar and legend that opens the full breakdown. Items are listed below, grouped by category, heaviest first, each group headed by its item count and subtotal, and can be narrowed to worn or consumable items. Adding an item is the floating button. Packing mode turns each item into a checklist row, swaps the floating button for a bottom bar with progress, Reset and Save, and narrows the list to items still to pack or already packed.
+The screen is titled Pack. It opens on its photo, then the name with chips for category and visibility, and the description. The top bar holds Edit and a ⋮ menu with Share, Find missing gear, the weight breakdown and Delete. One row of buttons follows: a packing button and Ask AI. The packing button reads Start packing, Continue packing once some items are packed, or All packed when everything is. The weight summary shows total, base, worn and consumable weight as tinted tiles, two to a row, with a category bar and legend that opens the full breakdown. Items are listed below, grouped by category, heaviest first, each group headed by its item count and subtotal, and can be narrowed to worn or consumable items. Adding an item is the floating button. Packing opens its own checklist screen: every item is a row to tick, packed items fade, each tick is kept as it happens, a header shows how many are packed with a percentage and a progress bar, the list narrows to items still to pack or already packed, and Reset clears every tick after a confirmation.
 
 ## Pack item card and detail
 
-An item row shows a photo, the item name, its weight (with quantity when more than one) and category, and Worn or Consumable chips. A ⋮ menu holds Edit and Delete. Tapping it opens the item detail: a large photo, the name with category, worn and consumable chips, a summary of weight each, quantity and total, then the description, notes, Ask AI about this, and similar items.
+An item row shows a photo, the item name, its weight (with quantity when more than one) and category, and Worn or Consumable chips. A ⋮ menu holds Edit and Delete. Tapping it opens the item detail, titled Item, with Edit and Delete in its ⋮ menu: a large photo, the name with category, worn and consumable chips, a summary of weight each, quantity and total, then the description, notes, Ask AI about this, and similar items.
 
 ## Gear catalog
 
-The catalog is a searchable list with category filter chips under the search bar. Each catalog card shows the product photo, brand, name, rating with review count, weight and price. The catalog item detail opens on the product photo on a white stage with a strip of further photos, then brand, name and price, then a summary of rating, weight and how many packs use it. Below come categories, material, your own relationship to the product, where to buy, the description, specifications, variants, links, reviews, questions and similar items. Adding to a pack is the floating button.
+The catalog is a searchable list with category filter chips under the search bar. Each catalog card shows the product photo, brand, name, rating with review count, weight and price. The catalog item detail opens on the product photo on a white stage with a strip of further photos, then the name, brand, and star rating with review count, then grey tiles for weight, price and category, and how many packs use it. Below come categories, material, your own relationship to the product, where to buy, the description, specifications, variants, links, reviews, questions and similar items. Adding to a pack is the floating button.
 
 ## Pack templates
 
-Templates use the same card as packs, with a verified seal on official templates. The template detail mirrors pack detail: photo, name with an Official chip where it applies, an Apply to pack button, the weight summary, and items grouped by category. Template items use the pack item row and the same item detail. On your own templates, adding an item is the floating button.
+Templates use the same card as packs, with a verified seal on official templates and no weight bar. The template detail, titled Template, mirrors pack detail: photo, name with an Official chip where it applies, an Apply to pack button, the weight summary, and items grouped by category, with no tag chips. On your own templates the top bar holds Edit and a ⋮ menu with Add item and Delete, and adding an item is also the floating button. Template items use the pack item row and the same item detail, with Edit and Delete in its ⋮ menu.
 
 ## Trips list
 
-Each trip card leads with a calendar tile showing the start date, then the trip name, place, and date range with its length in days. Chips flag an unread weather alert, a new trail report, or a trip left out of stats. Upcoming trips also show the countdown and how much of the trip's pack is packed. A ⋮ menu holds Edit and Delete.
+All trips show on one list, the next trip first and finished trips after it, most recent first; a filter in the top bar narrows it to upcoming or past trips. Each trip card leads with a calendar tile showing the start date, then the trip name, where it stands (a countdown such as In 6 days, Underway, or Completed), place, date range with its length in days, and for trips still ahead how much of its pack is packed. Chips flag an unread weather alert, a new trail report, or a trip left out of stats. A ⋮ menu holds Edit and Delete. The trip detail, titled Trip, holds Edit in the top bar and Share and Delete in its ⋮ menu; its dates, map and weather sit on filled cards with no outline.
 
 ## What the user controls
 
 - Which category a catalog list is filtered to, and the search text.
-- Whether a pack is shown in packing mode, and whether its list shows all, worn or consumable items.
+- Whether a pack's list shows all, worn or consumable items, and whether the packing checklist shows all, unpacked or packed items.
+- Whether the trips list shows all, upcoming or past trips.
 - The weight unit every card and summary uses.
 
 ## What this feature does not do

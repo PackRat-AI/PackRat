@@ -1,14 +1,30 @@
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
-import { StatGrid, useCategoryPalette, WeightSplitBar } from 'expo-app/components/md3';
+import { useCategoryPalette, WeightSplitBar } from 'expo-app/components/md3';
 import { useFormatGrams } from 'expo-app/features/gear/lib/format';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { Pressable, View } from 'react-native';
 import { formatShare, type WeightAnalysis } from '../utils/weightAnalysis';
 
+// One colour per weight, as on iOS: total blue, base green, worn orange, consumable purple.
+const WEIGHT_TINTS = Object.freeze({
+  light: {
+    total: { text: 'rgb(0, 88, 186)', fill: 'rgba(0, 88, 186, 0.12)' },
+    base: { text: 'rgb(27, 120, 50)', fill: 'rgba(27, 120, 50, 0.12)' },
+    worn: { text: 'rgb(180, 80, 0)', fill: 'rgba(230, 110, 0, 0.14)' },
+    consumable: { text: 'rgb(120, 60, 170)', fill: 'rgba(120, 60, 170, 0.12)' },
+  },
+  dark: {
+    total: { text: 'rgb(170, 199, 255)', fill: 'rgba(120, 170, 255, 0.18)' },
+    base: { text: 'rgb(140, 220, 150)', fill: 'rgba(110, 200, 120, 0.18)' },
+    worn: { text: 'rgb(255, 184, 120)', fill: 'rgba(255, 160, 80, 0.18)' },
+    consumable: { text: 'rgb(214, 180, 250)', fill: 'rgba(190, 150, 240, 0.18)' },
+  },
+} as const);
+
 /**
- * The headline weights (base, worn, consumable, total) and a category split bar with a legend,
+ * The headline weights (total, base, worn, consumable) as four tinted tiles like iOS, and a category split bar with a legend,
  * the way Health and Fit lead a detail page with its summary numbers. Tapping the bar opens the
  * full breakdown when `onOpenBreakdown` is given.
  */
@@ -22,28 +38,43 @@ export function WeightSummary({
   breakdownTestID?: string;
 }) {
   const { t } = useTranslation();
-  const { colors } = useColorScheme();
+  const { colors, isDarkColorScheme } = useColorScheme();
   const palette = useCategoryPalette();
   const formatGrams = useFormatGrams();
 
   return (
     <View className="gap-2">
-      <StatGrid
-        stats={[
-          { key: 'base', label: t('packs.base'), value: formatGrams(analysis.baseGrams) },
-          analysis.wornGrams > 0 && {
-            key: 'worn',
-            label: t('packs.filterWorn'),
-            value: formatGrams(analysis.wornGrams),
-          },
-          analysis.consumableGrams > 0 && {
+      <View className="mx-4 flex-row flex-wrap gap-2.5">
+        {[
+          { key: 'total', label: t('packs.total'), grams: analysis.totalGrams },
+          { key: 'base', label: t('packs.base'), grams: analysis.baseGrams },
+          { key: 'worn', label: t('packs.filterWorn'), grams: analysis.wornGrams },
+          {
             key: 'consumable',
             label: t('packs.filterConsumable'),
-            value: formatGrams(analysis.consumableGrams),
+            grams: analysis.consumableGrams,
           },
-          { key: 'total', label: t('packs.total'), value: formatGrams(analysis.totalGrams) },
-        ]}
-      />
+        ].map((stat) => {
+          const tint = (isDarkColorScheme ? WEIGHT_TINTS.dark : WEIGHT_TINTS.light)[
+            stat.key as keyof typeof WEIGHT_TINTS.light
+          ];
+          return (
+            <View
+              key={stat.key}
+              className="gap-0.5 rounded-xl p-3"
+              style={{ backgroundColor: tint.fill, flexBasis: '47%', flexGrow: 1 }}
+              accessible
+            >
+              <Text variant="caption1" className="text-muted-foreground">
+                {stat.label}
+              </Text>
+              <Text variant="callout" className="font-bold" style={{ color: tint.text }}>
+                {formatGrams(stat.grams)}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
       {analysis.slices.length > 0 ? (
         <Pressable
           onPress={onOpenBreakdown}
