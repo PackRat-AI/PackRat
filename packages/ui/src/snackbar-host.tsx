@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Snackbar, type SnackbarHandle } from './snackbar';
 import type { SnackbarResult, SnackbarShowOptions } from './snackbar-props';
 
@@ -10,9 +9,9 @@ import type { SnackbarResult, SnackbarShowOptions } from './snackbar-props';
  */
 const hostRef = React.createRef<SnackbarHandle>();
 
-function SnackbarHost({ testID }: { testID: string }) {
-  const insets = useSafeAreaInsets();
-  return <Snackbar ref={hostRef} testID={testID} bottomOffset={insets.bottom} />;
+/** `bottomOffset` keeps it above whatever sits at the bottom: the navigation bar or the inset. */
+function SnackbarHost({ testID, bottomOffset }: { testID: string; bottomOffset: number }) {
+  return <Snackbar ref={hostRef} testID={testID} bottomOffset={bottomOffset} />;
 }
 
 function showSnackbar(options: SnackbarShowOptions): Promise<SnackbarResult> {
