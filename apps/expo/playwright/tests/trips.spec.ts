@@ -196,10 +196,8 @@ test.describe('Trip CRUD', () => {
     const moreActionsButton = page.getByTestId(testIds.trips.moreActionsBtn);
     await moreActionsButton.waitFor({ timeout: 10_000 });
     await moreActionsButton.click();
-    const deleteOption = page
-      .getByRole('menuitem', { name: /^Delete$/ })
-      .or(page.getByRole('button', { name: /^Delete$/ }))
-      .first();
+    // The shared dropdown renders its items with role="checkbox".
+    const deleteOption = page.getByRole('checkbox', { name: /^Delete$/ }).first();
     await deleteOption.waitFor({ timeout: 5_000 });
     await deleteOption.click();
 
