@@ -37,6 +37,9 @@ type WeatherToolOutput =
 
 interface WeatherToolInput {
   location: string;
+  /** Sent by the cloud tool; the on-device tool takes the place name alone. */
+  lat?: number;
+  lon?: number;
 }
 
 export type WeatherTool = {

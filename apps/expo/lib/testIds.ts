@@ -713,6 +713,8 @@ export const testIds = Object.freeze({
 
   // ── AI Chat ───────────────────────────────────────────────────────────────
   aiChat: Object.freeze({
+    forecastCard: 'ai-chat:forecast-card',
+    forecastDay: (date: string) => `ai-chat:forecast-day:${date}`,
     input: 'ai-chat:input',
     sendBtn: 'ai-chat:send',
     stopBtn: 'ai-chat:stop',
