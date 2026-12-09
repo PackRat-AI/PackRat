@@ -27,7 +27,6 @@ import type {
 } from '../types';
 import { isEarlyAccessError, isNotMemberError, sharedPackErrorKey } from '../utils/errors';
 import { normalizeInviteEmail } from '../utils/format';
-import { isOptimisticInviteId } from '../utils/membersCache';
 import { type SharingPermissions, sharingPermissions } from '../utils/permissions';
 import { PersonAvatar } from './PersonAvatar';
 
@@ -308,7 +307,7 @@ function MembersContent({
             <PendingInviteRow
               key={invite.id}
               invite={invite}
-              canCancel={permissions.canManageMembers && !isOptimisticInviteId(invite.id)}
+              canCancel={permissions.canManageMembers}
               onCancel={() => actions.cancelInvite.mutate(invite.id, { onError: alertError })}
             />
           ))}
@@ -392,23 +391,19 @@ function InviteForm({ packId }: { packId: string }) {
       setShowError(true);
       return;
     }
-    // The invite shows as pending straight away; the field is ready for the next address.
-    setEmail('');
     setShowError(false);
     actions.invite.mutate(
       { email: normalized, role },
       {
         onSuccess: (invite) => {
+          setEmail('');
           setStatus(
             invite.hasAccount
               ? t('sharedPacks.members.invitedWithAccount', { email: invite.email })
               : t('sharedPacks.members.invitedByEmail', { email: invite.email }),
           );
         },
-        onError: (error) => {
-          setEmail((current) => (current.length === 0 ? normalized : current));
-          alertError(error);
-        },
+        onError: alertError,
       },
     );
   };
@@ -437,6 +432,7 @@ function InviteForm({ packId }: { packId: string }) {
           autoComplete="email"
           returnKeyType="send"
           onSubmitEditing={submit}
+          editable={!actions.invite.isPending}
           testID={testIds.sharedPacks.inviteEmailInput}
           style={{ minHeight: 52, fontSize: 16, color: colors.foreground }}
         />
@@ -468,11 +464,19 @@ function InviteForm({ packId }: { packId: string }) {
         <Button
           variant="filled"
           onPress={submit}
-          disabled={email.trim().length === 0}
+          disabled={email.trim().length === 0 || actions.invite.isPending}
           testID={testIds.sharedPacks.inviteSubmitBtn}
         >
-          <Icon name="send-outline" size={18} />
-          <Text>{t('sharedPacks.members.invite')}</Text>
+          {actions.invite.isPending ? (
+            <ActivityIndicator size="small" color={colors.primaryForeground} />
+          ) : (
+            <Icon name="send-outline" size={18} />
+          )}
+          <Text>
+            {actions.invite.isPending
+              ? t('sharedPacks.members.sending')
+              : t('sharedPacks.members.invite')}
+          </Text>
         </Button>
       </View>
     </View>

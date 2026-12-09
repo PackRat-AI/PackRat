@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PackMembersResponse } from '../../types';
 import {
-  isOptimisticInviteId,
-  optimisticInviteId,
   unshared,
   withEditorsCanInvite,
   withInviteLinkRole,
@@ -67,7 +65,7 @@ describe('pending invites', () => {
 
   it('appends a new invite as pending', () => {
     const invite = {
-      id: optimisticInviteId('dee@example.com'),
+      id: 'inv-2',
       email: 'dee@example.com',
       role: 'editor' as const,
       createdAt: '2026-12-09T00:00:00.000Z',
@@ -76,13 +74,8 @@ describe('pending invites', () => {
   });
 
   it('replaces an invite already waiting for the same address', () => {
-    const again = { ...pending, id: optimisticInviteId(pending.email), role: 'editor' as const };
+    const again = { ...pending, id: 'inv-3', role: 'editor' as const };
     expect(withPendingInvite(members(), again).pendingInvites).toEqual([again]);
-  });
-
-  it('marks placeholder ids so they cannot be cancelled before the server answers', () => {
-    expect(isOptimisticInviteId(optimisticInviteId('a@b.co'))).toBe(true);
-    expect(isOptimisticInviteId('inv-1')).toBe(false);
   });
 });
 

@@ -4,7 +4,6 @@ import { useEffect, useRef } from 'react';
 import type { PackMemberRole, PackMembersResponse, SharedPackCard } from '../types';
 import { isEarlyAccessError, isNotMemberError } from '../utils/errors';
 import {
-  optimisticInviteId,
   unshared,
   withEditorsCanInvite,
   withInviteLinkRole,
@@ -85,21 +84,31 @@ export function usePackMemberActions(packId: string) {
     onSettled: refresh,
   });
 
+  // Sending an invite waits for the server: the form shows it sending, and the invite appears once
+  // it exists, so nobody expects an email that never went out.
   const invite = useMutation({
-    ...optimistic<{ email: string; role: PackMemberRole }>((data, { email, role }) =>
-      withPendingInvite(data, {
-        id: optimisticInviteId(email),
-        email,
-        role,
-        createdAt: new Date().toISOString(),
-      }),
-    ),
+    mutationKey,
     mutationFn: ({ email, role }: { email: string; role: PackMemberRole }) =>
       sharedPacksRequest({
         action: 'createInvite',
         extra: { packId, role },
         request: () => apiClient.packs({ packId }).invites.post({ email, role }),
       }),
+    onSuccess: (created) => {
+      const current = queryClient.getQueryData<PackMembersResponse>(membersKey);
+      if (current) {
+        queryClient.setQueryData<PackMembersResponse>(
+          membersKey,
+          withPendingInvite(current, {
+            id: created.id,
+            email: created.email,
+            role: created.role,
+            createdAt: created.createdAt,
+          }),
+        );
+      }
+    },
+    onSettled: refresh,
   });
 
   const cancelInvite = useMutation({

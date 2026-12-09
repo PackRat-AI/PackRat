@@ -51,15 +51,6 @@ export function withPendingInvite(
   };
 }
 
-/** The placeholder id an invite carries until the server returns the real one. */
-export function optimisticInviteId(email: string): string {
-  return `optimistic-invite:${email}`;
-}
-
-export function isOptimisticInviteId(id: string): boolean {
-  return id.startsWith('optimistic-invite:');
-}
-
 export function withEditorsCanInvite(
   data: PackMembersResponse,
   editorsCanInvite: boolean,

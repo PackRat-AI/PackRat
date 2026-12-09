@@ -3,6 +3,7 @@ import { showAlert } from '@packrat/ui/src/alert-host';
 import { useSheetRef } from '@packrat/ui/src/bottom-sheet';
 import { Button } from '@packrat/ui/src/button';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
+import { showSnackbar } from '@packrat/ui/src/snackbar-host';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
 import { EmptyState, SectionHeader } from 'expo-app/components/md3';
@@ -64,11 +65,12 @@ export function SharedPacksScreen() {
   const openPack = (pack: SharedPackCardData) =>
     router.push({ pathname: '/pack/[id]', params: { id: pack.id } });
 
-  // Accepting opens the pack, which only works once the server has added me, so its card waits.
+  // Accepting keeps me here: the invite card turns into the pack's card in the list.
   const acceptInvite = (invite: MyPackInvite) => {
     setAccepting(invite.id);
     accept.mutate(invite.id, {
-      onSuccess: ({ packId }) => router.push({ pathname: '/pack/[id]', params: { id: packId } }),
+      onSuccess: () =>
+        void showSnackbar({ message: t('sharedPacks.joined', { name: invite.pack.name }) }),
       onError: showError,
       onSettled: () => setAccepting(null),
     });
