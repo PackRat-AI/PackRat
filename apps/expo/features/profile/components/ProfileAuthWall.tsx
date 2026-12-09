@@ -3,9 +3,7 @@ import { Button } from '@packrat/ui/src/button';
 import { Text } from '@packrat/ui/src/text';
 import { AndroidTabBarInsetFix } from 'expo-app/components/AndroidTabBarInsetFix';
 import { Icon } from 'expo-app/components/Icon';
-import { ListRow, RowChevron, SectionHeader } from 'expo-app/components/md3';
-import { useTripStatsRecord } from 'expo-app/features/trip-stats/hooks/useTripStats';
-import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
+import { ListRow, SectionHeader } from 'expo-app/components/md3';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
@@ -19,8 +17,6 @@ export function ProfileAuthWall() {
   const currentRoute = usePathname();
   const { t } = useTranslation();
   const { colors } = useColorScheme();
-  const enableTripStats = useFeatureFlag('enableTripStats');
-  const tripStats = useTripStatsRecord();
 
   const benefits = [
     { key: 'sync', icon: 'cloud-outline', title: t('profile.benefitSyncTitle') },
@@ -60,18 +56,6 @@ export function ProfileAuthWall() {
             </Text>
           </View>
         </View>
-
-        {enableTripStats && tripStats.hasTrips ? (
-          <View className="pt-2">
-            <ListRow
-              icon="chart-box-outline"
-              title={t('tripStats.title')}
-              testID={testIds.tripStats.profileRow}
-              onPress={() => router.push('/trip-stats')}
-              trailing={<RowChevron />}
-            />
-          </View>
-        ) : null}
 
         <View className="px-4 pt-6">
           <Button

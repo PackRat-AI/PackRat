@@ -251,7 +251,6 @@ export const testIds = Object.freeze({
   // ── Trips ─────────────────────────────────────────────────────────────────
   tripStats: Object.freeze({
     screen: 'trip-stats:screen',
-    profileRow: 'trip-stats:profile-row',
     emptyPlanTripBtn: 'trip-stats:empty-plan-trip',
     addGoalBtn: 'trip-stats:add-goal',
     setGoalBtn: 'trip-stats:set-goal',

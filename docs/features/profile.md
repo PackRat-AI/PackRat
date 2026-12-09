@@ -8,7 +8,7 @@ The profile is the hiker's account at a glance. It opens on their photo, name an
 
 ## Header
 
-The profile opens on the hiker's photo, or their initials on a tinted circle, with a camera badge for changing it from the camera or photo library. A photo over 5 MB is refused with a message saying it is too large. Below sit the hiker's name and email, then three counts side by side: packs, trips and shared packs. Each count opens its list.
+The profile opens on the hiker's photo, or their initials on a tinted circle, with a camera badge for changing it from the camera or photo library. A photo over 5 MB is refused with a message saying it is too large. Below sit the hiker's name and email, then three counts side by side: packs, trips and shared packs. Packs and shared packs open their lists; trips opens trip stats when trip stats is available, and the trips list otherwise.
 
 When the hiker's sign-in has expired, a card under the header asks them to sign in again to keep their changes in step across devices.
 
@@ -19,7 +19,6 @@ A list of rows with leading icons:
 - **Name** opens a screen for first and last name, saved with a single Save button; the profile confirms the change.
 - **Email** shows the account email.
 - **Member since** shows the month and year the account was made.
-- **Trip stats** opens the hiker's trip stats once they have finished a trip.
 
 ## Signing out and deleting the account
 
@@ -29,7 +28,9 @@ Delete account sits last, in the error colour. It asks for confirmation, states 
 
 ## Without an account
 
-A hiker who has not signed in sees a guest card explaining that their packs and trips stay on this device, the trip stats row, and a Create account button above a short list of what an account adds: keeping packs across devices, shared packs, the community feed and cloud AI.
+A hiker who has not signed in sees a guest card explaining that their packs and trips stay on this device, and a Create account button above a short list of what an account adds: keeping packs across devices, shared packs, the community feed and cloud AI.
+
+Trip stats has no row on the profile, for guests or account holders. Guests reach it from the Trips app bar and the stats line on Home.
 
 ## What the user controls
 

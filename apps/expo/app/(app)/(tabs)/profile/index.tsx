@@ -27,7 +27,6 @@ import { ProfileAuthWall, ProfileSettingsButton } from 'expo-app/features/profil
 import { useUpdateProfile } from 'expo-app/features/profile/hooks/useUpdateProfile';
 import { formatMemberSince } from 'expo-app/features/profile/utils/formatMemberSince';
 import { useSharedPacksCount } from 'expo-app/features/shared-packs';
-import { useTripStatsRecord } from 'expo-app/features/trip-stats/hooks/useTripStats';
 import { useTrips } from 'expo-app/features/trips/hooks/useTrips';
 import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import { cn } from 'expo-app/lib/cn';
@@ -67,8 +66,6 @@ function Profile() {
   const user = useUser();
   const { t } = useTranslation();
   const needsSignIn = use$(sessionExpired);
-  const enableTripStats = useFeatureFlag('enableTripStats');
-  const tripStats = useTripStatsRecord();
   const snackbarRef = useRef<SnackbarHandle>(null);
   const [notice, setNotice] = useAtom(profileNoticeAtom);
 
@@ -127,15 +124,6 @@ function Profile() {
             testID={testIds.profile.memberSinceRow}
           />
         ) : null}
-        {enableTripStats && tripStats.hasTrips ? (
-          <ListRow
-            icon="chart-box-outline"
-            title={t('tripStats.title')}
-            testID={testIds.tripStats.profileRow}
-            onPress={() => router.push('/trip-stats')}
-            trailing={<RowChevron />}
-          />
-        ) : null}
 
         <SignOutButton />
         <DeleteAccountRow />
@@ -171,6 +159,7 @@ function ProfileHeader() {
   const packs = usePacks();
   const trips = useTrips();
   const enableTrips = useFeatureFlag('enableTrips');
+  const enableTripStats = useFeatureFlag('enableTripStats');
   const enableSharedPacks = useFeatureFlag('enableSharedPacks');
   const sharedPacksCount = useSharedPacksCount();
 
@@ -288,7 +277,8 @@ function ProfileHeader() {
               label: t('profile.tripsStat'),
               value: String(trips.length),
               testID: testIds.profile.tripsCount,
-              onPress: () => router.push('/(app)/(tabs)/trips'),
+              // The trips count leads to what those trips add up to, when Trip stats is open.
+              onPress: () => router.push(enableTripStats ? '/trip-stats' : '/(app)/(tabs)/trips'),
             },
             enableSharedPacks &&
               sharedPacksCount !== null && {
