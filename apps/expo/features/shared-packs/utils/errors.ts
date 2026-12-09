@@ -31,7 +31,8 @@ function isErrorCode(value: unknown): value is SharedPackErrorCode {
 
 function readField({ value, key }: { value: unknown; key: string }): unknown {
   if (!isObject(value)) return undefined;
-  return value[key];
+  const field: unknown = Reflect.get(value, key);
+  return field;
 }
 
 /** Builds a `SharedPackRequestError` from an Eden treaty error (`{ status, value }`). */
