@@ -129,9 +129,9 @@ export function PackingScreen() {
             body={t('packs.emptyPackBody')}
             action={
               <Button
-                testID={testIds.packs.packingOpenPackBtn}
-                onPress={() => router.replace({ pathname: '/pack/[id]', params: { id } })}
-                label={t('packs.openPack')}
+                testID={testIds.packs.packingGoBackBtn}
+                onPress={() => router.back()}
+                label={t('packs.goBack')}
               />
             }
           />

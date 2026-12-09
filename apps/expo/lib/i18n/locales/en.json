@@ -458,7 +458,6 @@
     "groupSummary_other": "{{count}} items · {{weight}}",
     "emptyPackTitle": "This pack is empty",
     "emptyPackBody": "Add the gear you plan to carry to see what it all weighs.",
-    "openPack": "Open pack",
     "noItemsInFilter": "No items match this filter.",
     "each": "Each",
     "about": "About",
