@@ -1,5 +1,5 @@
 import type { WeightUnit } from '@packrat/constants';
-import { safeIndexOf } from '@packrat/guards';
+import { isRemoteUrl, safeIndexOf } from '@packrat/guards';
 import { showAlert } from '@packrat/ui/src/alert-host';
 import { Button } from '@packrat/ui/src/button';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
@@ -10,10 +10,14 @@ import * as Sentry from '@sentry/react-native';
 import { useForm } from '@tanstack/react-form';
 import { Icon } from 'expo-app/components/Icon';
 import { useWeightUnit } from 'expo-app/features/auth/hooks/useWeightUnit';
+import { uploadSharedItemPhoto } from 'expo-app/features/shared-packs/hooks/useSharedItemPhotos';
+import { useSharedPackItemActions } from 'expo-app/features/shared-packs/hooks/useSharedPackItemActions';
+import { sharedItemImageChange } from 'expo-app/features/shared-packs/utils/itemImage';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { handlePermissionDenied } from 'expo-app/lib/permissions/permissionDeniedAlert';
 import { testIds } from 'expo-app/lib/testIds';
+import { buildImageUrl } from 'expo-app/lib/utils/buildImageUrl';
 import ImageCacheManager from 'expo-app/lib/utils/ImageCacheManager';
 import { Stack, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
@@ -90,19 +94,25 @@ function Group({ children }: { children: ReactNode }) {
 /**
  * Adds or edits a pack item: name, category and description; weight with its unit and a quantity
  * stepper; consumable and worn as switch rows; a photo; notes. Saving is in the top app bar.
+ *
+ * `remote` is for a pack shared with me: the item is written straight to the API instead of my
+ * local store, and a new photo is uploaded first and stored by its public URL.
  */
 export const CreatePackItemForm = ({
   packId,
   existingItem,
+  remote = false,
 }: {
   packId: string;
   existingItem?: PackItem;
+  remote?: boolean;
 }) => {
   const { t } = useTranslation();
   const router = useRouter();
   const { unit: preferredWeightUnit } = useWeightUnit();
   const createPackItem = useCreatePackItem();
   const updatePackItem = useUpdatePackItem();
+  const sharedItemActions = useSharedPackItemActions(packId);
   const insets = useSafeAreaInsets();
   const {
     selectedImage,
@@ -155,6 +165,39 @@ export const CreatePackItemForm = ({
     onSubmit: async ({ value }) => {
       try {
         const validatedData = itemFormSchema.parse({ ...value, name: value.name.trim() });
+
+        if (remote) {
+          const { image: fieldImage, ...fields } = validatedData;
+          let uploadedUrl: string | null = null;
+          if (selectedImage) {
+            try {
+              uploadedUrl = await uploadSharedItemPhoto(selectedImage);
+            } catch {
+              // uploadImage reports the failure; the person only needs to know it didn't save.
+              showAlert({
+                title: t('items.form.errorTitle'),
+                message: t('items.form.photoSaveFailed'),
+              });
+              return;
+            }
+          }
+          const image = sharedItemImageChange({
+            uploadedUrl,
+            fieldValue: fieldImage,
+            initialValue: initialImageUrl.current,
+          });
+          const withImage = image === undefined ? fields : { ...fields, image };
+          if (isEditing) {
+            await sharedItemActions.updateItem.mutateAsync({
+              itemId: existingItem.id,
+              changes: withImage,
+            });
+          } else {
+            await sharedItemActions.createItem.mutateAsync(withImage);
+          }
+          router.back();
+          return;
+        }
 
         let imageUrl = validatedData.image;
         const oldImageUrl = initialImageUrl.current;
@@ -225,10 +268,16 @@ export const CreatePackItemForm = ({
 
   // Determine what image to show in the UI
   const imageFieldValue = form.getFieldValue('image') as string | null;
+  const storedImageUri = (image: string) => {
+    if (isRemoteUrl(image)) return image;
+    // Someone else's photo in a shared pack is on the server, not in my local cache.
+    if (remote && existingItem) return buildImageUrl({ ...existingItem, image });
+    return ImageCacheManager.cacheDirectory + image;
+  };
   const displayImage = selectedImage
     ? { uri: selectedImage.uri }
     : imageFieldValue
-      ? { uri: ImageCacheManager.cacheDirectory + imageFieldValue }
+      ? { uri: storedImageUri(imageFieldValue) }
       : null;
 
   return (
@@ -397,42 +446,48 @@ export const CreatePackItemForm = ({
           </Group>
         </View>
 
-        <View className="gap-3">
-          <Heading title={t('items.form.photoHeading')} />
-          {displayImage ? (
-            <View>
-              <Image source={displayImage} className="h-48 w-full rounded-2xl" resizeMode="cover" />
-              <Pressable
-                onPress={handleRemoveImage}
-                accessibilityRole="button"
-                accessibilityLabel={t('items.form.removePhoto')}
-                testID={testIds.items.removePhotoBtn}
-                className="absolute right-2 top-2 h-10 w-10 items-center justify-center rounded-full bg-black/60"
-              >
-                <Icon name="close" size={20} color="#ffffff" />
-              </Pressable>
-            </View>
-          ) : (
-            <View className="flex-row gap-2">
-              <Button
-                variant="outlined"
-                icon="camera-outline"
-                className="flex-1"
-                label={t('items.form.takePhoto')}
-                testID={testIds.items.takePhotoBtn}
-                onPress={() => addPhoto('camera')}
-              />
-              <Button
-                variant="outlined"
-                icon="image-outline"
-                className="flex-1"
-                label={t('items.form.choosePhoto')}
-                testID={testIds.items.choosePhotoBtn}
-                onPress={() => addPhoto('library')}
-              />
-            </View>
-          )}
-        </View>
+        {remote ? null : (
+          <View className="gap-3">
+            <Heading title={t('items.form.photoHeading')} />
+            {displayImage ? (
+              <View>
+                <Image
+                  source={displayImage}
+                  className="h-48 w-full rounded-2xl"
+                  resizeMode="cover"
+                />
+                <Pressable
+                  onPress={handleRemoveImage}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('items.form.removePhoto')}
+                  testID={testIds.items.removePhotoBtn}
+                  className="absolute right-2 top-2 h-10 w-10 items-center justify-center rounded-full bg-black/60"
+                >
+                  <Icon name="close" size={20} color="#ffffff" />
+                </Pressable>
+              </View>
+            ) : (
+              <View className="flex-row gap-2">
+                <Button
+                  variant="outlined"
+                  icon="camera-outline"
+                  className="flex-1"
+                  label={t('items.form.takePhoto')}
+                  testID={testIds.items.takePhotoBtn}
+                  onPress={() => addPhoto('camera')}
+                />
+                <Button
+                  variant="outlined"
+                  icon="image-outline"
+                  className="flex-1"
+                  label={t('items.form.choosePhoto')}
+                  testID={testIds.items.choosePhotoBtn}
+                  onPress={() => addPhoto('library')}
+                />
+              </View>
+            )}
+          </View>
+        )}
 
         <View className="gap-3">
           <Heading title={t('items.form.notesHeading')} />

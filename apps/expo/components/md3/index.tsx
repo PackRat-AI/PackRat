@@ -1,5 +1,6 @@
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { Text } from '@packrat/ui/src/text';
+import { Toggle } from '@packrat/ui/src/toggle';
 import { Icon, type MaterialIconName } from 'expo-app/components/Icon';
 import { cn } from 'expo-app/lib/cn';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
@@ -218,19 +219,25 @@ export function SectionHeader({
   );
 }
 
+type StatItem = {
+  label: string;
+  value: string;
+  key?: string;
+  testID?: string;
+  /** Makes the figure a button, e.g. a count that opens its list. */
+  onPress?: () => void;
+};
+
 /** A summary of key figures on a filled surface, as in Google Fit and Play's "About" row. */
 export function StatGrid({
   stats,
   className,
 }: {
-  stats: Array<{ label: string; value: string; key?: string; testID?: string } | null | false>;
+  stats: Array<StatItem | null | false>;
   className?: string;
 }) {
   const { colors } = useColorScheme();
-  const visible = stats.filter(
-    (stat): stat is { label: string; value: string; key?: string; testID?: string } =>
-      Boolean(stat),
-  );
+  const visible = stats.filter((stat): stat is StatItem => Boolean(stat));
   if (visible.length === 0) return null;
   // Four stats never fit one row at phone width without truncating, so they go two by two, like
   // the summary tiles in Health and Fit. Up to three stay on one row.
@@ -246,9 +253,13 @@ export function StatGrid({
           style={rowIndex > 0 ? { borderTopWidth: 1, borderTopColor: colors.grey5 } : undefined}
         >
           {row.map((stat, index) => (
-            <View
+            <Pressable
               key={stat.key ?? stat.label}
               testID={stat.testID}
+              onPress={stat.onPress}
+              disabled={!stat.onPress}
+              accessibilityRole={stat.onPress ? 'button' : undefined}
+              android_ripple={stat.onPress ? { color: colors.grey5 } : undefined}
               className="flex-1 items-center gap-1 px-2"
               style={index > 0 ? { borderLeftWidth: 1, borderLeftColor: colors.grey5 } : undefined}
             >
@@ -264,7 +275,7 @@ export function StatGrid({
               <Text variant="caption1" className="text-muted-foreground" numberOfLines={1}>
                 {stat.label}
               </Text>
-            </View>
+            </Pressable>
           ))}
           {row.length < perRow ? <View className="flex-1" /> : null}
         </View>
@@ -403,5 +414,133 @@ export function LinearProgress({ value }: { value: number }) {
         />
       ) : null}
     </View>
+  );
+}
+
+/**
+ * An MD3 list item as in Android Settings and Gmail's settings: a 24dp leading icon in
+ * onSurfaceVariant, a headline with an optional supporting line, and a trailing slot for a value,
+ * a switch or a chevron. One line is 56dp tall, two lines 72dp; the whole row carries the ripple.
+ */
+export function ListRow({
+  icon,
+  title,
+  supporting,
+  trailing,
+  onPress,
+  testID,
+  tone = 'default',
+  disabled = false,
+  accessibilityRole,
+}: {
+  icon?: string;
+  title: string;
+  supporting?: string | null;
+  trailing?: ReactNode;
+  onPress?: () => void;
+  testID?: string;
+  tone?: 'default' | 'error' | 'primary';
+  disabled?: boolean;
+  accessibilityRole?: 'button' | 'switch' | 'link';
+}) {
+  const { colors } = useColorScheme();
+  const titleColor =
+    tone === 'error' ? colors.destructive : tone === 'primary' ? colors.primary : undefined;
+  const iconColor = tone === 'default' ? colors.grey : (titleColor ?? colors.grey);
+  const content = (
+    <View
+      className={cn(
+        'flex-row items-center gap-4 px-4 py-3',
+        supporting ? 'min-h-[72px]' : 'min-h-[56px]',
+        disabled && 'opacity-40',
+      )}
+    >
+      {icon ? <Icon name={icon} size={24} color={iconColor} /> : null}
+      <View className="flex-1">
+        <Text variant="body" style={titleColor ? { color: titleColor } : undefined}>
+          {title}
+        </Text>
+        {supporting ? (
+          <Text variant="subhead" className="text-muted-foreground">
+            {supporting}
+          </Text>
+        ) : null}
+      </View>
+      {trailing}
+    </View>
+  );
+  if (!onPress) {
+    return <View testID={testID}>{content}</View>;
+  }
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      testID={testID}
+      accessibilityRole={accessibilityRole ?? 'button'}
+      android_ripple={{ color: colors.grey5 }}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
+/** A trailing chevron for a row that opens its own screen. */
+export function RowChevron() {
+  const { colors } = useColorScheme();
+  return <Icon name="chevron-right" size={24} color={colors.grey} />;
+}
+
+/** A trailing value in onSurfaceVariant, for rows that show their current setting. */
+export function RowValue({ value }: { value: string }) {
+  return (
+    <Text variant="subhead" className="text-muted-foreground">
+      {value}
+    </Text>
+  );
+}
+
+/**
+ * A list row with a trailing MD3 switch. Tapping anywhere on the row flips it, as in Android
+ * Settings; the switch carries the testID so E2E reads its checked state.
+ */
+export function SwitchRow({
+  icon,
+  title,
+  supporting,
+  value,
+  onValueChange,
+  testID,
+  disabled = false,
+}: {
+  icon?: string;
+  title: string;
+  supporting?: string | null;
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  testID?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <ListRow
+      icon={icon}
+      title={title}
+      supporting={supporting}
+      disabled={disabled}
+      accessibilityRole="switch"
+      onPress={() => onValueChange(!value)}
+      trailing={
+        <Toggle value={value} onValueChange={onValueChange} disabled={disabled} testID={testID} />
+      }
+    />
+  );
+}
+
+/** Supporting text under a group of rows, as in Android Settings' section footers. */
+export function SectionFooter({ children }: { children: string }) {
+  return (
+    <Text variant="footnote" className="px-4 pb-2 pt-1 text-muted-foreground">
+      {children}
+    </Text>
   );
 }

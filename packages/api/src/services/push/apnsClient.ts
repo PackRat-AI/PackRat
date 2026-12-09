@@ -127,7 +127,9 @@ export async function sendApnsPush({
         ? { weatherLocationId: payload.weatherLocationId }
         : 'tripId' in payload
           ? { tripId: payload.tripId, ...(payload.reportId ? { reportId: payload.reportId } : {}) }
-          : { postId: payload.postId }),
+          : 'packId' in payload
+            ? { packId: payload.packId, sharedPackEvent: payload.sharedPackEvent }
+            : { postId: payload.postId }),
     }),
   });
 

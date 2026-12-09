@@ -15,9 +15,9 @@ import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CategoryGroupedItems } from '../components/CategoryGroupedItems';
 import { PackItemCard } from '../components/PackItemCard';
-import { usePackDetailsFromStore } from '../hooks';
+import { usePackDetailsFromApi, usePackDetailsFromStore, usePackOwnershipCheck } from '../hooks';
 import { packingModeStore } from '../store/packingMode';
-import type { PackItem } from '../types';
+import type { Pack, PackItem } from '../types';
 
 const FILTERS = Object.freeze(['all', 'unpacked', 'packed'] as const);
 
@@ -30,7 +30,13 @@ export function PackingScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const id = (Array.isArray(params.id) ? params.id[0] : params.id) as string;
-  const pack = usePackDetailsFromStore(id);
+  const isOwnedByUser = usePackOwnershipCheck(id);
+  const packFromStore = usePackDetailsFromStore(id);
+  // A pack shared with me is read from the API; my ticks stay on this device either way.
+  const { pack: packFromApi } = usePackDetailsFromApi({ id, enabled: !isOwnedByUser });
+  // safe-cast: the API pack is the same record PackDetailScreen reads through the same cast; its
+  // nullable text fields are only rendered, never written back.
+  const pack = (isOwnedByUser ? packFromStore : packFromApi) as Pack | undefined;
   const packedItems = use$(obs({ store: packingModeStore, id })) ?? {};
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
 

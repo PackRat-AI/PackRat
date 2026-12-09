@@ -1,13 +1,25 @@
 /**
  * `GET /packs/:packId` opens shared pack links in the apps. A pack made private
- * must stop opening for anyone but its owner, and must read as missing rather
- * than forbidden so the link gives nothing away.
+ * must stop opening for anyone but its owner and its shared-pack members, and
+ * must read as missing rather than forbidden so the link gives nothing away.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const NOW = new Date('2026-12-01T00:00:00.000Z');
 
-const state = vi.hoisted(() => ({ pack: null as Record<string, unknown> | null }));
+const state = vi.hoisted(() => ({
+  pack: null as Record<string, unknown> | null,
+  memberRole: null as 'editor' | 'viewer' | null,
+}));
+
+vi.mock('@packrat/api/services/sharedPacks/access', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@packrat/api/services/sharedPacks/access')>();
+  return {
+    ...actual,
+    getPackRole: async ({ ownerId, userId }: { ownerId: string; userId: string }) =>
+      ownerId === userId ? 'owner' : state.memberRole,
+  };
+});
 
 vi.mock('@packrat/api/db', () => ({
   createDb: () => {
@@ -57,6 +69,7 @@ const get = () =>
 
 beforeEach(() => {
   state.pack = null;
+  state.memberRole = null;
 });
 
 describe('GET /packs/:packId access', () => {
@@ -75,6 +88,20 @@ describe('GET /packs/:packId access', () => {
   it("reads someone else's private pack as missing", async () => {
     state.pack = pack({ isPublic: false });
     expect((await get()).status).toBe(404);
+  });
+
+  it('returns a private pack to a viewer it is shared with', async () => {
+    state.pack = pack({ isPublic: false });
+    state.memberRole = 'viewer';
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ id: 'pack-1', userId: 'owner-1' });
+  });
+
+  it('returns a private pack to an editor it is shared with', async () => {
+    state.pack = pack({ isPublic: false });
+    state.memberRole = 'editor';
+    expect((await get()).status).toBe(200);
   });
 
   it('returns 404 for a missing or deleted pack', async () => {

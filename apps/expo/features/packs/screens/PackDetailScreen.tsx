@@ -1,9 +1,11 @@
 import { use$ } from '@legendapp/state/react';
 import { isDefined } from '@packrat/guards';
+import { showAlert } from '@packrat/ui/src/alert-host';
 import { useSheetRef } from '@packrat/ui/src/bottom-sheet';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
+import { showSnackbar } from '@packrat/ui/src/snackbar-host';
 import { Text } from '@packrat/ui/src/text';
 import { appAlert } from 'expo-app/app/_layout';
 import { devSkipAutoAnalyzeAtom } from 'expo-app/atoms/devAtoms';
@@ -16,10 +18,20 @@ import {
   SectionHeader,
   TonalChip,
 } from 'expo-app/components/md3';
+import { useUser } from 'expo-app/features/auth/hooks/useUser';
 import { isAuthed } from 'expo-app/features/auth/store';
 import { ActivityPicker } from 'expo-app/features/packs/components/ActivityPicker';
 import { GapAnalysisModal } from 'expo-app/features/packs/components/GapAnalysisModal';
 import { PackItemCard } from 'expo-app/features/packs/components/PackItemCard';
+import {
+  MembersSheet,
+  PackMembersRow,
+  useMarkSharedPackViewed,
+  usePackMembers,
+  useSharedPackItemActions,
+  useSharedPacksAvailable,
+} from 'expo-app/features/shared-packs';
+import { addedByLookup } from 'expo-app/features/shared-packs/utils/format';
 import { ExtendedFab, FAB_CLEARANCE } from 'expo-app/features/trip-stats/components/StatsParts';
 import { LocationPicker } from 'expo-app/features/weather/components';
 import type { WeatherLocation } from 'expo-app/features/weather/types';
@@ -30,7 +42,7 @@ import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAtomValue } from 'jotai';
 import { useMemo, useState } from 'react';
-import { Image, ScrollView, Share, View } from 'react-native';
+import { Image, RefreshControl, ScrollView, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AddPackItemActions from '../components/AddPackItemActions';
 import { CategoryGroupedItems } from '../components/CategoryGroupedItems';
@@ -39,6 +51,7 @@ import { WeightSummary } from '../components/WeightSummary';
 import {
   PackUnavailableError,
   useDeletePack,
+  useDuplicatePack,
   usePackDetailsFromApi,
   usePackDetailsFromStore,
   usePackGapAnalysis,
@@ -58,6 +71,23 @@ export function PackDetailScreen() {
 
   const isOwnedByUser = usePackOwnershipCheck(id);
   const deletePack = useDeletePack();
+  const { duplicatePack, isLoading: isDuplicating } = useDuplicatePack();
+  const user = useUser();
+
+  // Sharing: my role comes from the members endpoint, which 404s for anyone not in the pack.
+  const { enabled: sharedPacksEnabled } = useSharedPacksAvailable();
+  const membersQuery = usePackMembers({ packId: id, enabled: sharedPacksEnabled });
+  const membership = membersQuery.data;
+  const myRole = isOwnedByUser ? 'owner' : (membership?.myRole ?? null);
+  const isMember = !isOwnedByUser && (myRole === 'editor' || myRole === 'viewer');
+  const isViewer = !isOwnedByUser && myRole === 'viewer';
+  const canEditItems = isOwnedByUser || myRole === 'editor';
+  const isSharedPack = isMember || (membership?.members.length ?? 0) > 0;
+  const canOpenSharing = sharedPacksEnabled && (isOwnedByUser || isMember);
+  useMarkSharedPackViewed({ packId: id, active: isSharedPack });
+  const sharedItemActions = useSharedPackItemActions(id);
+  const membersSheetRef = useSheetRef();
+  const [refreshing, setRefreshing] = useState(false);
 
   const DEFAULT_TAB = 'all';
   const [activeTab, setActiveTab] = useState(DEFAULT_TAB);
@@ -204,6 +234,76 @@ export function PackDetailScreen() {
     });
   };
 
+  const myUserId = user?.id ?? null;
+  const addedByOf = useMemo(() => {
+    if (!isSharedPack || !membership) return null;
+    return addedByLookup({ people: [membership.owner, ...membership.members], myUserId });
+  }, [isSharedPack, membership, myUserId]);
+
+  const addedByLabel = (item: PackItem): string | null => {
+    if (!addedByOf) return null;
+    // Items I added on this device before they synced carry no author yet.
+    const adder =
+      item.userId == null && isOwnedByUser ? { kind: 'you' as const } : addedByOf(item.userId);
+    if (!adder) return null;
+    return adder.kind === 'you'
+      ? t('sharedPacks.detail.addedByYou')
+      : t('sharedPacks.detail.addedBy', { name: adder.name });
+  };
+
+  const deleteSharedItem = (item: PackItem) =>
+    sharedItemActions.deleteItem.mutate(item.id, {
+      onError: () =>
+        showAlert({
+          title: t('sharedPacks.errors.title'),
+          message: t('sharedPacks.errors.generic'),
+        }),
+    });
+
+  const openSharing = () => {
+    if (!isAuthed.peek()) {
+      router.push({ pathname: '/auth', params: { redirectTo: `/pack/${id}` } });
+      return;
+    }
+    membersSheetRef.current?.present();
+  };
+
+  const copyToMyPacks = async () => {
+    if (isDuplicating) return;
+    try {
+      const newPackId = await duplicatePack(id);
+      showAlert({
+        title: t('sharedPacks.detail.copyToMyPacks'),
+        message: t('sharedPacks.detail.copied', { name: pack.name }),
+        buttons: [
+          { text: t('common.close'), style: 'cancel' },
+          {
+            text: t('common.view'),
+            onPress: () => router.push({ pathname: '/pack/[id]', params: { id: newPackId } }),
+          },
+        ],
+      });
+    } catch {
+      showAlert({ title: t('sharedPacks.errors.title'), message: t('sharedPacks.errors.generic') });
+    }
+  };
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([refetch(), sharedPacksEnabled ? membersQuery.refetch() : null]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleLeft = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/shared-packs');
+    // The app-wide host, so the message lands on whichever screen comes up.
+    void showSnackbar({ message: t('sharedPacks.members.left', { name: pack.name }) });
+  };
+
   const handleAddItem = () => {
     addItemActionsRef.current?.present();
   };
@@ -238,6 +338,28 @@ export function PackDetailScreen() {
       title: t('packs.share'),
       onPress: handleSharePack,
     },
+    ...(canOpenSharing
+      ? [
+          {
+            key: 'share-people',
+            icon: 'account-multiple-plus-outline' as const,
+            title: t('sharedPacks.detail.shareWithPeople'),
+            onPress: openSharing,
+          },
+        ]
+      : []),
+    ...(!isOwnedByUser && isAuthed.peek()
+      ? [
+          {
+            key: 'copy',
+            icon: 'content-copy' as const,
+            title: isDuplicating
+              ? t('sharedPacks.detail.copying')
+              : t('sharedPacks.detail.copyToMyPacks'),
+            onPress: () => void copyToMyPacks(),
+          },
+        ]
+      : []),
     ...(isOwnedByUser
       ? [
           {
@@ -403,7 +525,19 @@ export function PackDetailScreen() {
   return (
     <SafeAreaView className="flex-1" edges={['bottom']}>
       {header}
-      <ScrollView contentContainerStyle={{ paddingBottom: FAB_CLEARANCE + 24 }}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: FAB_CLEARANCE + 24 }}
+        refreshControl={
+          isOwnedByUser ? undefined : (
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void handleRefresh()}
+              colors={[colors.primary]}
+              progressBackgroundColor={colors.card}
+            />
+          )
+        }
+      >
         {pack.image ? (
           <Image
             source={{ uri: pack.image }}
@@ -428,7 +562,17 @@ export function PackDetailScreen() {
               label={pack.isPublic ? t('packs.public') : t('packs.private')}
               icon={pack.isPublic ? 'earth' : 'lock-outline'}
             />
+            {isViewer ? (
+              <TonalChip
+                label={t('sharedPacks.detail.viewOnly')}
+                icon="eye-outline"
+                tone="primary"
+              />
+            ) : null}
           </View>
+          {membership && isSharedPack ? (
+            <PackMembersRow members={membership} onPress={openSharing} />
+          ) : null}
           {pack.description ? (
             <Text wrap variant="body" className="text-muted-foreground">
               {pack.description}
@@ -438,7 +582,7 @@ export function PackDetailScreen() {
 
         {/* Actions: one row of buttons, like an app's page on Google Play */}
         <View className="flex-row items-center gap-2 px-4 pt-4">
-          {isOwnedByUser ? (
+          {isOwnedByUser || isMember ? (
             <Button
               variant="tonal"
               className="flex-1"
@@ -451,7 +595,7 @@ export function PackDetailScreen() {
           ) : null}
           <Button
             variant="secondary"
-            className={isOwnedByUser ? undefined : 'flex-1'}
+            className={isOwnedByUser || isMember ? undefined : 'flex-1'}
             onPress={handleAskAI}
             testID={testIds.packs.askAIBtn}
           >
@@ -504,14 +648,29 @@ export function PackDetailScreen() {
           <CategoryGroupedItems
             items={filteredItems}
             renderItem={(item) => (
-              <PackItemCard key={item.id} item={item} onPress={handleItemPress} />
+              <PackItemCard
+                key={item.id}
+                item={item}
+                onPress={handleItemPress}
+                shared={
+                  isSharedPack
+                    ? {
+                        addedByLabel: addedByLabel(item),
+                        remote:
+                          !isOwnedByUser && canEditItems
+                            ? { onDelete: deleteSharedItem }
+                            : undefined,
+                      }
+                    : undefined
+                }
+              />
             )}
           />
         ) : itemCount === 0 ? (
           <EmptyState
             icon="bag-personal-outline"
             title={t('packs.emptyPackTitle')}
-            body={isOwnedByUser ? t('packs.emptyPackBody') : undefined}
+            body={canEditItems ? t('packs.emptyPackBody') : undefined}
           />
         ) : (
           <View className="items-center p-8">
@@ -522,7 +681,7 @@ export function PackDetailScreen() {
         )}
       </ScrollView>
 
-      {isOwnedByUser ? (
+      {canEditItems ? (
         <ExtendedFab
           icon="plus"
           label={t('packs.addItem')}
@@ -546,7 +705,16 @@ export function PackDetailScreen() {
       ) : null}
 
       {/* Add Item Options Sheet */}
-      <AddPackItemActions ref={addItemActionsRef} packId={pack.id} />
+      <AddPackItemActions ref={addItemActionsRef} packId={pack.id} remote={!isOwnedByUser} />
+
+      {canOpenSharing ? (
+        <MembersSheet
+          sheetRef={membersSheetRef}
+          packId={pack.id}
+          packName={pack.name}
+          onLeft={handleLeft}
+        />
+      ) : null}
 
       {/* Gap Analysis Flow*/}
       <ActivityPicker
