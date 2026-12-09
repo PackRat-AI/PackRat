@@ -397,6 +397,7 @@ function InviteForm({ packId }: { packId: string }) {
       {
         onSuccess: (invite) => {
           setEmail('');
+          setShowError(false);
           setStatus(
             invite.hasAccount
               ? t('sharedPacks.members.invitedWithAccount', { email: invite.email })
@@ -423,7 +424,7 @@ function InviteForm({ packId }: { packId: string }) {
             setEmail(value);
             setStatus(null);
           }}
-          onBlur={() => setShowError(email.trim().length > 0)}
+          onBlur={() => setShowError(!actions.invite.isPending && email.trim().length > 0)}
           placeholder={t('sharedPacks.members.emailPlaceholder')}
           placeholderTextColor={colors.grey}
           keyboardType="email-address"
@@ -432,7 +433,6 @@ function InviteForm({ packId }: { packId: string }) {
           autoComplete="email"
           returnKeyType="send"
           onSubmitEditing={submit}
-          editable={!actions.invite.isPending}
           testID={testIds.sharedPacks.inviteEmailInput}
           style={{ minHeight: 52, fontSize: 16, color: colors.foreground }}
         />
