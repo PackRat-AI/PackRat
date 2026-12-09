@@ -5,6 +5,7 @@ import {
   type WeatherAPIForecastResponse,
   type WeatherAPISearchResponse,
 } from '@packrat/schemas/weather';
+import { z } from 'zod';
 
 const COORDINATE_QUERY_REGEX = /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/;
 
@@ -149,6 +150,103 @@ type WeatherData = {
   windSpeed: number;
 };
 
+const OPENWEATHER_BASE_URL = 'https://api.openweathermap.org';
+
+const FREE_TEXT_COORDINATES_REGEX = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/;
+
+const US_STATE_CODES: ReadonlySet<string> = new Set(
+  Object.freeze([
+    'AL',
+    'AK',
+    'AZ',
+    'AR',
+    'CA',
+    'CO',
+    'CT',
+    'DE',
+    'DC',
+    'FL',
+    'GA',
+    'HI',
+    'ID',
+    'IL',
+    'IN',
+    'IA',
+    'KS',
+    'KY',
+    'LA',
+    'ME',
+    'MD',
+    'MA',
+    'MI',
+    'MN',
+    'MS',
+    'MO',
+    'MT',
+    'NE',
+    'NV',
+    'NH',
+    'NJ',
+    'NM',
+    'NY',
+    'NC',
+    'ND',
+    'OH',
+    'OK',
+    'OR',
+    'PA',
+    'RI',
+    'SC',
+    'SD',
+    'TN',
+    'TX',
+    'UT',
+    'VT',
+    'VA',
+    'WA',
+    'WV',
+    'WI',
+    'WY',
+    'PR',
+  ] as const),
+);
+
+const GeocodeResultSchema = z.array(
+  z.object({
+    name: z.string(),
+    lat: z.number(),
+    lon: z.number(),
+    country: z.string().optional(),
+    state: z.string().optional(),
+  }),
+);
+
+type ResolvedLocation = { name: string; lat: number; lon: number };
+
+/**
+ * Geocoding queries to try, most specific first. OpenWeather only understands a US state
+ * when the country follows it ("Seattle,WA,US"), so "Seattle, WA" alone finds nothing; the
+ * bare place name is the fallback for anything else it cannot parse ("Seattle, Washington").
+ */
+export function buildGeocodeQueries(location: string): string[] {
+  const parts = location
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const [place, region, country] = parts;
+  if (!place) return [];
+
+  const queries: string[] = [];
+  const regionCode = region?.toUpperCase();
+  if (regionCode && !country && US_STATE_CODES.has(regionCode)) {
+    queries.push(`${place},${regionCode},US`);
+  } else {
+    queries.push(parts.join(','));
+  }
+  if (parts.length > 1) queries.push(place);
+  return [...new Set(queries)];
+}
+
 export class WeatherService {
   private env: ReturnType<typeof getEnv>;
 
@@ -157,10 +255,52 @@ export class WeatherService {
   }
 
   async getWeatherForLocation(location: string): Promise<WeatherData> {
-    const response = await fetch(
-      `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(
+    const resolved = await this.resolveLocation(location);
+    const data = OpenWeatherResponseSchema.parse(
+      await this.fetchOpenWeather(
+        `/data/2.5/weather?lat=${resolved.lat}&lon=${resolved.lon}&units=imperial`,
         location,
-      )}&units=imperial&appid=${this.env.OPENWEATHER_KEY}`,
+      ),
+    );
+
+    return {
+      location: resolved.name,
+      temperature: Math.round(data.main.temp),
+      conditions: data.weather[0]?.main ?? '',
+      humidity: data.main.humidity,
+      windSpeed: Math.round(data.wind.speed),
+    };
+  }
+
+  private async resolveLocation(location: string): Promise<ResolvedLocation> {
+    const coordinates = FREE_TEXT_COORDINATES_REGEX.exec(location);
+    if (coordinates) {
+      return { name: location.trim(), lat: Number(coordinates[1]), lon: Number(coordinates[2]) };
+    }
+
+    for (const query of buildGeocodeQueries(location)) {
+      const [match] = GeocodeResultSchema.parse(
+        await this.fetchOpenWeather(
+          `/geo/1.0/direct?q=${encodeURIComponent(query)}&limit=1`,
+          location,
+        ),
+      );
+      if (match) {
+        const region = match.state ?? match.country;
+        return {
+          name: region ? `${match.name}, ${region}` : match.name,
+          lat: match.lat,
+          lon: match.lon,
+        };
+      }
+    }
+
+    throw new Error(`No weather location found for "${location}"`);
+  }
+
+  private async fetchOpenWeather(path: string, location: string): Promise<unknown> {
+    const response = await fetch(
+      `${OPENWEATHER_BASE_URL}${path}&appid=${this.env.OPENWEATHER_KEY}`,
     );
 
     if (!response.ok) {
@@ -188,14 +328,6 @@ export class WeatherService {
       throw error;
     }
 
-    const data = OpenWeatherResponseSchema.parse(await response.json());
-
-    return {
-      location,
-      temperature: Math.round(data.main.temp),
-      conditions: data.weather[0]?.main ?? '',
-      humidity: data.main.humidity,
-      windSpeed: Math.round(data.wind.speed),
-    };
+    return response.json();
   }
 }
