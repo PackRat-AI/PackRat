@@ -41,8 +41,8 @@ export function ToolInvocationRenderer({ toolInvocation }: ToolInvocationRendere
       // safe-cast: case guard narrows type to discriminant literal
       return <WeatherGenerativeUI toolInvocation={normalizedInvocation as WeatherTool} />;
     case 'tool-getWeatherForecast':
-      // safe-cast: case guard narrows type to discriminant literal
       return (
+        // safe-cast: case guard narrows type to discriminant literal
         <WeatherForecastGenerativeUI toolInvocation={normalizedInvocation as WeatherForecastTool} />
       );
     case 'tool-getCatalogItems':
@@ -59,8 +59,8 @@ export function ToolInvocationRenderer({ toolInvocation }: ToolInvocationRendere
       // safe-cast: case guard narrows type to discriminant literal
       return <PackItemDetailsGenerativeUI toolInvocation={normalizedInvocation as PackItemTool} />;
     case 'tool-addItemToPack':
-      // safe-cast: case guard narrows type to discriminant literal
       return (
+        // safe-cast: case guard narrows type to discriminant literal
         <AddItemToPackGenerativeUI toolInvocation={normalizedInvocation as AddItemToPackTool} />
       );
     default:

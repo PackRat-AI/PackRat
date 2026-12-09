@@ -1,3 +1,4 @@
+import { clamp } from '@packrat/utils';
 /** One day of the cloud assistant's `getWeatherForecast` result. */
 export interface ForecastDay {
   /** YYYY-MM-DD in the place's own time zone. */
@@ -47,9 +48,8 @@ export function forecastPrecipitation(day: Pick<ForecastDay, 'chanceOfRain' | 'c
   kind: 'rain' | 'snow';
   chance: number;
 } {
-  const clamp = (value: number) => Math.min(100, Math.max(0, Math.round(value)));
-  const rain = clamp(day.chanceOfRain);
-  const snow = clamp(day.chanceOfSnow);
+  const rain = clamp(Math.round(day.chanceOfRain), 0, 100);
+  const snow = clamp(Math.round(day.chanceOfSnow), 0, 100);
   return snow > rain ? { kind: 'snow', chance: snow } : { kind: 'rain', chance: rain };
 }
 

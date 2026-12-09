@@ -104,7 +104,7 @@ function MembersSheetBody({
     if (active) void refetch();
   }, [active, refetch]);
 
-  const title = (
+  const heading = (
     <Text variant="title3" className="px-4 pb-2 pt-1 font-semibold" numberOfLines={2}>
       {t('sharedPacks.members.title', { name: packName })}
     </Text>
@@ -113,7 +113,7 @@ function MembersSheetBody({
   if (membersQuery.isPending) {
     return (
       <View>
-        {title}
+        {heading}
         <View className="items-center py-12">
           <ActivityIndicator />
         </View>
@@ -122,13 +122,13 @@ function MembersSheetBody({
   }
 
   // After leaving (or being removed) the pack reads as missing; the sheet is already closing.
-  if (membersQuery.isError && isNotMemberError(membersQuery.error)) return title;
+  if (membersQuery.isError && isNotMemberError(membersQuery.error)) return heading;
 
   if (membersQuery.isError) {
     const earlyAccess = isEarlyAccessError(membersQuery.error);
     return (
       <View>
-        {title}
+        {heading}
         <View className="items-center gap-4 px-6 py-8">
           <Text variant="body" className="text-center text-muted-foreground">
             {earlyAccess ? t('sharedPacks.earlyAccessBody') : t('sharedPacks.members.loadError')}
@@ -156,7 +156,7 @@ function MembersSheetBody({
 
   return (
     <View>
-      {title}
+      {heading}
       <MembersContent
         packId={packId}
         packName={packName}

@@ -1,4 +1,4 @@
-import { isNumber, isString } from '@packrat/guards';
+import { isNumber, isString, makeEnumGuard } from '@packrat/guards';
 
 /**
  * Where a tapped push should land, from the ids the server puts in its data
@@ -20,15 +20,14 @@ function idFrom(value: unknown): string | null {
 
 export const SHARED_PACK_EVENTS = Object.freeze(['invited', 'accepted', 'removed'] as const);
 export type SharedPackEvent = (typeof SHARED_PACK_EVENTS)[number];
+const isSharedPackEvent = makeEnumGuard(SHARED_PACK_EVENTS);
 
 /** The shared-pack event a push carries, or null when it is about something else. */
 export function sharedPackEventOf(
   data: Record<string, unknown> | null | undefined,
 ): SharedPackEvent | null {
   const event = data?.sharedPackEvent;
-  return isString(event) && (SHARED_PACK_EVENTS as readonly string[]).includes(event)
-    ? (event as SharedPackEvent)
-    : null;
+  return isSharedPackEvent(event) ? event : null;
 }
 
 export function notificationRoute(

@@ -1,4 +1,4 @@
-import { isNumber, isString } from '@packrat/guards';
+import { isNumber, isObject, isString } from '@packrat/guards';
 import { SHARED_PACK_ERROR_CODES, type SharedPackErrorCode } from '../types';
 
 /**
@@ -30,8 +30,8 @@ function isErrorCode(value: unknown): value is SharedPackErrorCode {
 }
 
 function readField(value: unknown, key: string): unknown {
-  if (value === null || typeof value !== 'object') return undefined;
-  return (value as Record<string, unknown>)[key];
+  if (!isObject(value)) return undefined;
+  return value[key];
 }
 
 /** Builds a `SharedPackRequestError` from an Eden treaty error (`{ status, value }`). */

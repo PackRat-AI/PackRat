@@ -2,10 +2,12 @@ import { extendForecastWithWeatherKit } from '@packrat/api/services/weatherKit';
 import { getEnv } from '@packrat/api/utils/env-validation';
 import { captureApiException } from '@packrat/api/utils/sentry';
 import {
+  GeocodeResultSchema,
   OpenWeatherResponseSchema,
   type WeatherAPIForecastResponse,
   WeatherAPIForecastResponseSchema,
   type WeatherAPISearchResponse,
+  WeatherApiSearchResultSchema,
 } from '@packrat/schemas/weather';
 import { z } from 'zod';
 
@@ -213,16 +215,6 @@ const US_STATE_CODES: ReadonlySet<string> = new Set(
   ] as const),
 );
 
-const GeocodeResultSchema = z.array(
-  z.object({
-    name: z.string(),
-    lat: z.number(),
-    lon: z.number(),
-    country: z.string().optional(),
-    state: z.string().optional(),
-  }),
-);
-
 type Coordinates = { lat: number; lon: number };
 type ResolvedLocation = Coordinates & { name: string };
 
@@ -230,8 +222,6 @@ const WEATHER_API_BASE_URL = 'https://api.weatherapi.com/v1';
 const FORECAST_DAYS = 10;
 
 const isE2EWeatherStubKey = (key?: string) => key?.startsWith('weather-e2e-stub-') === true;
-
-const WeatherApiSearchResultSchema = z.array(z.object({ id: z.number() }));
 
 const WeatherApiForecastBodySchema = z
   .object({ location: z.record(z.string(), z.unknown()) })
