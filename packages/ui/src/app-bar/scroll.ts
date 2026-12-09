@@ -5,18 +5,39 @@ import { makeMutable, type SharedValue } from 'react-native-reanimated';
 
 /**
  * Vertical scroll offset of each screen's content, keyed by navigation route key. The screen
- * writes it (`useTopAppBarScroll`), its top app bar reads it (`getTopAppBarScroll`) — the header
- * is rendered by the navigator, outside the screen tree, so a context cannot reach it.
+ * writes it (`useTopAppBarScroll`), its top app bar and pinned rows read it
+ * (`useTopAppBarScrollValue`) — the header is rendered by the navigator, outside the screen tree,
+ * so a context cannot reach it.
+ *
+ * Entries are reference-counted by every mounted reader and writer and dropped only once none is
+ * left. The screen can remount while its header stays up; deleting on the screen's unmount alone
+ * would leave the header animating a value nothing writes to any more.
  */
-const offsets = new Map<string, SharedValue<number>>();
+const offsets = new Map<string, { value: SharedValue<number>; users: number }>();
 
-export function getTopAppBarScroll(routeKey: string): SharedValue<number> {
-  let offset = offsets.get(routeKey);
-  if (!offset) {
-    offset = makeMutable(0);
-    offsets.set(routeKey, offset);
+function entryFor(routeKey: string) {
+  let entry = offsets.get(routeKey);
+  if (!entry) {
+    entry = { value: makeMutable(0), users: 0 };
+    offsets.set(routeKey, entry);
   }
-  return offset;
+  return entry;
+}
+
+/** The route's scroll offset, kept alive for as long as the calling component is mounted. */
+export function useTopAppBarScrollValue(routeKey: string): SharedValue<number> {
+  useEffect(() => {
+    const entry = entryFor(routeKey);
+    entry.users += 1;
+    return () => {
+      entry.users -= 1;
+      // Deferred so a remount in the same commit re-acquires the entry before it is dropped.
+      setTimeout(() => {
+        if (entry.users === 0 && offsets.get(routeKey) === entry) offsets.delete(routeKey);
+      }, 0);
+    };
+  }, [routeKey]);
+  return entryFor(routeKey).value;
 }
 
 type ScrollHandler = (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -34,22 +55,14 @@ export type TopAppBarScrollProps = {
  */
 export function useTopAppBarScroll(onScroll?: ScrollHandler): TopAppBarScrollProps {
   const route = useRoute();
-  const routeKey = route.key;
-
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    return () => {
-      offsets.get(routeKey)?.set(0);
-      offsets.delete(routeKey);
-    };
-  }, [routeKey]);
+  const offset = useTopAppBarScrollValue(route.key);
 
   const handleScroll = useCallback<ScrollHandler>(
     (event) => {
-      getTopAppBarScroll(routeKey).set(event.nativeEvent.contentOffset.y);
+      offset.set(event.nativeEvent.contentOffset.y);
       onScroll?.(event);
     },
-    [routeKey, onScroll],
+    [offset, onScroll],
   );
 
   if (Platform.OS !== 'android') return onScroll ? { onScroll } : {};

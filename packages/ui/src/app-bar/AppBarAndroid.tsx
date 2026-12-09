@@ -1,7 +1,8 @@
 import { Icon } from 'expo-app/components/Icon';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
-import type { NativeStackHeaderProps } from 'expo-router';
+import { type NativeStackHeaderProps, useRoute } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   interpolate,
@@ -11,7 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getTopAppBarScroll } from './scroll';
+import { useTopAppBarScrollValue } from './scroll';
 
 /** MD3 small top app bar / collapsed large top app bar height. */
 export const TOP_APP_BAR_HEIGHT = 64;
@@ -45,7 +46,7 @@ export function AppBarAndroid({
   const insets = useSafeAreaInsets();
   const { colors } = useColorScheme();
   const { t } = useTranslation();
-  const scroll = getTopAppBarScroll(route.key);
+  const scroll = useTopAppBarScrollValue(route.key);
   const isLarge = variant === 'large';
   const transparent = options.headerTransparent === true;
   const tintColor =
@@ -53,18 +54,11 @@ export function AppBarAndroid({
   const canGoBack = back !== undefined;
   const showBack = canGoBack && options.headerBackVisible !== false;
 
-  const liftThreshold = isLarge ? LARGE_TITLE_HEIGHT : 0;
-  const lifted = useDerivedValue(() =>
-    withTiming(scroll.get() > liftThreshold ? 1 : 0, { duration: LIFT_DURATION_MS }),
-  );
-
-  const surface = colors.background;
-  const surfaceContainer = colors.popover;
-  const containerStyle = useAnimatedStyle(() => ({
-    backgroundColor: transparent
-      ? 'transparent'
-      : interpolateColor(lifted.get(), [0, 1], [surface, surfaceContainer]),
-  }));
+  const containerStyle = useLiftedContainerStyle({
+    routeKey: route.key,
+    threshold: isLarge ? LARGE_TITLE_HEIGHT : 0,
+    transparent,
+  });
 
   const titleStyle = useAnimatedStyle(() => ({
     opacity: isLarge
@@ -113,6 +107,51 @@ export function AppBarAndroid({
       </View>
     </Animated.View>
   );
+}
+
+/**
+ * Surface at rest, surfaceContainer once content has scrolled `threshold` past the top: MD3's
+ * on-scroll elevation for a top app bar and anything pinned to it.
+ */
+function useLiftedContainerStyle({
+  routeKey,
+  threshold,
+  transparent = false,
+}: {
+  routeKey: string;
+  threshold: number;
+  transparent?: boolean;
+}) {
+  const { colors } = useColorScheme();
+  const scroll = useTopAppBarScrollValue(routeKey);
+  const lifted = useDerivedValue(() =>
+    withTiming(scroll.get() > threshold ? 1 : 0, { duration: LIFT_DURATION_MS }),
+  );
+  const surface = colors.background;
+  const surfaceContainer = colors.popover;
+  return useAnimatedStyle(() => ({
+    backgroundColor: transparent
+      ? 'transparent'
+      : interpolateColor(lifted.get(), [0, 1], [surface, surfaceContainer]),
+  }));
+}
+
+/**
+ * Controls pinned under the top app bar (filter chips, a segmented switcher). Use it as a sticky
+ * header in the screen's scroll view, right after `TopAppBarLargeTitle`: it scrolls up with the
+ * title, then pins under the bar and takes the bar's on-scroll colour so the two read as one
+ * surface. `pinsAt` is the scroll offset where it pins (the large title's height by default).
+ */
+export function TopAppBarPinnedAndroid({
+  children,
+  pinsAt = LARGE_TITLE_HEIGHT,
+}: {
+  children: ReactNode;
+  pinsAt?: number;
+}) {
+  const route = useRoute();
+  const containerStyle = useLiftedContainerStyle({ routeKey: route.key, threshold: pinsAt });
+  return <Animated.View style={containerStyle}>{children}</Animated.View>;
 }
 
 /**

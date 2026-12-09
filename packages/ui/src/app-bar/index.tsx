@@ -1,6 +1,7 @@
 import type { NativeStackHeaderProps } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Platform } from 'react-native';
-import { AppBarAndroid, TopAppBarLargeTitleAndroid } from './AppBarAndroid';
+import { AppBarAndroid, TopAppBarLargeTitleAndroid, TopAppBarPinnedAndroid } from './AppBarAndroid';
 
 export { type TopAppBarScrollProps, useTopAppBarScroll } from './scroll';
 
@@ -45,3 +46,33 @@ export function TopAppBarLargeTitle({ title }: { title?: string }) {
   if (Platform.OS !== 'android') return null;
   return <TopAppBarLargeTitleAndroid title={title} />;
 }
+
+/**
+ * Filter chips / segmented switcher pinned under the top app bar on Android (see
+ * `TopAppBarPinnedAndroid`). Renders its children unchanged elsewhere.
+ */
+export function TopAppBarPinned({ children, pinsAt }: { children: ReactNode; pinsAt?: number }) {
+  if (Platform.OS !== 'android') return <>{children}</>;
+  return <TopAppBarPinnedAndroid pinsAt={pinsAt}>{children}</TopAppBarPinnedAndroid>;
+}
+
+/**
+ * A FlatList can only make whole cells sticky, and its header is one cell. To put the large title
+ * above pinned controls, Android lists carry this marker as their first item and render the
+ * controls for it: header = title (index 0, scrolls away), marker = controls (index 1, sticky).
+ */
+export const PINNED_ROW = Object.freeze({ pinnedRow: true } as const);
+export type PinnedRow = typeof PINNED_ROW;
+
+export const isPinnedRow = (item: unknown): item is PinnedRow => item === PINNED_ROW;
+
+/** Android: the list's data with the pinned-row marker in front. Elsewhere: the data unchanged. */
+export function withPinnedRow<T>(
+  data: readonly T[] | undefined | null,
+): ReadonlyArray<T | PinnedRow> {
+  const items = data ?? [];
+  return Platform.OS === 'android' ? [PINNED_ROW, ...items] : items;
+}
+
+/** `stickyHeaderIndices` for a list built with `withPinnedRow`; iOS keeps its sticky header. */
+export const PINNED_ROW_STICKY_INDICES: number[] = Platform.OS === 'android' ? [1] : [0];

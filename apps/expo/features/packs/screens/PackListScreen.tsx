@@ -1,4 +1,12 @@
-import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
+import {
+  getAppBarOptions,
+  isPinnedRow,
+  PINNED_ROW_STICKY_INDICES,
+  TopAppBarLargeTitle,
+  TopAppBarPinned,
+  useTopAppBarScroll,
+  withPinnedRow,
+} from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { IosTransparentHeaderOverlapFix } from '@packrat/ui/src/ios-transparent-header-overlap-fix';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -120,7 +128,7 @@ export function PackListScreen() {
     <TouchableOpacity
       key={value}
       onPress={() => setActiveFilter(value)}
-      className={`mr-2 h-8 justify-center rounded-lg border px-4 ${activeFilter === value ? 'border-transparent bg-secondary' : 'border-border'}`}
+      className={`h-8 justify-center rounded-lg border px-4 ${activeFilter === value ? 'border-transparent bg-secondary' : 'border-border'}`}
     >
       <Text
         className={`text-sm font-medium ${activeFilter === value ? 'text-secondary-foreground' : 'text-muted-foreground'}`}
@@ -191,6 +199,52 @@ export function PackListScreen() {
     );
   };
 
+  const filters = (
+    // iOS paints the sticky header itself; on Android TopAppBarPinned owns the (animated) fill.
+    <View className={Platform.OS === 'ios' ? 'bg-background' : undefined}>
+      {!isAuthenticated && <SyncBanner title={t('packs.syncBanner')} />}
+      {isAuthenticated && (
+        <View className="px-4">
+          <SegmentedControl
+            enabled={isAuthenticated}
+            values={['My Packs', 'All Packs']}
+            selectedIndex={selectedTypeIndex}
+            onIndexChange={(index) => {
+              setSelectedTypeIndex(index);
+            }}
+          />
+        </View>
+      )}
+      {/* Chips run edge to edge and scroll under the screen margin; only their content is inset. */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        className="py-3"
+        contentContainerClassName="gap-2 px-4"
+      >
+        {filterOptions.map(renderFilterChip)}
+      </ScrollView>
+    </View>
+  );
+
+  const emptyState =
+    selectedTypeIndex === ALL_PACKS_INDEX ? (
+      renderAllPacksEmptyState()
+    ) : (
+      <View className="flex-1 items-center justify-center p-8">
+        <View className="mb-4 rounded-full bg-muted p-4">
+          <Icon name="backpack" size={32} color="text-muted-foreground" />
+        </View>
+        <Text className="mb-1 text-lg font-medium text-foreground">{t('packs.noPacksFound')}</Text>
+        <Text className="mb-6 text-center text-muted-foreground">
+          {activeFilter === 'all'
+            ? "You haven't created or found any public packs yet."
+            : `You don't have any ${activeFilter} packs.`}
+        </Text>
+        <Button onPress={handleCreatePack} label={t('packs.createNewPack')} />
+      </View>
+    );
+
   return (
     <SafeAreaView className="flex-1" edges={['bottom']}>
       <Stack.Screen
@@ -222,28 +276,32 @@ export function PackListScreen() {
 
       <IosTransparentHeaderOverlapFix>
         <FlatList
-          data={filteredPacks}
-          keyExtractor={(pack) => pack.id}
-          // The filters stay pinned on iOS; on Android the header also carries the large title,
-          // which has to scroll away under the top app bar.
-          stickyHeaderIndices={Platform.OS === 'ios' ? [0] : undefined}
+          data={withPinnedRow(filteredPacks)}
+          keyExtractor={(item) => (isPinnedRow(item) ? 'pinned-filters' : item.id)}
+          // The filters pin under the bar. On Android the large title scrolls away above them,
+          // so they ride in the list as its first, sticky item.
+          stickyHeaderIndices={PINNED_ROW_STICKY_INDICES}
           {...appBarScroll}
           contentInsetAdjustmentBehavior="automatic"
-          renderItem={({ item: pack, index }) => (
-            <View className="px-4 pt-4">
-              {index === 0 && selectedTypeIndex === USER_PACKS_INDEX && (
-                <Text className="pb-2 text-muted-foreground">
-                  {filteredPacks?.length || 0} {filteredPacks?.length === 1 ? 'pack' : 'packs'}
-                </Text>
-              )}
-              <PackCard
-                // biome-ignore lint/suspicious/noExplicitAny: Treaty type divergence
-                pack={pack as any}
-                onPress={handlePackPress}
-                showDuplicateButton={selectedTypeIndex === ALL_PACKS_INDEX}
-              />
-            </View>
-          )}
+          renderItem={({ item, index }) => {
+            if (isPinnedRow(item)) return <TopAppBarPinned>{filters}</TopAppBarPinned>;
+            const packIndex = Platform.OS === 'android' ? index - 1 : index;
+            return (
+              <View className="px-4 pt-4">
+                {packIndex === 0 && selectedTypeIndex === USER_PACKS_INDEX && (
+                  <Text className="pb-2 text-muted-foreground">
+                    {filteredPacks?.length || 0} {filteredPacks?.length === 1 ? 'pack' : 'packs'}
+                  </Text>
+                )}
+                <PackCard
+                  // biome-ignore lint/suspicious/noExplicitAny: Treaty type divergence
+                  pack={item as any}
+                  onPress={handlePackPress}
+                  showDuplicateButton={selectedTypeIndex === ALL_PACKS_INDEX}
+                />
+              </View>
+            );
+          }}
           refreshControl={
             selectedTypeIndex === ALL_PACKS_INDEX ? (
               <RefreshControl
@@ -256,49 +314,21 @@ export function PackListScreen() {
             ) : undefined
           }
           ListHeaderComponent={
-            <View className="bg-background">
+            Platform.OS === 'android' ? (
               <TopAppBarLargeTitle title={t('navigation.packs')} />
-              {!isAuthenticated && <SyncBanner title={t('packs.syncBanner')} />}
-              {isAuthenticated && (
-                <View className="px-4">
-                  <SegmentedControl
-                    enabled={isAuthenticated}
-                    values={['My Packs', 'All Packs']}
-                    selectedIndex={selectedTypeIndex}
-                    onIndexChange={(index) => {
-                      setSelectedTypeIndex(index);
-                    }}
-                  />
-                </View>
-              )}
-              <View className="bg-background px-4 py-2">
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} className="py-1">
-                  {filterOptions.map(renderFilterChip)}
-                </ScrollView>
-              </View>
-            </View>
-          }
-          ListEmptyComponent={
-            selectedTypeIndex === ALL_PACKS_INDEX ? (
-              renderAllPacksEmptyState()
             ) : (
-              <View className="flex-1 items-center justify-center p-8">
-                <View className="mb-4 rounded-full bg-muted p-4">
-                  <Icon name="backpack" size={32} color="text-muted-foreground" />
-                </View>
-                <Text className="mb-1 text-lg font-medium text-foreground">
-                  {t('packs.noPacksFound')}
-                </Text>
-                <Text className="mb-6 text-center text-muted-foreground">
-                  {activeFilter === 'all'
-                    ? "You haven't created or found any public packs yet."
-                    : `You don't have any ${activeFilter} packs.`}
-                </Text>
-                <Button onPress={handleCreatePack} label={t('packs.createNewPack')} />
-              </View>
+              filters
             )
           }
-          ListFooterComponent={<AndroidTabBarInsetFix />}
+          // On Android the pinned row keeps the list non-empty, so the empty state is the footer.
+          ListEmptyComponent={emptyState}
+          ListFooterComponent={
+            <>
+              {Platform.OS === 'android' && !filteredPacks?.length && emptyState}
+              <AndroidTabBarInsetFix />
+            </>
+          }
+          ListFooterComponentStyle={{ flexGrow: 1 }}
           contentContainerStyle={{ flexGrow: 1 }}
         />
       </IosTransparentHeaderOverlapFix>
