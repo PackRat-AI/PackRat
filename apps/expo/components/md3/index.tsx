@@ -35,13 +35,15 @@ export function ListCard({
   children: ReactNode;
 }) {
   const { colors } = useColorScheme();
+  // A dimmed row stays selected for assistive tech but drops the selected styling.
+  const highlighted = selected && !dimmed;
   return (
     <View
       className={cn('mb-2 overflow-hidden rounded-xl', className)}
       style={{
-        backgroundColor: selected ? colors.secondary : colors.card,
-        elevation: selected || dimmed ? 0 : 1,
-        borderWidth: selected ? 1 : 0,
+        backgroundColor: highlighted ? colors.secondary : colors.card,
+        elevation: highlighted || dimmed ? 0 : 1,
+        borderWidth: highlighted ? 1 : 0,
         borderColor: colors.primary,
       }}
     >

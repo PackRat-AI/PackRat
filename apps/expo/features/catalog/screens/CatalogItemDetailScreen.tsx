@@ -438,6 +438,16 @@ export function CatalogItemDetailScreen() {
         ) : null}
 
         <View className="p-4">
+          {item.categories && item.categories.length > 1 ? (
+            <View className="mb-4 gap-1">
+              <Text variant="callout" className="font-medium" accessibilityRole="header">
+                {t('catalog.categories')}
+              </Text>
+              <Text variant="body">
+                {item.categories.map((category) => decodeHtmlEntities(category)).join(', ')}
+              </Text>
+            </View>
+          ) : null}
           {item.material ? (
             <View className="mb-4 gap-1">
               <Text variant="callout" className="font-medium" accessibilityRole="header">

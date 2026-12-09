@@ -13,6 +13,7 @@ import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
+import { parseLocalDate } from 'expo-app/lib/utils/dateUtils';
 import { useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { View } from 'react-native';
@@ -202,7 +203,7 @@ export function TripCard({
 /** Month over day number on a tonal tile; a map pin when the trip has no date yet. */
 function DateTile({ iso }: { iso?: string }) {
   const { colors } = useColorScheme();
-  const date = iso ? new Date(iso) : null;
+  const date = parseLocalDate(iso);
   return (
     <View
       className="items-center justify-center rounded-xl"

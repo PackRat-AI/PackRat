@@ -40,7 +40,7 @@ appId: ${APP_ID}
 
       # Assert item detail loaded
       - assertVisible:
-          id: "catalog:overflow-menu"
+          id: "add-to-pack-button"
 
       # Scroll to Add to Pack button
       - scrollUntilVisible:

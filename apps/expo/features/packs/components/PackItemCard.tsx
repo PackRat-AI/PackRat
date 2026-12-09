@@ -3,6 +3,7 @@ import { showAlert } from '@packrat/ui/src/alert-host';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
 import { ListCard, type OverflowAction, OverflowMenu, TonalChip } from 'expo-app/components/md3';
+import { useWeightUnit } from 'expo-app/features/auth/hooks/useWeightUnit';
 import { useFormatGrams } from 'expo-app/features/gear/lib/format';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { testIds } from 'expo-app/lib/testIds';
@@ -15,6 +16,7 @@ import {
 } from '../hooks';
 import type { PackItem } from '../types';
 import { convertToGrams } from '../utils/convertToGrams';
+import { formatAnalysisWeight } from '../utils/weightAnalysis';
 import { PackItemImage } from './PackItemImage';
 
 type Base = {
@@ -96,7 +98,7 @@ export function PackItemCard({
         worn={item.worn}
         consumable={item.consumable}
         image={<PackItemImage item={item} className="h-14 w-14 rounded-xl" resizeMode="cover" />}
-        selected={Boolean(selected) && !dimmed}
+        selected={Boolean(selected)}
         dimmed={Boolean(dimmed)}
         onPress={() => (isSelectable ? restProps.onSelect(item) : onPress?.(item))}
         trailing={
@@ -151,7 +153,11 @@ export function ItemListCard({
   testID?: string;
   labels?: { worn: string; consumable: string };
 }) {
-  const formatGrams = useFormatGrams();
+  const formatInUnit = useFormatGrams();
+  const { unit } = useWeightUnit();
+  // kg and lb drop to g and oz for small items, so a 5 g item never reads "0 kg".
+  const formatGrams = (g: number) =>
+    unit === 'kg' || unit === 'lb' ? formatAnalysisWeight({ grams: g, unit }) : formatInUnit(g);
   const grams = convertToGrams({ weight: Number(weight) || 0, unit: weightUnit });
   const weightLine = [
     quantity > 1 ? `${formatGrams(grams)} × ${quantity}` : formatGrams(grams),

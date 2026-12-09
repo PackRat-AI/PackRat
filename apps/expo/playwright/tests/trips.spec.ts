@@ -192,10 +192,16 @@ test.describe('Trip CRUD', () => {
       { timeout: 20_000 },
     );
 
-    // Click the delete button in the trip detail header
-    const deleteButton = page.getByTestId(testIds.trips.deleteBtn);
-    await deleteButton.waitFor({ timeout: 10_000 });
-    await deleteButton.click();
+    // Delete lives in the trip detail header's ⋮ menu
+    const moreActionsButton = page.getByTestId(testIds.trips.moreActionsBtn);
+    await moreActionsButton.waitFor({ timeout: 10_000 });
+    await moreActionsButton.click();
+    const deleteOption = page
+      .getByRole('menuitem', { name: /^Delete$/ })
+      .or(page.getByRole('button', { name: /^Delete$/ }))
+      .first();
+    await deleteOption.waitFor({ timeout: 5_000 });
+    await deleteOption.click();
 
     const deleteResponse = await deletePromise;
     expect(deleteResponse.ok()).toBeTruthy();
