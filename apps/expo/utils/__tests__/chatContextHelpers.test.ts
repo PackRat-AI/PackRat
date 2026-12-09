@@ -91,7 +91,7 @@ describe('getContextualSuggestions', () => {
     expect(suggestions.map((s) => s.prompt)).toEqual([
       'Tell me more about Rain Jacket.',
       'What are good alternatives to Rain Jacket?',
-      'How can I carry less weight than my Rain Jacket?',
+      'What are lighter options than my Rain Jacket?',
       'How should I care for and store my Rain Jacket?',
     ]);
   });
