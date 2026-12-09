@@ -131,7 +131,7 @@
     "node": "^24.0.0"
   },
   "catalog": {
-    "@ai-sdk/openai": "^4.0.126",
+    "@ai-sdk/openai": "^4.0.130",
     "@cloudflare/workers-types": "^4.20250405.0",
     "@duckdb/node-api": "1.5.0-r.1",
     "@elysiajs/cors": "^1.2.0",
