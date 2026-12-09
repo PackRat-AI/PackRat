@@ -223,7 +223,8 @@ const GeocodeResultSchema = z.array(
   }),
 );
 
-type ResolvedLocation = { name: string; lat: number; lon: number };
+type Coordinates = { lat: number; lon: number };
+type ResolvedLocation = Coordinates & { name: string };
 
 const WEATHER_API_BASE_URL = 'https://api.weatherapi.com/v1';
 const FORECAST_DAYS = 10;
@@ -326,8 +327,10 @@ export class WeatherService {
     this.env = getEnv();
   }
 
-  async getWeatherForLocation(location: string): Promise<WeatherData> {
-    const resolved = await this.resolveLocation(location);
+  async getWeatherForLocation(location: string, coordinates?: Coordinates): Promise<WeatherData> {
+    const resolved = coordinates
+      ? { name: location, ...coordinates }
+      : await this.resolveLocation(location);
     const data = OpenWeatherResponseSchema.parse(
       await this.fetchOpenWeather(
         `/data/2.5/weather?lat=${resolved.lat}&lon=${resolved.lon}&units=imperial`,
@@ -351,11 +354,14 @@ export class WeatherService {
    */
   async getForecastForLocation({
     location,
+    coordinates: givenCoordinates,
     startDate,
     endDate,
     userId,
   }: {
     location: string;
+    /** When given, used instead of resolving `location`, which then only labels the result. */
+    coordinates?: Coordinates;
     startDate?: string;
     endDate?: string;
     userId?: string;
@@ -366,12 +372,17 @@ export class WeatherService {
       return summarizeForecast(buildStubForecast(match?.id), { startDate, endDate });
     }
 
-    const coordinates = FREE_TEXT_COORDINATES_REGEX.exec(location);
+    const typedCoordinates = FREE_TEXT_COORDINATES_REGEX.exec(location);
+    const coordinates = givenCoordinates
+      ? { lat: String(givenCoordinates.lat), lon: String(givenCoordinates.lon) }
+      : typedCoordinates
+        ? { lat: typedCoordinates[1], lon: typedCoordinates[2] }
+        : null;
     let query: string;
     // WeatherAPI's forecast body has no location id; the shared schema requires one.
     let locationId = 0;
     if (coordinates) {
-      query = `${coordinates[1]},${coordinates[2]}`;
+      query = `${coordinates.lat},${coordinates.lon}`;
     } else {
       const [match] = WeatherApiSearchResultSchema.parse(
         await this.fetchWeatherApi(`/search.json?q=${encodeURIComponent(location)}`, location),
@@ -392,7 +403,11 @@ export class WeatherService {
       location: { ...raw.location, id: locationId },
     });
     const extended = await extendForecastWithWeatherKit({ env: this.env, forecast, userId });
-    return summarizeForecast(extended, { startDate, endDate });
+    const summary = summarizeForecast(extended, { startDate, endDate });
+    // WeatherAPI names the nearest town to a point; the caller's name is the one the user asked about.
+    return givenCoordinates
+      ? { ...summary, location: { ...summary.location, name: location } }
+      : summary;
   }
 
   private async fetchWeatherApi(path: string, location: string): Promise<unknown> {

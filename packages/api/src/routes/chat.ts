@@ -116,7 +116,7 @@ export const chatRoutes = new Elysia({ prefix: '/chat' })
       - Always consider weather conditions in your recommendations
       - For weather on any future day ("this weekend", trip dates), call getWeatherForecast
         with the dates worked out from the current date; getWeatherForLocation is only the
-        weather right now. For a trail, park or peak, pass its coordinates as the location.
+        weather right now. Always pass the place's own latitude and longitude.
       - Be concise but helpful in your responses
       - Use tools proactively to provide accurate, up-to-date information
       - When the user refers to one of their packs by name (for example "my Japan Trip

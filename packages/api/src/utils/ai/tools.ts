@@ -3,12 +3,14 @@ import { executeSqlAiTool } from '@packrat/api/services/executeSqlAiTool';
 import { captureApiException } from '@packrat/api/utils/sentry';
 import { z } from 'zod';
 
-const weatherLocationInput = z
-  .string()
-  .describe(
-    'A city ("Seattle, WA") or "lat,lon" coordinates. For a trail, park, peak or other ' +
-      'landmark, pass its approximate coordinates rather than its name.',
-  );
+// Name geocoders (OpenWeather, WeatherAPI) resolve landmarks to the wrong place:
+// "Yosemite Valley" lands in Kentucky, "Mount Rainier" in Maryland. The model knows where
+// a trail, park or peak is, so it supplies the coordinates and the name is only a label.
+const weatherPlaceInput = {
+  location: z.string().describe('The place as the user would name it, e.g. "Yosemite Valley"'),
+  lat: z.number().min(-90).max(90).describe('Latitude of the place, in decimal degrees'),
+  lon: z.number().min(-180).max(180).describe('Longitude of the place, in decimal degrees'),
+};
 
 const isoDateInput = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 
@@ -104,10 +106,10 @@ export async function createTools(userId: string) {
       description:
         'Get the weather right now at a location. For any future day ("tomorrow", "this ' +
         'weekend", trip dates) use getWeatherForecast instead.',
-      inputSchema: z.object({ location: weatherLocationInput }),
-      execute: async ({ location }) => {
+      inputSchema: z.object(weatherPlaceInput),
+      execute: async ({ location, lat, lon }) => {
         try {
-          const weatherData = await weatherService.getWeatherForLocation(location);
+          const weatherData = await weatherService.getWeatherForLocation(location, { lat, lon });
           return {
             success: true,
             data: {
@@ -137,14 +139,15 @@ export async function createTools(userId: string) {
         'any question about a future day, such as "tomorrow", "this weekend" or trip dates; ' +
         'work out the dates from the current date and pass them as startDate and endDate.',
       inputSchema: z.object({
-        location: weatherLocationInput,
+        ...weatherPlaceInput,
         startDate: isoDateInput.optional().describe('First day wanted, YYYY-MM-DD'),
         endDate: isoDateInput.optional().describe('Last day wanted, YYYY-MM-DD (inclusive)'),
       }),
-      execute: async ({ location, startDate, endDate }) => {
+      execute: async ({ location, lat, lon, startDate, endDate }) => {
         try {
           const data = await weatherService.getForecastForLocation({
             location,
+            coordinates: { lat, lon },
             startDate,
             endDate,
             userId,
@@ -155,7 +158,7 @@ export async function createTools(userId: string) {
             error,
             operation: 'aiTools.getWeatherForecast',
             userId,
-            extra: { location, startDate, endDate },
+            extra: { location, lat, lon, startDate, endDate },
           });
           return {
             success: false,

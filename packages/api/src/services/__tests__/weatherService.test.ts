@@ -111,6 +111,22 @@ describe('WeatherService.getWeatherForLocation', () => {
     expect(weather?.searchParams.get('lon')).toBe('-121.76');
   });
 
+  it('uses given coordinates without geocoding and keeps the given name', async () => {
+    const fetchMock = stubOpenWeather({});
+
+    const result = await new WeatherService().getWeatherForLocation('Mount Rainier', {
+      lat: 46.8523,
+      lon: -121.7603,
+    });
+
+    expect(result.location).toBe('Mount Rainier');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [weather] = requestedUrls(fetchMock);
+    expect(weather?.pathname).toBe('/data/2.5/weather');
+    expect(weather?.searchParams.get('lat')).toBe('46.8523');
+    expect(weather?.searchParams.get('lon')).toBe('-121.7603');
+  });
+
   it('throws a not-found error when no geocoding query matches', async () => {
     stubOpenWeather({});
 
@@ -219,6 +235,19 @@ describe('WeatherService.getForecastForLocation', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(requestedUrls(fetchMock)[0]?.searchParams.get('q')).toBe('37.74,-119.59');
+  });
+
+  it('uses given coordinates instead of searching, and labels the result with the given name', async () => {
+    const fetchMock = stubWeatherApi([{ id: 4027772, name: 'Yosemite' }]);
+
+    const result = await new WeatherService().getForecastForLocation({
+      location: 'Yosemite Valley',
+      coordinates: { lat: 37.7459, lon: -119.5936 },
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(requestedUrls(fetchMock)[0]?.searchParams.get('q')).toBe('37.7459,-119.5936');
+    expect(result.location.name).toBe('Yosemite Valley');
   });
 
   it('throws a not-found error when the search has no match', async () => {
