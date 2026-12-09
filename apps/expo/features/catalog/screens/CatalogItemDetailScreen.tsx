@@ -3,6 +3,7 @@ import { use$ } from '@legendapp/state/react';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { Snackbar, type SnackbarHandle } from '@packrat/ui/src/snackbar';
 import { Text } from '@packrat/ui/src/text';
+import { capitalize } from '@packrat/utils';
 import * as Sentry from '@sentry/react-native';
 import { catalogGroupVariantsAtom } from 'expo-app/atoms/catalogGroupAtom';
 import { Icon } from 'expo-app/components/Icon';
@@ -649,10 +650,6 @@ function YoursChip({
       </Text>
     </Pressable>
   );
-}
-
-function capitalize(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** Five stars filled to the rating, in whole and half steps. */
