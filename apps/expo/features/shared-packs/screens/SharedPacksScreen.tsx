@@ -3,7 +3,6 @@ import { showAlert } from '@packrat/ui/src/alert-host';
 import { useSheetRef } from '@packrat/ui/src/bottom-sheet';
 import { Button } from '@packrat/ui/src/button';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
-import { Snackbar, type SnackbarHandle } from '@packrat/ui/src/snackbar';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
 import { EmptyState, SectionHeader } from 'expo-app/components/md3';
@@ -13,7 +12,6 @@ import {
 } from 'expo-app/features/packs/components/PackPickerSheet';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
-import { usePendingSnackbar } from 'expo-app/lib/pendingSnackbar';
 import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -46,9 +44,6 @@ export function SharedPacksScreen() {
   const { accept, decline } = useAnswerPackInvite();
   const [accepting, setAccepting] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const snackbarRef = useRef<SnackbarHandle>(null);
-  // "You left …" from a pack this screen opened.
-  usePendingSnackbar({ scope: 'shared-packs', ref: snackbarRef });
 
   const pickerRef = useRef<BottomSheetModal>(null);
   const membersRef = useSheetRef();
@@ -243,7 +238,6 @@ export function SharedPacksScreen() {
         allowCreate={false}
         onSelect={pickedPack}
       />
-      <Snackbar ref={snackbarRef} testID={testIds.sharedPacks.snackbar} />
       <MembersSheet
         sheetRef={membersRef}
         packId={sharing?.id ?? null}

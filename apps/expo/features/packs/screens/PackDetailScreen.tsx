@@ -5,6 +5,7 @@ import { useSheetRef } from '@packrat/ui/src/bottom-sheet';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
+import { showSnackbar } from '@packrat/ui/src/snackbar-host';
 import { Text } from '@packrat/ui/src/text';
 import { appAlert } from 'expo-app/app/_layout';
 import { devSkipAutoAnalyzeAtom } from 'expo-app/atoms/devAtoms';
@@ -36,7 +37,6 @@ import { LocationPicker } from 'expo-app/features/weather/components';
 import type { WeatherLocation } from 'expo-app/features/weather/types';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
-import { queueSnackbar } from 'expo-app/lib/pendingSnackbar';
 import { obs } from 'expo-app/lib/store';
 import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -298,12 +298,10 @@ export function PackDetailScreen() {
   };
 
   const handleLeft = () => {
-    queueSnackbar({
-      scope: 'shared-packs',
-      message: t('sharedPacks.members.left', { name: pack.name }),
-    });
     if (router.canGoBack()) router.back();
     else router.replace('/shared-packs');
+    // The app-wide host, so the message lands on whichever screen comes up.
+    void showSnackbar({ message: t('sharedPacks.members.left', { name: pack.name }) });
   };
 
   const handleAddItem = () => {

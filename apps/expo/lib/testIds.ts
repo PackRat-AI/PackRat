@@ -179,10 +179,12 @@ export const testIds = Object.freeze({
   }),
 
   // ── Shared packs ──────────────────────────────────────────────────────────
+  app: Object.freeze({
+    snackbar: 'app:snackbar',
+  }),
   sharedPacks: Object.freeze({
     screen: 'shared-packs:screen',
     scopeControl: 'shared-packs:scope',
-    snackbar: 'shared-packs:snackbar',
     list: 'shared-packs:list',
     skeleton: 'shared-packs:skeleton',
     emptyState: 'shared-packs:empty',
