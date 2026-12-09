@@ -1,4 +1,12 @@
-import { getAppBarOptions, TopAppBarLargeTitle } from '@packrat/ui/src/app-bar';
+import {
+  getAppBarOptions,
+  isPinnedRow,
+  type PinnedRow,
+  TopAppBarLargeTitle,
+  TopAppBarPinned,
+  useTopAppBarScroll,
+  withPinnedRow,
+} from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { IosTransparentHeaderOverlapFix } from '@packrat/ui/src/ios-transparent-header-overlap-fix';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -9,7 +17,7 @@ import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useRouter } from 'expo-router';
 import { type ReactElement, useCallback, useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, Platform, RefreshControl, View } from 'react-native';
 import { useDebounce } from 'use-debounce';
 import { GuideCard } from '../components/GuideCard';
 import { GuideCardSkeleton } from '../components/GuideCardSkeleton';
@@ -22,8 +30,13 @@ import type { Guide } from '../types';
 const NEWEST_FIRST = Object.freeze({ field: 'createdAt', order: 'desc' } as const);
 const SKELETON_COUNT = 4;
 const LIST_PADDING = Object.freeze({ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 24 });
+/** Android: the title and pinned chips run edge to edge, so each row carries the side inset. */
+const ANDROID_LIST_PADDING = Object.freeze({ paddingBottom: 24, flexGrow: 1 });
+const IS_ANDROID = Platform.OS === 'android';
 
 const keyExtractor = (item: Guide) => item.id;
+const libraryKeyExtractor = (item: Guide | PinnedRow) =>
+  isPinnedRow(item) ? 'pinned-categories' : item.id;
 
 function Skeletons() {
   return (
@@ -72,6 +85,7 @@ export const GuidesListScreen = () => {
   const router = useRouter();
   const { colors } = useColorScheme();
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery] = useDebounce(searchQuery.trim(), 300);
   const [category, setCategory] = useState<string | undefined>(undefined);
@@ -102,6 +116,18 @@ export const GuidesListScreen = () => {
     ),
     [openGuide],
   );
+
+  // Rendered from the first frame with just "All", so the list never shifts down when the topics
+  // arrive.
+  const categoryChips = (
+    <GuideCategoryChips categories={categories ?? []} selected={category} onSelect={setCategory} />
+  );
+
+  const renderLibraryItem = ({ item }: { item: Guide | PinnedRow }) => {
+    if (isPinnedRow(item)) return <TopAppBarPinned>{categoryChips}</TopAppBarPinned>;
+    if (!IS_ANDROID) return renderGuide({ item });
+    return <View className="px-4">{renderGuide({ item })}</View>;
+  };
 
   const handleRefresh = async () => {
     setIsManualRefresh(true);
@@ -217,21 +243,21 @@ export const GuidesListScreen = () => {
 
       <View className="flex-1 bg-background">
         <IosTransparentHeaderOverlapFix />
-        {/* The filters stay pinned outside the list (their Compose host cannot sit in an RN
-            scroller), so on Android the large title sits fixed above them. */}
-        <TopAppBarLargeTitle title={t('guides.guides')} />
-        {/* Rendered from the first frame with just "All", so the list never shifts down when the
-            topics arrive. */}
-        <GuideCategoryChips
-          categories={categories ?? []}
-          selected={category}
-          onSelect={setCategory}
-        />
+        {/* iOS keeps the chips above the list. On Android the large title scrolls away and the
+            chips ride in the list as its first, sticky item, pinning under the top app bar. */}
+        {IS_ANDROID ? null : categoryChips}
         <FlatList
-          data={guides}
-          keyExtractor={keyExtractor}
-          renderItem={renderGuide}
-          contentContainerStyle={[LIST_PADDING, { flexGrow: 1 }]}
+          data={withPinnedRow(guides)}
+          keyExtractor={libraryKeyExtractor}
+          renderItem={renderLibraryItem}
+          stickyHeaderIndices={IS_ANDROID ? [1] : undefined}
+          ListHeaderComponent={
+            IS_ANDROID ? <TopAppBarLargeTitle title={t('guides.guides')} /> : undefined
+          }
+          {...appBarScroll}
+          contentContainerStyle={
+            IS_ANDROID ? ANDROID_LIST_PADDING : [LIST_PADDING, { flexGrow: 1 }]
+          }
           contentInsetAdjustmentBehavior="automatic"
           refreshControl={
             <RefreshControl
@@ -248,12 +274,19 @@ export const GuidesListScreen = () => {
           }}
           onEndReachedThreshold={0.5}
           ListFooterComponent={
-            <PageFooter
-              isFetching={guidesQuery.isFetchingNextPage}
-              isError={guidesQuery.isFetchNextPageError}
-              onRetry={() => guidesQuery.fetchNextPage()}
-            />
+            <>
+              {/* On Android the pinned row keeps the list non-empty, so the empty state is here. */}
+              {IS_ANDROID && guides.length === 0 ? (
+                <View className="px-4">{renderLibraryEmpty()}</View>
+              ) : null}
+              <PageFooter
+                isFetching={guidesQuery.isFetchingNextPage}
+                isError={guidesQuery.isFetchNextPageError}
+                onRetry={() => guidesQuery.fetchNextPage()}
+              />
+            </>
           }
+          ListFooterComponentStyle={IS_ANDROID ? { flexGrow: 1 } : undefined}
           ListEmptyComponent={renderLibraryEmpty()}
         />
       </View>

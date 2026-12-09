@@ -1,4 +1,11 @@
-import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
+import {
+  getAppBarOptions,
+  isPinnedRow,
+  TopAppBarLargeTitle,
+  TopAppBarPinned,
+  useTopAppBarScroll,
+  withPinnedRow,
+} from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { SearchOverlay } from '@packrat/ui/src/search-overlay';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
@@ -189,6 +196,19 @@ export function TripsListScreen() {
     );
   };
 
+  const timingSegments =
+    trips.length > 0 ? (
+      // Android pins this under the top app bar, so it carries its own bottom spacing there.
+      <View className={Platform.OS === 'android' ? 'px-4 pt-3 pb-2' : 'px-4 pt-3'}>
+        <SegmentedControl
+          testID={testIds.trips.timingSegments}
+          values={[t('trips.upcoming'), t('trips.past')]}
+          selectedIndex={timing === 'upcoming' ? 0 : 1}
+          onIndexChange={(index) => setTiming(index === 0 ? 'upcoming' : 'past')}
+        />
+      </View>
+    ) : null;
+
   return (
     <SafeAreaView className="flex-1" edges={['bottom']}>
       <Stack.Screen
@@ -209,40 +229,42 @@ export function TripsListScreen() {
       </SearchOverlay>
 
       <FlatList
-        data={visibleTrips}
-        keyExtractor={(trip) => trip.id}
+        data={withPinnedRow(visibleTrips)}
+        keyExtractor={(item) => (isPinnedRow(item) ? 'pinned-timing' : item.id)}
+        // Android: the large title scrolls away, then the segments pin under the top app bar.
+        stickyHeaderIndices={Platform.OS === 'android' ? [1] : undefined}
         {...appBarScroll}
         ListHeaderComponent={
-          Platform.OS === 'android' || trips.length > 0 ? (
-            <>
-              <TopAppBarLargeTitle title={t('trips.trips')} />
-              {trips.length > 0 ? (
-                <View className="px-4 pt-3">
-                  <SegmentedControl
-                    testID={testIds.trips.timingSegments}
-                    values={[t('trips.upcoming'), t('trips.past')]}
-                    selectedIndex={timing === 'upcoming' ? 0 : 1}
-                    onIndexChange={(index) => setTiming(index === 0 ? 'upcoming' : 'past')}
-                  />
-                </View>
-              ) : null}
-            </>
-          ) : undefined
+          Platform.OS === 'android' ? (
+            <TopAppBarLargeTitle title={t('trips.trips')} />
+          ) : (
+            (timingSegments ?? undefined)
+          )
         }
         contentInsetAdjustmentBehavior="automatic"
-        renderItem={({ item: trip }) => (
-          <View className="px-4 pt-4">
-            <TripCard
-              trip={trip}
-              onPress={handleTripPress}
-              hasUnreadReport={unreadTripIds.has(trip.id)}
-              hasUnreadWeatherAlert={unreadWeatherTripIds.has(trip.id)}
-              showUpcomingStatus={timing === 'upcoming'}
-            />
-          </View>
-        )}
+        renderItem={({ item }) => {
+          if (isPinnedRow(item)) return <TopAppBarPinned>{timingSegments}</TopAppBarPinned>;
+          return (
+            <View className="px-4 pt-4">
+              <TripCard
+                trip={item}
+                onPress={handleTripPress}
+                hasUnreadReport={unreadTripIds.has(item.id)}
+                hasUnreadWeatherAlert={unreadWeatherTripIds.has(item.id)}
+                showUpcomingStatus={timing === 'upcoming'}
+              />
+            </View>
+          );
+        }}
+        // On Android the pinned row keeps the list non-empty, so the empty state is the footer.
         ListEmptyComponent={renderEmptyState()}
-        ListFooterComponent={<AndroidTabBarInsetFix />}
+        ListFooterComponent={
+          <>
+            {Platform.OS === 'android' && visibleTrips.length === 0 && renderEmptyState()}
+            <AndroidTabBarInsetFix />
+          </>
+        }
+        ListFooterComponentStyle={Platform.OS === 'android' ? { flexGrow: 1 } : undefined}
         contentContainerStyle={{ flexGrow: 1 }}
       />
     </SafeAreaView>

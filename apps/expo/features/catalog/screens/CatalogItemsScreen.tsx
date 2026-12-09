@@ -1,4 +1,11 @@
-import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
+import {
+  getAppBarOptions,
+  isPinnedRow,
+  TopAppBarLargeTitle,
+  TopAppBarPinned,
+  useTopAppBarScroll,
+  withPinnedRow,
+} from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { IosTransparentHeaderOverlapFix } from '@packrat/ui/src/ios-transparent-header-overlap-fix';
 import { SearchOverlay } from '@packrat/ui/src/search-overlay';
@@ -14,7 +21,14 @@ import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { Stack, useRouter } from 'expo-router';
 import { useAtom, useSetAtom } from 'jotai';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, ScrollView, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  View,
+} from 'react-native';
 import { useDebounce } from 'use-debounce';
 import { CatalogItemsAuthWall } from '../components';
 import { CatalogItemCard } from '../components/CatalogItemCard';
@@ -94,27 +108,74 @@ function CatalogItemsScreen() {
     }
   };
 
-  const ItemSeparatorComponent = useMemo(() => () => <View className="h-2" />, []);
+  // No gap under the pinned row: it would show the scrolling cards through the sticky cell.
+  const ItemSeparatorComponent = useMemo(
+    () =>
+      ({ leadingItem }: { leadingItem: unknown }) =>
+        isPinnedRow(leadingItem) ? null : <View className="h-2" />,
+    [],
+  );
 
+  const filters = useMemo(
+    () => (
+      <CategoriesFilter
+        data={categories}
+        onFilter={setActiveFilter}
+        activeFilter={activeFilter}
+        error={categoriesError}
+        retry={refetchCategories}
+        className="py-4"
+      />
+    ),
+    [categories, activeFilter, categoriesError, refetchCategories],
+  );
+
+  // On Android the large title scrolls away and the filters ride in the list as its first, sticky
+  // item; iOS keeps them in the (non-sticky) header.
   const listHeader = useMemo(() => {
+    if (Platform.OS === 'android') return <TopAppBarLargeTitle title={t('catalog.title')} />;
     if (isSearching) return undefined;
-
     return (
       <>
         <IosTransparentHeaderOverlapFix />
-        <TopAppBarLargeTitle title={t('catalog.title')} />
-        <CategoriesFilter
-          data={categories}
-          onFilter={setActiveFilter}
-          activeFilter={activeFilter}
-          error={categoriesError}
-          retry={refetchCategories}
-          className="py-4"
-          contentPaddingX={16}
-        />
+        {filters}
       </>
     );
-  }, [isSearching, categories, activeFilter, categoriesError, refetchCategories, t]);
+  }, [isSearching, filters, t]);
+
+  const emptyState = (
+    <View className="flex-1 items-center justify-center p-8">
+      {isPaginatedLoading ? (
+        <ActivityIndicator color={colors.primary} size="large" />
+      ) : paginatedError ? (
+        <>
+          <View className="bg-destructive/10 mb-4 rounded-full p-4">
+            <Icon name="close" size={32} color="text-destructive" />
+          </View>
+          <Text className="mb-1 text-lg font-medium text-foreground">
+            {t('catalog.errorLoadingItems')}
+          </Text>
+          <Text className="text-center text-muted-foreground">
+            {paginatedError.message || t('catalog.somethingWentWrong')}
+          </Text>
+
+          <Button onPress={() => refetch()} className="mt-4" label={t('catalog.retry')} />
+        </>
+      ) : (
+        <>
+          <View className="mb-4 rounded-full bg-muted p-4">
+            <Icon name="magnify" size={32} color="text-muted-foreground" />
+          </View>
+          <Text className="mb-1 text-lg font-medium text-foreground">
+            {t('catalog.noItemsFound')}
+          </Text>
+          <Text className="text-center text-muted-foreground" wrap>
+            {t('catalog.tryDifferentCategory')}
+          </Text>
+        </>
+      )}
+    </View>
+  );
 
   return (
     <>
@@ -188,23 +249,31 @@ function CatalogItemsScreen() {
       </SearchOverlay>
 
       <FlatList
-        data={groupedItems}
-        keyExtractor={(group) => group.key}
-        renderItem={({ item: group }) => (
-          <View className="px-4">
-            <CatalogItemCard item={group.representative} onPress={() => handleGroupPress(group)} />
-          </View>
-        )}
+        data={withPinnedRow(groupedItems)}
+        keyExtractor={(item) => (isPinnedRow(item) ? 'pinned-filters' : item.key)}
+        stickyHeaderIndices={Platform.OS === 'android' ? [1] : undefined}
+        renderItem={({ item }) => {
+          if (isPinnedRow(item)) {
+            return <TopAppBarPinned>{isSearching ? null : filters}</TopAppBarPinned>;
+          }
+          return (
+            <View className="px-4">
+              <CatalogItemCard item={item.representative} onPress={() => handleGroupPress(item)} />
+            </View>
+          );
+        }}
         ItemSeparatorComponent={ItemSeparatorComponent}
         ListHeaderComponent={listHeader}
         {...appBarScroll}
         refreshControl={<RefreshControl refreshing={isManualRefresh} onRefresh={handleRefresh} />}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
+        ListFooterComponentStyle={Platform.OS === 'android' ? { flexGrow: 1 } : undefined}
         contentContainerStyle={{ flexGrow: 1, paddingBottom: 16 }}
         contentInsetAdjustmentBehavior="automatic"
         ListFooterComponent={
           <>
+            {Platform.OS === 'android' && groupedItems.length === 0 && emptyState}
             <View className="py-4">
               {isFetchingNextPage ? (
                 <ActivityIndicator className="text-primary" />
@@ -221,39 +290,8 @@ function CatalogItemsScreen() {
             <AndroidTabBarInsetFix />
           </>
         }
-        ListEmptyComponent={
-          <View className="flex-1 items-center justify-center p-8">
-            {isPaginatedLoading ? (
-              <ActivityIndicator color={colors.primary} size="large" />
-            ) : paginatedError ? (
-              <>
-                <View className="bg-destructive/10 mb-4 rounded-full p-4">
-                  <Icon name="close" size={32} color="text-destructive" />
-                </View>
-                <Text className="mb-1 text-lg font-medium text-foreground">
-                  {t('catalog.errorLoadingItems')}
-                </Text>
-                <Text className="text-center text-muted-foreground">
-                  {paginatedError.message || t('catalog.somethingWentWrong')}
-                </Text>
-
-                <Button onPress={() => refetch()} className="mt-4" label={t('catalog.retry')} />
-              </>
-            ) : (
-              <>
-                <View className="mb-4 rounded-full bg-muted p-4">
-                  <Icon name="magnify" size={32} color="text-muted-foreground" />
-                </View>
-                <Text className="mb-1 text-lg font-medium text-foreground">
-                  {t('catalog.noItemsFound')}
-                </Text>
-                <Text className="text-center text-muted-foreground" wrap>
-                  {t('catalog.tryDifferentCategory')}
-                </Text>
-              </>
-            )}
-          </View>
-        }
+        // On Android the pinned row keeps the list non-empty, so the empty state is the footer.
+        ListEmptyComponent={emptyState}
       />
     </>
   );

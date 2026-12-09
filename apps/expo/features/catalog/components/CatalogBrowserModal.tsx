@@ -564,23 +564,24 @@ export function CatalogBrowserModal({
         </View>
 
         {/* Search and Filter */}
-        <View className="p-4">
-          <SearchInput
-            textContentType="none"
-            autoComplete="off"
-            value={searchValue}
-            onChangeText={setSearchValue}
-            placeholder={t('catalog.searchEllipsis')}
-          />
+        <View className="py-4">
+          <View className="px-4">
+            <SearchInput
+              textContentType="none"
+              autoComplete="off"
+              value={searchValue}
+              onChangeText={setSearchValue}
+              placeholder={t('catalog.searchEllipsis')}
+            />
+          </View>
 
           {!isSearching && categories && (
-            <View className="mt-3">
-              <CategoriesFilter
-                activeFilter={activeFilter}
-                onFilter={setActiveFilter}
-                data={categories ? categories : undefined}
-              />
-            </View>
+            <CategoriesFilter
+              className="mt-3"
+              activeFilter={activeFilter}
+              onFilter={setActiveFilter}
+              data={categories ? categories : undefined}
+            />
           )}
         </View>
 
