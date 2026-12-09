@@ -25,6 +25,7 @@ const FeatureFlag = Object.freeze({
   EnableVoiceCommands: 'enableVoiceCommands',
   EnableTripWeather: 'enableTripWeather',
   EnableOfflineMaps: 'enableOfflineMaps',
+  EnableIntroScreens: 'enableIntroScreens',
 });
 
 const DashboardTileId = Object.freeze({
@@ -40,6 +41,7 @@ const DashboardTileId = Object.freeze({
   UpcomingTrips: 'upcoming-trips',
   TripStats: 'trip-stats',
   TrailConditions: 'trail-conditions',
+  OfflineMaps: 'offline-maps',
   Weather: 'weather',
   GearInventory: 'gear-inventory',
   ShoppingList: 'shopping-list',
@@ -94,6 +96,7 @@ const APP_CONFIG_SOURCE = {
     [FeatureFlag.EnableVoiceCommands]: false,
     [FeatureFlag.EnableTripWeather]: false,
     [FeatureFlag.EnableOfflineMaps]: false,
+    [FeatureFlag.EnableIntroScreens]: false,
   },
   dashboard: {
     gapPrefix: GAP_PREFIX,
@@ -124,6 +127,7 @@ const APP_CONFIG_SOURCE = {
         trips: DashboardTileId.UpcomingTrips,
         tripStats: DashboardTileId.TripStats,
         trailConditions: DashboardTileId.TrailConditions,
+        offlineMaps: DashboardTileId.OfflineMaps,
         shoppingList: DashboardTileId.ShoppingList,
         sharedPacks: DashboardTileId.SharedPacks,
         packTemplates: DashboardTileId.PackTemplates,

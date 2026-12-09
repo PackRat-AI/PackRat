@@ -8,7 +8,7 @@ Before a trip, a user picks an area on the map and saves it. The app shows how m
 
 ## Choosing an area
 
-The user starts from a trip, a trail page, or the Offline maps screen. A trip or trail suggests an area that covers its route or destination with a margin around it; the user can accept it or adjust the frame. From the Offline maps screen the user pans and zooms to frame any area by hand, or picks a named region: a national park, a national forest or grassland, a state or province, or a country small enough to save whole. Forest outlines are the Forest Service administrative boundaries, which take in private inholdings; they are used only as download frames. A named region saves the map inside that region's boundary rather than a rectangle around it, so a park download does not pay for the land around it. Both paths lead to the same detail choice, size estimate and download.
+The user starts from a trip, a trail page, or the Offline maps screen, which opens from a tile on Home showing how many maps are saved, and from Settings. A trip or trail suggests an area that covers its route or destination with a margin around it; the user can accept it or adjust the frame. From the Offline maps screen the user pans and zooms to frame any area by hand, or picks a named region: a national park, a national forest or grassland, a state or province, or a country. Places too large to save whole are marked as such in the list. Forest outlines are the Forest Service administrative boundaries, which take in private inholdings; they are used only as download frames. A named region saves the map inside that region's boundary rather than a rectangle around it, so a park download does not pay for the land around it. Both paths lead to the same detail choice, size estimate and download.
 
 The user chooses how much detail to keep: **Standard** covers overview and road-level detail, **Trail detail** adds the closest zoom levels used for following a path. The estimated size updates as the frame and detail level change. An area too large to save at the chosen detail is flagged before download, with a prompt to shrink the frame or lower the detail.
 
@@ -34,13 +34,10 @@ The Offline maps screen lists each saved area with its name, size, detail level 
 
 Areas saved for a trip are marked with that trip. After a trip ends, its area stays until the user deletes it; the screen highlights areas tied to trips that have finished so they are easy to clear out.
 
-The user can set a storage limit for offline maps. A download that would exceed the limit asks the user to free space first and shows which areas would cover it.
-
 ## What the user controls
 
 - Which areas are saved, how large, and at what detail.
 - Whether downloads can use cellular data.
-- The storage limit for offline maps.
 - Renaming, updating and deleting saved areas.
 
 ## What this feature does not do

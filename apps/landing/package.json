@@ -1,6 +1,6 @@
 {
   "name": "packrat-landing-app",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "private": true,
   "scripts": {
     "build": "bun run generate-og-images && next build",
@@ -54,7 +54,7 @@
     "cmdk": "catalog:",
     "date-fns": "catalog:",
     "embla-carousel-react": "catalog:",
-    "framer-motion": "^14.6.0",
+    "framer-motion": "^14.13.0",
     "input-otp": "catalog:",
     "lucide-react": "catalog:",
     "next": "catalog:",
@@ -75,7 +75,7 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "cheerio": "^1.0.0",
-    "open-graph-scraper": "^6.12.0",
+    "open-graph-scraper": "^6.13.0",
     "postcss": "catalog:",
     "postcss-import": "catalog:",
     "tailwindcss": "catalog:",

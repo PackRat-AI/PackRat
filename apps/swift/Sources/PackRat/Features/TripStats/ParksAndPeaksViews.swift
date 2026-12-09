@@ -37,7 +37,8 @@ struct ParksCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
+        // No `.accessibilityElement(children: .combine)`: on a Mac it shrinks the
+        // link's click area to the card's text. The link is one element already.
         .accessibilityLabel("National Parks, \(visited.count) of \(NationalParks.count) visited")
         .accessibilityIdentifier("trip_stats_parks_card")
     }
@@ -371,6 +372,7 @@ private struct DatedEntrySheet: View {
                     DatePicker(dateLabel, selection: $date, in: ...Date.now, displayedComponents: .date)
                 }
             }
+            .packRatFormStyle()
             .navigationTitle(title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -557,6 +559,7 @@ private struct PastSummitEditor: View {
                     }
                 }
             }
+            .packRatFormStyle()
             .navigationTitle("Add a Past Summit")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

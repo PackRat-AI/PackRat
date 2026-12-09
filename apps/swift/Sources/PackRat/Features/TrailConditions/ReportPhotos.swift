@@ -105,7 +105,7 @@ struct ReportPhotoPickerSection: View {
                         thumbnail(photo)
                     }
                     if isImporting {
-                        ProgressView()
+                        ProgressView().inlineSpinnerSize()
                             .frame(width: 88, height: 88)
                             .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }

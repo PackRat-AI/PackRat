@@ -459,7 +459,7 @@ private struct GuideRows: View {
         }
 
         if pager.isLoadingMore {
-            ProgressView()
+            ProgressView().inlineSpinnerSize()
                 .frame(maxWidth: .infinity)
                 .listRowSeparator(.hidden)
         } else if pager.loadMoreFailed {

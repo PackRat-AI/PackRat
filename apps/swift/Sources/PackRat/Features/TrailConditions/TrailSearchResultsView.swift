@@ -71,7 +71,7 @@ struct TrailSearchResultsView: View {
             if trails.isEmpty && places.isEmpty && !trailsFailed {
                 if isLoading {
                     HStack(spacing: 10) {
-                        ProgressView()
+                        ProgressView().inlineSpinnerSize()
                         Text("Searching…").foregroundStyle(.secondary)
                     }
                 } else {
@@ -201,7 +201,7 @@ struct TrailsNearPlaceView: View {
                 }
             } else {
                 HStack(spacing: 10) {
-                    ProgressView()
+                    ProgressView().inlineSpinnerSize()
                     Text("Finding trails…").foregroundStyle(.secondary)
                 }
             }

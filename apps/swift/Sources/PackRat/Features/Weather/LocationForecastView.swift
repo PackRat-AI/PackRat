@@ -51,9 +51,9 @@ struct LocationForecastView: View {
                     if !activeAlerts.isEmpty {
                         ForecastAlertSection(
                             alerts: activeAlerts,
-                            showsWatchCallToAction: AppFeatureFlags.enableWeatherMonitoring
+                            showsWatchCallToAction: WeatherViewModel.isMonitoringEnabled
                                 && !viewModel.isSelectedLocationWatched,
-                            isWatched: AppFeatureFlags.enableWeatherMonitoring
+                            isWatched: WeatherViewModel.isMonitoringEnabled
                                 && viewModel.isSelectedLocationWatched,
                             isUpdatingWatch: viewModel.isUpdatingWatchForSelectedLocation,
                             onWatch: { Task { await viewModel.toggleWatchForSelectedLocation() } }
@@ -90,6 +90,7 @@ struct LocationForecastView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
+                .readableWidth()
             }
         }
         .navigationTitle("")
@@ -121,7 +122,7 @@ struct LocationForecastView: View {
             // saved. Watching a place absent from your list is a subscription
             // with no home, so the nav bar offers one thing at a time: add
             // first, then watch.
-            if AppFeatureFlags.enableWeatherMonitoring && isSaved {
+            if WeatherViewModel.isMonitoringEnabled && isSaved {
                 ToolbarItem(placement: watchToolbarPlacement) {
                     Button {
                         Task { await viewModel.toggleWatchForSelectedLocation() }
@@ -131,7 +132,7 @@ struct LocationForecastView: View {
                         // simply unresponsive, so the tap gets repeated.
                         if viewModel.isUpdatingWatchForSelectedLocation {
                             ProgressView()
-                                .controlSize(.small)
+                                .toolbarSpinnerSize()
                                 .tint(.white)
                         } else {
                             Label(
@@ -159,6 +160,17 @@ struct LocationForecastView: View {
         .task {
             if viewModel.selectedLocation?.id != location.id {
                 await viewModel.selectLocation(location, clearingSearch: !openedFromSearch)
+            } else {
+                // The Mac rebuilds this screen as it is pushed, cancelling the
+                // first load after the location is already selected. Let that
+                // load unwind, then load again if it left nothing behind.
+                while viewModel.isLoadingForecast {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    if Task.isCancelled { return }
+                }
+                if viewModel.forecast == nil, viewModel.forecastError == nil {
+                    await viewModel.loadForecast(for: location)
+                }
             }
             // Opening the forecast is the moment the alert has actually been
             // put in front of the user, so it stops counting as new — for the
@@ -177,6 +189,7 @@ struct LocationForecastView: View {
             viewModel.pendingAlertDeepLinkLocationId = nil
         }
         .animation(.spring(duration: 0.3), value: viewModel.watchStatusMessage)
+        .notificationsOffAlert(isPresented: $viewModel.showingNotificationsOff, message: "Turn them on in Settings to get weather alerts for the places you watch.")
     }
 
     private var isSaved: Bool {

@@ -172,6 +172,7 @@ struct SpeciesDetailView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
+            .readableWidth()
         }
         .navigationTitle(result.species.commonName)
     }

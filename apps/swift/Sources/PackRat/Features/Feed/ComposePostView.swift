@@ -91,7 +91,7 @@ struct ComposePostView: View {
                         if phase == .editing {
                             Text("Post").fontWeight(.semibold)
                         } else {
-                            ProgressView().controlSize(.small)
+                            ProgressView().toolbarSpinnerSize()
                         }
                     }
                     .accessibilityLabel("Post")
@@ -204,7 +204,7 @@ struct ComposePostView: View {
                         }
                     }
                     if isImporting {
-                        ProgressView()
+                        ProgressView().inlineSpinnerSize()
                             .frame(width: 88, height: 88)
                             .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }

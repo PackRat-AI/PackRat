@@ -68,7 +68,16 @@ struct PackTemplatesListView: View {
     private var templateList: some View {
         List(selection: $selectedId) {
             if viewModel.searchText.isEmpty {
-                if !viewModel.officialTemplates.isEmpty {
+                // The split layouts list every official template in this
+                // column. The shelf's "see all" page would push into the
+                // detail column and cover whatever template is selected next.
+                if !isCompact && !viewModel.officialTemplates.isEmpty {
+                    Section {
+                        ForEach(viewModel.officialTemplates) { t in templateRow(t) }
+                    } header: {
+                        sectionHeader("Official")
+                    }
+                } else if !viewModel.officialTemplates.isEmpty {
                     Section {
                         FeaturedTemplatesShelf(
                             templates: viewModel.officialTemplates,
@@ -444,23 +453,14 @@ struct PackTemplateDetailView: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.weightUnit) private var weightUnit
-    @Environment(AppState.self) private var appState
     @State private var showingApplySheet = false
     @State private var showingEditTemplate = false
     @State private var showingAddItem = false
     @State private var editingItem: PackTemplateItem?
-    /// The pack a template was just applied to, pushed onto this stack on
-    /// iPhone so the result is the confirmation (no toast).
+    /// The pack a template was just applied to, pushed onto this stack so
+    /// the result is the confirmation (no toast).
     @State private var appliedPackId: String?
     @State private var applyCount = 0
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    private var isCompact: Bool {
-        horizontalSizeClass == .compact && UIDevice.current.userInterfaceIdiom == .phone
-    }
-    #else
-    private var isCompact: Bool { false }
-    #endif
 
     // Reactive: reads from viewModel so updates propagate live
     private var currentTemplate: PackTemplate {
@@ -518,6 +518,7 @@ struct PackTemplateDetailView: View {
                 }
             }
             .padding(.bottom)
+            .readableWidth()
         }
         .navigationTitle(currentTemplate.name)
         .toolbar { toolbarContent }
@@ -546,16 +547,11 @@ struct PackTemplateDetailView: View {
         .task { if packsVM.packs.isEmpty { await packsVM.load(context: modelContext) } }
     }
 
-    /// Lands the user in the pack they just filled. iPhone pushes it onto the
-    /// templates stack (Back returns here); the split layouts select it in the
-    /// Packs column, the same way choosing it from the sidebar would.
+    /// Lands the user in the pack they just filled by pushing it onto this
+    /// template's stack, so Back returns to the template and the Templates
+    /// list keeps its place (switching to the Packs section lost it).
     private func openPack(_ pack: Pack) {
-        if isCompact {
-            appliedPackId = pack.id
-        } else {
-            appState.selectedPackId = pack.id
-            appState.navItem = .packs
-        }
+        appliedPackId = pack.id
     }
 
     @ToolbarContentBuilder
@@ -739,7 +735,7 @@ private struct ApplyTemplateSheet: View {
                 }
                 Spacer()
                 if applyingPackId == pack.id {
-                    ProgressView()
+                    ProgressView().inlineSpinnerSize()
                 }
             }
             .contentShape(Rectangle())
@@ -815,6 +811,7 @@ private struct NewPackFromTemplateForm: View {
                 Text("Starts with the \(template.itemCount) items from \u{201C}\(template.name)\u{201D}. You can change them anytime.")
             }
         }
+        .packRatFormStyle()
         .navigationTitle("New Pack")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -823,7 +820,7 @@ private struct NewPackFromTemplateForm: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 if isCreating {
-                    ProgressView()
+                    ProgressView().toolbarSpinnerSize()
                 } else {
                     Button("Create") { Task { await create() } }
                         .disabled(trimmed.isEmpty)
