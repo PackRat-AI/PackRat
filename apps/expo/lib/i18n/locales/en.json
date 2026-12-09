@@ -1667,6 +1667,8 @@
     "syncDeviceOnly": "Saved on this device only",
     "syncSignInNeeded": "Sign in to save your changes",
     "syncUpToDateBody": "Your packs and trips are saved to your account.",
+    "syncUpToDateAtBody": "Your packs and trips were saved to your account at {{time}}.",
+    "syncFailed": "Couldn't sync. Check your connection and try again.",
     "syncSavingBody": "Your latest changes are on their way to your account.",
     "syncOfflineBody": "Your changes are kept on this phone and saved to your account when you're back online.",
     "syncDeviceOnlyBody": "Create an account to keep your packs and trips on every device.",

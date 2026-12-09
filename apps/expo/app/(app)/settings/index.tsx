@@ -78,7 +78,7 @@ export default function SettingsScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
         <SubscriptionSection notify={notify} />
-        <SyncSection />
+        <SyncSection notify={notify} />
         <UnitsSection />
         <NotificationsSection />
         <SafetySection />
@@ -170,16 +170,32 @@ const SYNC_ICON: Record<SyncStatus, string> = Object.freeze({
   signInNeeded: 'account-alert-outline',
 } as const);
 
-function SyncSection() {
+/** "3:42 PM" in the hiker's locale. */
+function formatSyncTime(epochMs: number): string {
+  return new Date(epochMs).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+function SyncSection({ notify }: { notify: Notify }) {
   const { t } = useTranslation();
   const router = useRouter();
   const pathname = usePathname();
-  const { status, canSync, isSyncingNow, syncNow } = useSyncStatus();
+  const { status, canSync, isSyncingNow, lastSyncedAt, syncNow } = useSyncStatus();
+
+  const runSyncNow = async () => {
+    const result = await syncNow();
+    if (result === 'failed') notify(t('settings.syncFailed'));
+  };
 
   const copy = (() => {
     switch (status) {
       case 'upToDate':
-        return { title: t('settings.syncUpToDate'), body: t('settings.syncUpToDateBody') };
+        return {
+          title: t('settings.syncUpToDate'),
+          body:
+            lastSyncedAt == null
+              ? t('settings.syncUpToDateBody')
+              : t('settings.syncUpToDateAtBody', { time: formatSyncTime(lastSyncedAt) }),
+        };
       case 'saving':
         return { title: t('settings.syncSaving'), body: t('settings.syncSavingBody') };
       case 'offline':
@@ -219,7 +235,7 @@ function SyncSection() {
         label={t('settings.syncNow')}
         disabled={!canSync}
         testID={testIds.settings.syncNowBtn}
-        onPress={() => void syncNow()}
+        onPress={() => void runSyncNow()}
       />
     );
   })();

@@ -34,3 +34,25 @@ export function resolveSyncStatus({
 export function canSyncNow(status: SyncStatus): boolean {
   return status === 'saving' || status === 'upToDate';
 }
+
+/** The parts of a Legend sync state that say whether a fetch or save is still running. */
+export interface SyncActivity {
+  isGetting?: boolean;
+  isSetting?: boolean;
+  numPendingGets?: number;
+  numPendingSets?: number;
+}
+
+/**
+ * True once no store is fetching or saving. Legend's `sync()` resolves as soon as it has started
+ * the fetch, not when it lands, so Sync now waits on this instead.
+ */
+export function isSyncSettled(states: readonly SyncActivity[]): boolean {
+  return states.every(
+    (state) =>
+      state.isGetting !== true &&
+      state.isSetting !== true &&
+      (state.numPendingGets ?? 0) <= 0 &&
+      (state.numPendingSets ?? 0) <= 0,
+  );
+}

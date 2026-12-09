@@ -12,7 +12,7 @@ Shows the hiker's plan, Free or Pro. Free shows Upgrade, which opens the paywall
 
 ## Sync
 
-Shows whether the hiker's packs and trips are up to date with their account: Up to date, Saving changes, No connection, or Saved on this device only for a guest. Sync now saves and fetches straight away.
+Shows whether the hiker's packs and trips are up to date with their account: Up to date, Saving changes, No connection, or Saved on this device only for a guest. Sync now saves and fetches straight away: the row reads Saving changes until every fetch has landed, then Up to date with the time it finished, or a snackbar says it couldn't sync.
 
 ## Units
 

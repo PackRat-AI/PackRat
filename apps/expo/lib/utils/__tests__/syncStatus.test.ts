@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canSyncNow, resolveSyncStatus } from '../syncStatus';
+import { canSyncNow, isSyncSettled, resolveSyncStatus } from '../syncStatus';
 
 const base = {
   isAuthenticated: true,
@@ -49,5 +49,27 @@ describe('canSyncNow', () => {
     expect(canSyncNow('offline')).toBe(false);
     expect(canSyncNow('signInNeeded')).toBe(false);
     expect(canSyncNow('deviceOnly')).toBe(false);
+  });
+});
+
+describe('isSyncSettled', () => {
+  const idle = { isGetting: false, isSetting: false, numPendingGets: 0, numPendingSets: 0 };
+
+  it('is settled when every store is idle', () => {
+    expect(isSyncSettled([idle, idle])).toBe(true);
+  });
+
+  it('treats a store that has never synced as idle', () => {
+    expect(isSyncSettled([{}])).toBe(true);
+  });
+
+  it('waits while any store is still fetching', () => {
+    expect(isSyncSettled([idle, { ...idle, isGetting: true }])).toBe(false);
+    expect(isSyncSettled([idle, { ...idle, numPendingGets: 1 }])).toBe(false);
+  });
+
+  it('waits while any store is still saving', () => {
+    expect(isSyncSettled([{ ...idle, isSetting: true }, idle])).toBe(false);
+    expect(isSyncSettled([{ ...idle, numPendingSets: 2 }])).toBe(false);
   });
 });
