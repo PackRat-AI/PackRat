@@ -29,7 +29,7 @@ function isErrorCode(value: unknown): value is SharedPackErrorCode {
   return isString(value) && (SHARED_PACK_ERROR_CODES as readonly string[]).includes(value);
 }
 
-function readField(value: unknown, key: string): unknown {
+function readField({ value, key }: { value: unknown; key: string }): unknown {
   if (!isObject(value)) return undefined;
   return value[key];
 }
@@ -40,8 +40,10 @@ export function toSharedPackRequestError(error: {
   value: unknown;
 }): SharedPackRequestError {
   const status = isNumber(error.status) ? error.status : 0;
-  const code = readField(error.value, 'code');
-  const apiMessage = readField(error.value, 'error') ?? readField(error.value, 'message');
+  const code = readField({ value: error.value, key: 'code' });
+  const apiMessage =
+    readField({ value: error.value, key: 'error' }) ??
+    readField({ value: error.value, key: 'message' });
   return new SharedPackRequestError({
     status,
     code: isErrorCode(code) ? code : null,

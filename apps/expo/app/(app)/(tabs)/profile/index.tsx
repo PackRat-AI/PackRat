@@ -78,7 +78,7 @@ function Profile() {
     }, [notice, setNotice, t]),
   );
 
-  const memberSince = formatMemberSince(user?.createdAt);
+  const memberSince = formatMemberSince({ createdAt: user?.createdAt });
 
   return (
     <>

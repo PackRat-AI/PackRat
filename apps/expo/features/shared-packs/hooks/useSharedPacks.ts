@@ -9,7 +9,7 @@ import { sharedPacksRequest } from './request';
 import { useSharedPacksAvailable } from './useSharedPacksAvailable';
 
 /** Refusals never get better on retry; network and server failures might. */
-function retryUnlessRefused(failureCount: number, error: unknown) {
+function retryUnlessRefused({ failureCount, error }: { failureCount: number; error: unknown }) {
   if (isEarlyAccessError(error) || isNotMemberError(error)) return false;
   return failureCount < 2;
 }
@@ -26,7 +26,7 @@ export function useSharedPacksList(scope: SharedPacksScope) {
         request: () => apiClient['shared-packs'].get({ query: { scope } }),
       }),
     enabled: canQuery,
-    retry: retryUnlessRefused,
+    retry: (failureCount, error) => retryUnlessRefused({ failureCount, error }),
   });
 }
 
@@ -41,7 +41,7 @@ export function useMyPackInvites() {
         request: () => apiClient['shared-packs'].invites.get(),
       }),
     enabled: canQuery,
-    retry: retryUnlessRefused,
+    retry: (failureCount, error) => retryUnlessRefused({ failureCount, error }),
   });
 }
 
@@ -76,7 +76,10 @@ export function useAnswerPackInvite() {
       await queryClient.cancelQueries({ queryKey: sharedPacksKeys.invites });
       const previous = queryClient.getQueryData<MyPackInvite[]>(sharedPacksKeys.invites);
       if (previous) {
-        queryClient.setQueryData(sharedPacksKeys.invites, withoutMyInvite(previous, inviteId));
+        queryClient.setQueryData(
+          sharedPacksKeys.invites,
+          withoutMyInvite({ invites: previous, inviteId }),
+        );
       }
       return { previous };
     },

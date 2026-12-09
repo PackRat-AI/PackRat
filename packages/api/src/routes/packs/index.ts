@@ -722,7 +722,9 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
         let weatherContext = '';
         if (destination) {
           try {
-            const weatherResult = await weatherService.getWeatherForLocation(destination);
+            const weatherResult = await weatherService.getWeatherForLocation({
+              location: destination,
+            });
             weatherContext = `Current weather in ${destination}: ${safeJsonStringify(weatherResult)}`;
           } catch (error) {
             console.warn('Weather lookup failed:', error);

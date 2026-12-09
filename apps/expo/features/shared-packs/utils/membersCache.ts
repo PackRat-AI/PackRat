@@ -11,10 +11,15 @@ import type {
  * change shows the moment it is made. Each returns new data and never mutates its input.
  */
 
-export function withMemberRole(
-  data: PackMembersResponse,
-  { userId, role }: { userId: string; role: PackMemberRole },
-): PackMembersResponse {
+export function withMemberRole({
+  data,
+  userId,
+  role,
+}: {
+  data: PackMembersResponse;
+  userId: string;
+  role: PackMemberRole;
+}): PackMembersResponse {
   return {
     ...data,
     members: data.members.map((member) =>
@@ -23,14 +28,23 @@ export function withMemberRole(
   };
 }
 
-export function withoutMember(data: PackMembersResponse, userId: string): PackMembersResponse {
+export function withoutMember({
+  data,
+  userId,
+}: {
+  data: PackMembersResponse;
+  userId: string;
+}): PackMembersResponse {
   return { ...data, members: data.members.filter((member) => member.userId !== userId) };
 }
 
-export function withoutPendingInvite(
-  data: PackMembersResponse,
-  inviteId: string,
-): PackMembersResponse {
+export function withoutPendingInvite({
+  data,
+  inviteId,
+}: {
+  data: PackMembersResponse;
+  inviteId: string;
+}): PackMembersResponse {
   return {
     ...data,
     pendingInvites: data.pendingInvites.filter((invite) => invite.id !== inviteId),
@@ -38,10 +52,13 @@ export function withoutPendingInvite(
 }
 
 /** Adds a pending invite, replacing any already waiting for the same address. */
-export function withPendingInvite(
-  data: PackMembersResponse,
-  invite: PendingPackInvite,
-): PackMembersResponse {
+export function withPendingInvite({
+  data,
+  invite,
+}: {
+  data: PackMembersResponse;
+  invite: PendingPackInvite;
+}): PackMembersResponse {
   return {
     ...data,
     pendingInvites: [
@@ -51,10 +68,13 @@ export function withPendingInvite(
   };
 }
 
-export function withEditorsCanInvite(
-  data: PackMembersResponse,
-  editorsCanInvite: boolean,
-): PackMembersResponse {
+export function withEditorsCanInvite({
+  data,
+  editorsCanInvite,
+}: {
+  data: PackMembersResponse;
+  editorsCanInvite: boolean;
+}): PackMembersResponse {
   return { ...data, editorsCanInvite };
 }
 
@@ -62,10 +82,13 @@ export function withEditorsCanInvite(
  * A created or reset link. The server issues a new URL, so until it answers the link keeps the
  * old URL (or none) and callers hold Copy and Send.
  */
-export function withInviteLinkRole(
-  data: PackMembersResponse,
-  role: PackMemberRole,
-): PackMembersResponse {
+export function withInviteLinkRole({
+  data,
+  role,
+}: {
+  data: PackMembersResponse;
+  role: PackMemberRole;
+}): PackMembersResponse {
   return { ...data, inviteLink: { url: data.inviteLink?.url ?? '', role } };
 }
 
@@ -78,16 +101,22 @@ export function unshared(data: PackMembersResponse): PackMembersResponse {
   return { ...data, members: [], pendingInvites: [], inviteLink: null };
 }
 
-export function withoutSharedPack<T extends Pick<SharedPackCard, 'id'>>(
-  packs: readonly T[],
-  packId: string,
-): T[] {
+export function withoutSharedPack<T extends Pick<SharedPackCard, 'id'>>({
+  packs,
+  packId,
+}: {
+  packs: readonly T[];
+  packId: string;
+}): T[] {
   return packs.filter((pack) => pack.id !== packId);
 }
 
-export function withoutMyInvite<T extends Pick<MyPackInvite, 'id'>>(
-  invites: readonly T[],
-  inviteId: string,
-): T[] {
+export function withoutMyInvite<T extends Pick<MyPackInvite, 'id'>>({
+  invites,
+  inviteId,
+}: {
+  invites: readonly T[];
+  inviteId: string;
+}): T[] {
   return invites.filter((invite) => invite.id !== inviteId);
 }

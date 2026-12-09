@@ -124,7 +124,7 @@ async function loadPerson(id: string): Promise<UserForPerson | null> {
   return (await loadPeople([id])).get(id) ?? null;
 }
 
-const nameFrom = (people: Map<string, UserForPerson>, id: string) => {
+const nameFrom = ({ people, id }: { people: Map<string, UserForPerson>; id: string }) => {
   const person = people.get(id);
   return person ? displayNameOf(person) : FALLBACK_NAME;
 };
@@ -223,7 +223,10 @@ export function buildSharedPackCards({
         weightUnit: 'g' as const,
         updatedAt: row.updatedAt.toISOString(),
         lastChangedBy: row.lastChangedByUserId
-          ? { userId: row.lastChangedByUserId, name: nameFrom(people, row.lastChangedByUserId) }
+          ? {
+              userId: row.lastChangedByUserId,
+              name: nameFrom({ people, id: row.lastChangedByUserId }),
+            }
           : null,
         hasUnseenChanges: hasUnseenChanges({ ...row, userId }),
         myRole: row.myRole,

@@ -31,7 +31,10 @@ export function parseForecastDate(date: string): Date | null {
 }
 
 /** "Sat" and "Dec 13" for a forecast row, in the given locale. Falls back to the raw date. */
-export function forecastDayLabel(date: string, locale?: string): { weekday: string; date: string } {
+export function forecastDayLabel({ date, locale }: { date: string; locale?: string }): {
+  weekday: string;
+  date: string;
+} {
   const parsed = parseForecastDate(date);
   if (!parsed) return { weekday: '', date };
   return {
@@ -68,7 +71,7 @@ export function formatForecastDay({
   locale?: string;
 }) {
   return {
-    ...forecastDayLabel(day.date, locale),
+    ...forecastDayLabel({ date: day.date, locale }),
     high: displayTemperature(day.highC),
     low: displayTemperature(day.lowC),
     wind: displayWindSpeed(day.maxWindKph),

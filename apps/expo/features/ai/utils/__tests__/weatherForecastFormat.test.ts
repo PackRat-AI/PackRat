@@ -36,11 +36,17 @@ describe('parseForecastDate', () => {
 
 describe('forecastDayLabel', () => {
   it('gives a short weekday and month-day', () => {
-    expect(forecastDayLabel('2026-12-12', 'en-US')).toEqual({ weekday: 'Sat', date: 'Dec 12' });
+    expect(forecastDayLabel({ date: '2026-12-12', locale: 'en-US' })).toEqual({
+      weekday: 'Sat',
+      date: 'Dec 12',
+    });
   });
 
   it('shows the raw date when it cannot be read', () => {
-    expect(forecastDayLabel('soon', 'en-US')).toEqual({ weekday: '', date: 'soon' });
+    expect(forecastDayLabel({ date: 'soon', locale: 'en-US' })).toEqual({
+      weekday: '',
+      date: 'soon',
+    });
   });
 });
 

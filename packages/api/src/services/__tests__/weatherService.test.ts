@@ -69,7 +69,7 @@ describe('WeatherService.getWeatherForLocation', () => {
   it('resolves "City, ST" through geocoding and fetches weather by coordinates', async () => {
     const fetchMock = stubOpenWeather({ 'Seattle,WA,US': [seattle] });
 
-    const result = await new WeatherService().getWeatherForLocation('Seattle, WA');
+    const result = await new WeatherService().getWeatherForLocation({ location: 'Seattle, WA' });
 
     expect(result).toEqual({
       location: 'Seattle, Washington',
@@ -89,7 +89,9 @@ describe('WeatherService.getWeatherForLocation', () => {
   it('falls back to the bare place name when the full query finds nothing', async () => {
     const fetchMock = stubOpenWeather({ Seattle: [seattle] });
 
-    const result = await new WeatherService().getWeatherForLocation('Seattle, Washington');
+    const result = await new WeatherService().getWeatherForLocation({
+      location: 'Seattle, Washington',
+    });
 
     expect(result.location).toBe('Seattle, Washington');
     expect(requestedUrls(fetchMock).map((url) => url.searchParams.get('q'))).toEqual([
@@ -102,7 +104,7 @@ describe('WeatherService.getWeatherForLocation', () => {
   it('skips geocoding for coordinates', async () => {
     const fetchMock = stubOpenWeather({});
 
-    const result = await new WeatherService().getWeatherForLocation('46.85, -121.76');
+    const result = await new WeatherService().getWeatherForLocation({ location: '46.85, -121.76' });
 
     expect(result.location).toBe('46.85, -121.76');
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -114,9 +116,9 @@ describe('WeatherService.getWeatherForLocation', () => {
   it('uses given coordinates without geocoding and keeps the given name', async () => {
     const fetchMock = stubOpenWeather({});
 
-    const result = await new WeatherService().getWeatherForLocation('Mount Rainier', {
-      lat: 46.8523,
-      lon: -121.7603,
+    const result = await new WeatherService().getWeatherForLocation({
+      location: 'Mount Rainier',
+      coordinates: { lat: 46.8523, lon: -121.7603 },
     });
 
     expect(result.location).toBe('Mount Rainier');
@@ -130,9 +132,9 @@ describe('WeatherService.getWeatherForLocation', () => {
   it('throws a not-found error when no geocoding query matches', async () => {
     stubOpenWeather({});
 
-    await expect(new WeatherService().getWeatherForLocation('Nowhere Trail')).rejects.toThrow(
-      'No weather location found for "Nowhere Trail"',
-    );
+    await expect(
+      new WeatherService().getWeatherForLocation({ location: 'Nowhere Trail' }),
+    ).rejects.toThrow('No weather location found for "Nowhere Trail"');
     expect(mocks.captureApiException).not.toHaveBeenCalled();
   });
 
@@ -142,9 +144,9 @@ describe('WeatherService.getWeatherForLocation', () => {
       vi.fn(async () => jsonResponse({ message: 'Invalid API key' }, 401)),
     );
 
-    await expect(new WeatherService().getWeatherForLocation('Seattle')).rejects.toThrow(
-      'Weather API error 401: Invalid API key (location: "Seattle")',
-    );
+    await expect(
+      new WeatherService().getWeatherForLocation({ location: 'Seattle' }),
+    ).rejects.toThrow('Weather API error 401: Invalid API key (location: "Seattle")');
     expect(mocks.captureApiException).toHaveBeenCalledWith(
       expect.objectContaining({
         operation: 'weatherService.getWeatherForLocation',
@@ -158,7 +160,7 @@ describe('summarizeForecast', () => {
   const forecast = buildStubForecast();
 
   it('maps each day to condition, highs/lows, precip and wind in both unit systems', () => {
-    const { location, days } = summarizeForecast(forecast);
+    const { location, days } = summarizeForecast({ forecast });
 
     expect(location).toEqual({
       name: 'Denver',
@@ -186,7 +188,8 @@ describe('summarizeForecast', () => {
   });
 
   it('keeps only the days inside an inclusive date range', () => {
-    const { days } = summarizeForecast(forecast, {
+    const { days } = summarizeForecast({
+      forecast,
       startDate: '2026-07-18',
       endDate: '2026-07-19',
     });

@@ -109,7 +109,10 @@ export async function createTools(userId: string) {
       inputSchema: z.object(weatherPlaceInput),
       execute: async ({ location, lat, lon }) => {
         try {
-          const weatherData = await weatherService.getWeatherForLocation(location, { lat, lon });
+          const weatherData = await weatherService.getWeatherForLocation({
+            location,
+            coordinates: { lat, lon },
+          });
           return {
             success: true,
             data: {

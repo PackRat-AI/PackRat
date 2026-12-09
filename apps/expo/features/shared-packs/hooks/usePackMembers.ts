@@ -66,14 +66,17 @@ export function usePackMemberActions(packId: string) {
 
   /** onMutate/onError/onSettled for a change that can be shown before the server confirms it. */
   const optimistic = <TVariables>(
-    update: (data: PackMembersResponse, variables: TVariables) => PackMembersResponse,
+    update: (args: { data: PackMembersResponse; variables: TVariables }) => PackMembersResponse,
   ) => ({
     mutationKey,
     onMutate: async (variables: TVariables): Promise<MembersSnapshot> => {
       await queryClient.cancelQueries({ queryKey: membersKey });
       const previous = queryClient.getQueryData<PackMembersResponse>(membersKey);
       if (previous) {
-        queryClient.setQueryData<PackMembersResponse>(membersKey, update(previous, variables));
+        queryClient.setQueryData<PackMembersResponse>(
+          membersKey,
+          update({ data: previous, variables }),
+        );
       }
       return { previous };
     },
@@ -99,11 +102,14 @@ export function usePackMemberActions(packId: string) {
       if (current) {
         queryClient.setQueryData<PackMembersResponse>(
           membersKey,
-          withPendingInvite(current, {
-            id: created.id,
-            email: created.email,
-            role: created.role,
-            createdAt: created.createdAt,
+          withPendingInvite({
+            data: current,
+            invite: {
+              id: created.id,
+              email: created.email,
+              role: created.role,
+              createdAt: created.createdAt,
+            },
           }),
         );
       }
@@ -112,7 +118,9 @@ export function usePackMemberActions(packId: string) {
   });
 
   const cancelInvite = useMutation({
-    ...optimistic<string>(withoutPendingInvite),
+    ...optimistic<string>(({ data, variables }) =>
+      withoutPendingInvite({ data, inviteId: variables }),
+    ),
     mutationFn: (inviteId: string) =>
       sharedPacksRequest({
         action: 'cancelInvite',
@@ -122,7 +130,9 @@ export function usePackMemberActions(packId: string) {
   });
 
   const changeRole = useMutation({
-    ...optimistic<{ userId: string; role: PackMemberRole }>(withMemberRole),
+    ...optimistic<{ userId: string; role: PackMemberRole }>(({ data, variables }) =>
+      withMemberRole({ data, ...variables }),
+    ),
     mutationFn: ({ userId, role }: { userId: string; role: PackMemberRole }) =>
       sharedPacksRequest({
         action: 'updateMemberRole',
@@ -133,7 +143,7 @@ export function usePackMemberActions(packId: string) {
 
   /** The owner removes someone else. Leaving is `leave`. */
   const removeMember = useMutation({
-    ...optimistic<string>(withoutMember),
+    ...optimistic<string>(({ data, variables }) => withoutMember({ data, userId: variables })),
     mutationFn: (userId: string) =>
       sharedPacksRequest({
         action: 'removeMember',
@@ -156,7 +166,7 @@ export function usePackMemberActions(packId: string) {
     onSuccess: async () => {
       await queryClient.cancelQueries({ queryKey: sharedPacksKeys.list('with-me') });
       queryClient.setQueryData<SharedPackCard[]>(sharedPacksKeys.list('with-me'), (packs) =>
-        packs ? withoutSharedPack(packs, packId) : packs,
+        packs ? withoutSharedPack({ packs, packId }) : packs,
       );
       await queryClient.cancelQueries({ queryKey: membersKey });
       queryClient.removeQueries({ queryKey: membersKey });
@@ -166,7 +176,9 @@ export function usePackMemberActions(packId: string) {
 
   /** Creates the invite link, changes its role, or resets it: each call issues a new link. */
   const setInviteLink = useMutation({
-    ...optimistic<PackMemberRole>(withInviteLinkRole),
+    ...optimistic<PackMemberRole>(({ data, variables }) =>
+      withInviteLinkRole({ data, role: variables }),
+    ),
     mutationFn: (role: PackMemberRole) =>
       sharedPacksRequest({
         action: 'resetInviteLink',
@@ -176,7 +188,7 @@ export function usePackMemberActions(packId: string) {
   });
 
   const disableInviteLink = useMutation({
-    ...optimistic<void>(withoutInviteLink),
+    ...optimistic<void>(({ data }) => withoutInviteLink(data)),
     mutationFn: () =>
       sharedPacksRequest({
         action: 'disableInviteLink',
@@ -186,7 +198,9 @@ export function usePackMemberActions(packId: string) {
   });
 
   const setEditorsCanInvite = useMutation({
-    ...optimistic<boolean>(withEditorsCanInvite),
+    ...optimistic<boolean>(({ data, variables }) =>
+      withEditorsCanInvite({ data, editorsCanInvite: variables }),
+    ),
     mutationFn: (editorsCanInvite: boolean) =>
       sharedPacksRequest({
         action: 'updateSharingSettings',
@@ -196,7 +210,7 @@ export function usePackMemberActions(packId: string) {
   });
 
   const stopSharing = useMutation({
-    ...optimistic<void>(unshared),
+    ...optimistic<void>(({ data }) => unshared(data)),
     mutationFn: () =>
       sharedPacksRequest({
         action: 'stopSharing',
