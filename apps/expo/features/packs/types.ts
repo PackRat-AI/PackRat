@@ -24,7 +24,8 @@ export interface PackItem {
   catalogItem?: CatalogItem | null;
   /** The owned Gear Inventory item this entry is, when it is linked. */
   gearItemId?: string | null;
-  userId?: number;
+  /** Who added the item; in a shared pack this may be any member. */
+  userId?: string | null;
   deleted: boolean;
   isAIGenerated: boolean;
   createdAt?: Date | string;

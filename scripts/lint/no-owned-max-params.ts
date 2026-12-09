@@ -115,6 +115,7 @@ const EXTERNAL_CALLBACK_NAMES = new Set([
   'onSuccess',
   'orderBy',
   'renderItem',
+  'retry', // TanStack Query retry — (failureCount, error) is fixed by the library
   'set',
   'setItem',
   'webpack',

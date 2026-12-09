@@ -6,10 +6,10 @@ appId: ${APP_ID}
 - runFlow:
     when:
       visible:
-        text: "Sync in progress"
+        text: "Changes still saving"
     commands:
       - tapOn:
-          text: "LOG OUT|PROCEED"
+          text: "SIGN OUT ANYWAY|Sign out anyway"
       - waitForAnimationToEnd
 
 - runFlow:
@@ -40,27 +40,38 @@ appId: ${APP_ID}
     commands:
       - scrollUntilVisible:
           element:
-            text: "Log Out"
+            id: "sign-out-button"
           direction: DOWN
 
-# Tap Log Out
+# Tap Sign out
 - runFlow:
     when:
       visible:
-        text: "Log Out"
+        id: "sign-out-button"
     commands:
       - tapOn:
-          text: "Log Out"
+          id: "sign-out-button"
+
+- waitForAnimationToEnd
+
+# Confirm the plain sign-out dialog when nothing is still saving
+- runFlow:
+    when:
+      visible:
+        text: "Sign out?"
+    commands:
+      - tapOn:
+          text: "SIGN OUT|Sign out"
 
 - waitForAnimationToEnd
 
 - runFlow:
     when:
       visible:
-        text: "Sync in progress"
+        text: "Changes still saving"
     commands:
       - tapOn:
-          text: "LOG OUT|PROCEED"
+          text: "SIGN OUT ANYWAY|Sign out anyway"
 
 - waitForAnimationToEnd
 

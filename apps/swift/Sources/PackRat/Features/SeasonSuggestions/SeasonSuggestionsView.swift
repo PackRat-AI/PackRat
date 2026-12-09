@@ -163,6 +163,8 @@ struct SeasonSuggestionsView: View {
         .packRatFormStyle()
         #if os(iOS)
         .listStyle(.insetGrouped)
+        #else
+        .readableWidth(760)
         #endif
     }
 
@@ -200,7 +202,7 @@ struct SeasonSuggestionsView: View {
         #if os(iOS)
         .listStyle(.insetGrouped)
         #else
-        .listStyle(.inset)
+        .macReadableList()
         #endif
     }
 }
@@ -262,6 +264,23 @@ private struct SeasonSuggestionRow: View {
     let isCreated: Bool
 
     var body: some View {
+        #if os(macOS)
+        // A Mac list draws no disclosure indicator for a NavigationLink.
+        HStack(spacing: 12) {
+            summary
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
+        #else
+        summary
+        #endif
+    }
+
+    private var summary: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(suggestion.name)
@@ -365,7 +384,7 @@ struct SeasonSuggestionDetailView: View {
         .listStyle(.insetGrouped)
         .navigationBarTitleDisplayMode(.large)
         #else
-        .listStyle(.inset)
+        .macReadableList()
         #endif
         .navigationTitle(suggestion.name)
         .accessibilityIdentifier("season_suggestion_detail")
@@ -418,6 +437,9 @@ struct SeasonSuggestionDetailView: View {
         .controlSize(.large)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+        #if os(macOS)
+        .readableWidth(760)
+        #endif
         .background(.bar)
     }
 

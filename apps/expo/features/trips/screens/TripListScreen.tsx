@@ -1,7 +1,8 @@
+import { makeEnumGuard } from '@packrat/guards';
 import { getAppBarOptions } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
+import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { SearchOverlay } from '@packrat/ui/src/search-overlay';
-import { SegmentedControl } from '@packrat/ui/src/segmented-control';
 import { AndroidTabBarInsetFix } from 'expo-app/components/AndroidTabBarInsetFix';
 import { Icon } from 'expo-app/components/Icon';
 import { useUnreadTripIds } from 'expo-app/features/trail-conditions/hooks/useTrailReportAlerts';
@@ -18,8 +19,22 @@ import { useTrips, useUnreadTripWeatherAlerts } from '../hooks';
 import type { Trip } from '../types';
 import { splitTripsByTiming } from '../utils/tripDateUtils';
 
-/** The Trips app bar: Trip Stats and Trail Conditions when they are open, then New Trip. */
-function TripsHeaderActions() {
+const TIMING_FILTERS = Object.freeze(['all', 'upcoming', 'past'] as const);
+type TimingFilter = (typeof TIMING_FILTERS)[number];
+const isTimingFilter = makeEnumGuard(TIMING_FILTERS);
+
+/**
+ * The Trips app bar: Trip Stats and Trail Conditions when they are open, a filter menu, then New
+ * Trip. The filter replaces an Upcoming / Past switch, the way Calendar and Gmail filter from the
+ * bar and show everything by default.
+ */
+function TripsHeaderActions({
+  filter,
+  onFilterChange,
+}: {
+  filter: TimingFilter;
+  onFilterChange: (filter: TimingFilter) => void;
+}) {
   const { colors } = useColorScheme();
   const { t } = useTranslation();
   const enableTripStats = useFeatureFlag('enableTripStats');
@@ -52,6 +67,35 @@ function TripsHeaderActions() {
           </Pressable>
         </Link>
       ) : null}
+      <DropdownMenu
+        items={TIMING_FILTERS.map((value) =>
+          createDropdownItem({
+            actionKey: value,
+            title:
+              value === 'all'
+                ? t('trips.allTrips')
+                : value === 'upcoming'
+                  ? t('trips.upcoming')
+                  : t('trips.past'),
+            state: { checked: filter === value },
+          }),
+        )}
+        onItemPress={(item) => {
+          if (isTimingFilter(item.actionKey)) onFilterChange(item.actionKey);
+        }}
+      >
+        <View
+          testID={testIds.trips.filterBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t('trips.filterTrips')}
+          className="mx-2"
+        >
+          <Icon
+            name={filter === 'all' ? 'filter-variant' : 'filter-variant-plus'}
+            color={filter === 'all' ? colors.foreground : colors.primary}
+          />
+        </View>
+      </DropdownMenu>
       <Link href="/trip/new" asChild>
         <Pressable
           testID={testIds.trips.createBtn}
@@ -74,9 +118,11 @@ export function TripsListScreen() {
   const unreadTripIds = useUnreadTripIds();
   const unreadWeatherTripIds = useUnreadTripWeatherAlerts();
   const [searchValue, setSearchValue] = useState('');
-  const [timing, setTiming] = useState<'upcoming' | 'past'>('upcoming');
+  const [timing, setTiming] = useState<TimingFilter>('all');
   const { upcoming, past } = useMemo(() => splitTripsByTiming({ trips }), [trips]);
-  const visibleTrips = timing === 'upcoming' ? upcoming : past;
+  // Everything by default: the next trip first, then trips already done, most recent first.
+  const visibleTrips =
+    timing === 'upcoming' ? upcoming : timing === 'past' ? past : [...upcoming, ...past];
 
   const filteredTrips = useMemo(() => {
     const trimmed = searchValue.trim();
@@ -195,14 +241,16 @@ export function TripsListScreen() {
           ...getAppBarOptions(),
           title: t('trips.trips'),
           headerBackVisible: false,
-          headerRight: () => <TripsHeaderActions />,
+          headerRight: () => <TripsHeaderActions filter={timing} onFilterChange={setTiming} />,
         }}
       />
       <SearchOverlay
         placeholder={t('trips.searchPlaceholder')}
         value={searchValue}
         onChangeText={setSearchValue}
-        androidHeaderRightActions={<TripsHeaderActions />}
+        androidHeaderRightActions={
+          <TripsHeaderActions filter={timing} onFilterChange={setTiming} />
+        }
       >
         {renderSearchContent()}
       </SearchOverlay>
@@ -210,18 +258,6 @@ export function TripsListScreen() {
       <FlatList
         data={visibleTrips}
         keyExtractor={(trip) => trip.id}
-        ListHeaderComponent={
-          trips.length > 0 ? (
-            <View className="px-4 pt-3">
-              <SegmentedControl
-                testID={testIds.trips.timingSegments}
-                values={[t('trips.upcoming'), t('trips.past')]}
-                selectedIndex={timing === 'upcoming' ? 0 : 1}
-                onIndexChange={(index) => setTiming(index === 0 ? 'upcoming' : 'past')}
-              />
-            </View>
-          ) : undefined
-        }
         contentInsetAdjustmentBehavior="automatic"
         renderItem={({ item: trip }) => (
           <View className="px-4 pt-4">
@@ -230,7 +266,6 @@ export function TripsListScreen() {
               onPress={handleTripPress}
               hasUnreadReport={unreadTripIds.has(trip.id)}
               hasUnreadWeatherAlert={unreadWeatherTripIds.has(trip.id)}
-              showUpcomingStatus={timing === 'upcoming'}
             />
           </View>
         )}

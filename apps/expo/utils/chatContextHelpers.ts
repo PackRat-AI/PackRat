@@ -1,3 +1,5 @@
+import type { TranslationFunction } from 'expo-app/lib/i18n/types';
+
 type ChatContext = {
   itemId?: string;
   itemName?: string;
@@ -28,65 +30,108 @@ export function generatePromptWithContext({
   return userMessage;
 }
 
+/** A suggestion chip: the short label shown, and the full question it sends. */
+export type ChatSuggestion = { label: string; prompt: string };
+
+/**
+ * The chips an empty chat offers, matched to where it was opened: general questions from the app,
+ * the five pack questions from a pack, and questions about one item from an item. Text comes from
+ * `ai.suggestionChips` in en.json.
+ */
 export function getContextualSuggestions({
   context,
-  isAuthenticated = false,
+  t,
 }: {
   context?: ChatContext;
-  isAuthenticated?: boolean;
-} = {}): string[] {
-  if (!context || context.contextType === 'general') {
-    if (!isAuthenticated) {
-      return [
-        'What are ultralight hiking principles?',
-        'How do I organize my backpack efficiently?',
-        'What essential gear do I need for a day hike?',
-        'How can I reduce my pack weight?',
-        "What's the best way to layer clothing for cold weather?",
-      ];
-    }
+  t: TranslationFunction;
+}): ChatSuggestion[] {
+  if (context?.contextType === 'item' && context.itemName) {
+    const item = context.itemName;
     return [
-      'What is the weather in London this weekend?', // Primes AI to invoke weather tool
-      'Are there any deals on highly rated rain jackets right now?', // Primes AI to invoke web search tool
-      'Find me a lightweight tent for 2 people', // Primes AI to invoke vector search tool
-      'Need some guides on how I can reduce my pack weight.', // Primes AI to invoke guides tool
-      "What's the best way to organize my pack?", // General question
-      // TODO: SQL tool
+      {
+        label: t('ai.suggestionChips.item.about.label', { item }),
+        prompt: t('ai.suggestionChips.item.about.prompt', { item }),
+      },
+      {
+        label: t('ai.suggestionChips.item.alternatives.label'),
+        prompt: t('ai.suggestionChips.item.alternatives.prompt', { item }),
+      },
+      {
+        label: t('ai.suggestionChips.item.lighter.label'),
+        prompt: t('ai.suggestionChips.item.lighter.prompt', { item }),
+      },
+      {
+        label: t('ai.suggestionChips.item.care.label'),
+        prompt: t('ai.suggestionChips.item.care.prompt', { item }),
+      },
     ];
   }
 
-  if (context.contextType === 'item' && context.itemName) {
+  if (context?.contextType === 'pack') {
+    const pack = context.packName
+      ? t('ai.suggestionChips.quotedPack', { name: context.packName })
+      : t('ai.suggestionChips.myPack');
     return [
-      `Tell me more about ${context.itemName}`,
-      `What are alternatives to ${context.itemName}?`,
-      `How can I reduce the weight of my ${context.itemName}?`,
-      `Is ${context.itemName} worth bringing on a short trip?`,
+      {
+        label: t('ai.suggestionChips.pack.missing.label'),
+        prompt: t('ai.suggestionChips.pack.missing.prompt', { pack }),
+      },
+      {
+        label: t('ai.suggestionChips.pack.cutWeight.label'),
+        prompt: t('ai.suggestionChips.pack.cutWeight.prompt', { pack }),
+      },
+      {
+        label: t('ai.suggestionChips.pack.heaviest.label'),
+        prompt: t('ai.suggestionChips.pack.heaviest.prompt', { pack }),
+      },
+      {
+        label: t('ai.suggestionChips.pack.redundant.label'),
+        prompt: t('ai.suggestionChips.pack.redundant.prompt', { pack }),
+      },
+      {
+        label: t('ai.suggestionChips.pack.rainReady.label'),
+        prompt: t('ai.suggestionChips.pack.rainReady.prompt', { pack }),
+      },
     ];
   }
 
-  if (context.contextType === 'pack') {
-    return [
-      'Analyze my pack for weight savings',
-      'What am I missing from my pack?',
-      'How can I better organize these items?',
-    ];
-  }
-
-  return [];
+  return [
+    {
+      label: t('ai.suggestionChips.general.ultralight.label'),
+      prompt: t('ai.suggestionChips.general.ultralight.prompt'),
+    },
+    {
+      label: t('ai.suggestionChips.general.threeDayHike.label'),
+      prompt: t('ai.suggestionChips.general.threeDayHike.prompt'),
+    },
+    {
+      label: t('ai.suggestionChips.general.rainPrep.label'),
+      prompt: t('ai.suggestionChips.general.rainPrep.prompt'),
+    },
+    {
+      label: t('ai.suggestionChips.general.firstAid.label'),
+      prompt: t('ai.suggestionChips.general.firstAid.prompt'),
+    },
+    {
+      label: t('ai.suggestionChips.general.food.label'),
+      prompt: t('ai.suggestionChips.general.food.prompt'),
+    },
+  ];
 }
 
-export function getContextualGreeting(context?: ChatContext): string {
-  if (!context || context.contextType === 'general') {
-    return "Hi there! I'm your PackRat AI assistant. How can I help you with your gear today?";
+/** The greeting an empty chat opens with, matched to its context. */
+export function getContextualGreeting({
+  context,
+  t,
+}: {
+  context?: ChatContext;
+  t: TranslationFunction;
+}): string {
+  if (context?.contextType === 'item' && context.itemName) {
+    return t('ai.greeting.item', { item: context.itemName });
   }
-
-  if (context.contextType === 'item' && context.itemName) {
-    return `I see you're looking at ${context.itemName}. What would you like to know about it?`;
+  if (context?.contextType === 'pack' && context.packName) {
+    return t('ai.greeting.pack', { pack: context.packName });
   }
-
-  if (context.contextType === 'pack' && context.packName) {
-    return `I see you're working with your ${context.packName}. How can I help optimize your pack?`;
-  }
-
-  return "Hi there! I'm your PackRat AI assistant. How can I help you with your gear today?";
+  return t('ai.greeting.general');
 }

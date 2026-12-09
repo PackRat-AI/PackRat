@@ -105,7 +105,7 @@ export function TripDetailScreen() {
           {/* Dates */}
           <View className="mb-6" testID={testIds.trips.datesSection}>
             <Text className="text-lg font-semibold text-foreground mb-2">{t('trips.dates')}</Text>
-            <View className="rounded-xl bg-card border border-border">
+            <View className="rounded-xl bg-card">
               <View className="p-3 flex-row justify-between">
                 <View>
                   <Text className="text-sm text-muted-foreground">{t('trips.startDate')}</Text>
@@ -208,7 +208,7 @@ export function TripDetailScreen() {
                     <Button
                       variant="tonal"
                       size="sm"
-                      onPress={() => router.push(`/pack/${pack.id}?packing=1`)}
+                      onPress={() => router.push(`/pack/${pack.id}/packing`)}
                       testID={testIds.trips.startPackingBtn}
                     >
                       <Text>

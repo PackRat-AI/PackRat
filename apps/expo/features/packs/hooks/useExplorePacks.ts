@@ -62,7 +62,8 @@ export function useExplorePacks({
     enabled: isQueryEnabledWithAccessToken && enabled,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => fetchExplorePacks({ ...filters, offset: pageParam }),
-    getNextPageParam: (_lastPage, pages) => nextExplorePageOffset({ pages }),
+    // React Query passes (lastPage, allPages); only the loaded pages decide the next offset.
+    getNextPageParam: (...[, pages]) => nextExplorePageOffset({ pages }),
     staleTime: 1000 * 60 * 5,
     refetchOnWindowFocus: false,
   });

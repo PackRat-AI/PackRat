@@ -5,7 +5,7 @@ appId: ${APP_ID}
 - runFlow:
     when:
       visible:
-        text: "Pack Details"
+        id: "pack-more-actions"
     commands:
       - back
       - waitForAnimationToEnd
@@ -103,7 +103,7 @@ appId: ${APP_ID}
 - runFlow:
     when:
       visible:
-        text: "Pack Details"
+        id: "pack-more-actions"
     commands:
       - assertVisible:
           text: ${PACK_NAME}

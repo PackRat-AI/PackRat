@@ -119,15 +119,30 @@ test.describe('Pack CRUD', () => {
 
     page.on('dialog', (dialog) => dialog.accept());
 
-    const deleteButton = page.getByTestId(testIds.packs.deleteBtn);
-    await deleteButton.waitFor({ timeout: 15_000 });
-    await deleteButton.click();
+    // Delete lives in the pack detail header's ⋮ menu
+    const moreActionsButton = page.getByTestId(testIds.packs.moreActionsBtn);
+    await moreActionsButton.waitFor({ timeout: 15_000 });
+    await moreActionsButton.click();
+    await pickDeleteAndConfirm(page);
 
     // Pack deletion is a local soft-delete in the synced store; confirm the UI result.
     await page.goto(`${BASE_URL}/packs`);
     await expect(page.getByText(packName)).not.toBeVisible({ timeout: 10_000 });
   });
 });
+
+/**
+ * Picks Delete in an open ⋮ menu, then confirms it in the in-app dialog. The shared dropdown
+ * renders its items with role="checkbox"; the confirm is the dialog's own Delete button.
+ */
+async function pickDeleteAndConfirm(page: import('@playwright/test').Page) {
+  const deleteOption = page.getByRole('checkbox', { name: /^Delete$/ }).first();
+  await deleteOption.waitFor({ timeout: 5_000 });
+  await deleteOption.click();
+  const confirmButton = page.getByRole('button', { name: /^Delete$/ }).last();
+  await confirmButton.waitFor({ timeout: 5_000 });
+  await confirmButton.click();
+}
 
 // ─── Item CRUD within a pack ──────────────────────────────────────────────────
 
@@ -202,12 +217,7 @@ test.describe('Item CRUD within a pack', () => {
     const moreActionsButton = page.getByTestId(testIds.items.moreActionsBtn(itemId));
     if (await moreActionsButton.isVisible()) {
       await moreActionsButton.click();
-      const deleteOption = page
-        .getByRole('menuitem', { name: /^Delete$/ })
-        .or(page.getByRole('button', { name: /^Delete$/ }))
-        .first();
-      await deleteOption.waitFor({ timeout: 5_000 });
-      await deleteOption.click();
+      await pickDeleteAndConfirm(page);
 
       // Item card should be gone
       await expect(page.getByTestId(testIds.items.card(itemId))).not.toBeVisible({

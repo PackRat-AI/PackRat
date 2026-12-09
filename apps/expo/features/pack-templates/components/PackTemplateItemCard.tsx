@@ -1,13 +1,9 @@
-import { useActionSheet } from '@packrat/ui/src/action-sheet';
-import { Text } from '@packrat/ui/src/text';
-import { appAlert } from 'expo-app/app/_layout';
-import { Icon } from 'expo-app/components/Icon';
-import { cn } from 'expo-app/lib/cn';
-import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
+import { Alert, type AlertMethods } from '@packrat/ui/src/alert';
+import { type OverflowAction, OverflowMenu } from 'expo-app/components/md3';
+import { ItemListCard } from 'expo-app/features/packs/components/PackItemCard';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { useRouter } from 'expo-router';
-import { Platform, Pressable, TouchableWithoutFeedback, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRef } from 'react';
 import { useDeletePackTemplateItem } from '../hooks';
 import type { PackTemplateItem } from '../types';
 import { PackTemplateItemImage } from './PackTemplateItemImage';
@@ -18,6 +14,7 @@ type PackTemplateItemCardProps = {
   onPress: (item: PackTemplateItem) => void;
 };
 
+/** A template item, drawn with the same row as a pack item. */
 export function PackTemplateItemCard({
   item,
   onPress,
@@ -25,120 +22,63 @@ export function PackTemplateItemCard({
 }: PackTemplateItemCardProps) {
   const router = useRouter();
   const deleteItem = useDeletePackTemplateItem();
-  const { colors } = useColorScheme();
   const { t } = useTranslation();
+  const alertRef = useRef<AlertMethods>(null);
 
-  const { showActionSheetWithOptions } = useActionSheet();
-  const insets = useSafeAreaInsets();
-
-  const handleActionsPress = () => {
-    const options = belongsToAppTemplate
-      ? [t('packTemplates.viewDetails'), t('common.cancel')]
-      : [t('packTemplates.viewDetails'), t('common.edit'), t('common.delete'), t('common.cancel')];
-
-    const cancelButtonIndex = options.length - 1;
-    const destructiveButtonIndex = options.indexOf(t('common.delete'));
-    const viewDetailsIndex = 0;
-    const editIndex = options.indexOf(t('common.edit'));
-
-    showActionSheetWithOptions(
-      {
-        options,
-        cancelButtonIndex,
-        destructiveButtonIndex,
-        title: item.name,
-        message: item.description,
-        containerStyle: {
-          backgroundColor: colors.card,
-          paddingBottom: insets.bottom,
-        },
-        textStyle: {
-          color: colors.foreground,
-        },
-        titleTextStyle: {
-          color: colors.foreground,
-          fontWeight: '600',
-        },
-        messageTextStyle: {
-          color: colors.grey2,
-        },
-      },
-      (selectedIndex) => {
-        switch (selectedIndex) {
-          case viewDetailsIndex:
-            onPress(item);
-            break;
-          case editIndex:
+  const actions: OverflowAction[] = belongsToAppTemplate
+    ? []
+    : [
+        {
+          key: 'edit',
+          icon: 'pencil-outline',
+          title: t('common.edit'),
+          onPress: () =>
             router.push({
               pathname: '/templateItem/[id]/edit',
               params: { id: item.id, packTemplateId: item.packTemplateId },
-            });
-            break;
-          case destructiveButtonIndex:
-            appAlert.current?.alert({
+            }),
+        },
+        {
+          key: 'delete',
+          icon: 'delete-outline',
+          title: t('common.delete'),
+          destructive: true,
+          onPress: () =>
+            alertRef.current?.alert({
               title: t('packTemplates.deleteItem'),
               message: t('packTemplates.deleteItemMessage'),
               buttons: [
                 { text: t('common.cancel'), style: 'cancel' },
-                { text: t('common.ok'), onPress: () => deleteItem(item.id) },
+                {
+                  text: t('common.delete'),
+                  style: 'destructive',
+                  onPress: () => deleteItem(item.id),
+                },
               ],
-            });
-            break;
-        }
-      },
-    );
-  };
+            }),
+        },
+      ];
 
   return (
-    <TouchableWithoutFeedback key={item.id} onPress={() => onPress(item)}>
-      <View className="rounded-lg flex-row gap-3 border p-4 border-border bg-card">
-        {/* Image */}
-        <PackTemplateItemImage
-          item={item}
-          className="h-16 w-16 rounded-md"
-          resizeMode="cover"
-          style={Platform.select({ web: { width: 64, height: 64 } })}
-        />
-
-        {/* Content */}
-        <View className="flex-1">
-          <View className="flex-row gap-2 justify-between items-start">
-            <Text className="flex-1 font-medium text-foreground" numberOfLines={2}>
-              {item.name}
-            </Text>
-            <Pressable onPress={handleActionsPress}>
-              <Icon name="dots-horizontal" size={20} color={colors.grey2} />
-            </Pressable>
-          </View>
-          <Text className="text-sm text-muted-foreground mb-2">{item.category}</Text>
-
-          <View className="flex-row items-center gap-4 flex-wrap">
-            {item.consumable && (
-              <View className={cn('rounded-full px-2 py-0.5', 'bg-amber-100')}>
-                <Text className={cn('text-xs', 'text-amber-600')}>
-                  {t('packTemplates.consumable')}
-                </Text>
-              </View>
-            )}
-
-            {item.worn && (
-              <View className={cn('rounded-full px-2 py-0.5', 'bg-emerald-100')}>
-                <Text className={cn('text-xs', 'text-emerald-600')}>{t('packTemplates.worn')}</Text>
-              </View>
-            )}
-          </View>
-          <View className="mt-2 flex-row items-center gap-4 flex-wrap">
-            <Text className="text-sm font-medium text-foreground">
-              {item.weight}
-              {item.weightUnit}
-            </Text>
-
-            <Text className="text-sm text-muted-foreground">
-              {item.quantity} {t('packTemplates.qty')}
-            </Text>
-          </View>
-        </View>
-      </View>
-    </TouchableWithoutFeedback>
+    <>
+      <ItemListCard
+        name={item.name}
+        category={item.category}
+        weight={item.weight}
+        weightUnit={item.weightUnit}
+        quantity={item.quantity}
+        worn={item.worn}
+        consumable={item.consumable}
+        labels={{ worn: t('packTemplates.worn'), consumable: t('packTemplates.consumable') }}
+        image={
+          <PackTemplateItemImage item={item} className="h-14 w-14 rounded-xl" resizeMode="cover" />
+        }
+        onPress={() => onPress(item)}
+        trailing={
+          <OverflowMenu actions={actions} accessibilityLabel={`${t('common.more')} ${item.name}`} />
+        }
+      />
+      <Alert title="" buttons={[]} ref={alertRef} />
+    </>
   );
 }

@@ -5,11 +5,13 @@ import { IosTransparentHeaderOverlapFix } from '@packrat/ui/src/ios-transparent-
 import { Text } from '@packrat/ui/src/text';
 import { TextField } from '@packrat/ui/src/text-field';
 import { useUser } from 'expo-app/features/auth/hooks/useUser';
+import { profileNoticeAtom } from 'expo-app/features/profile/atoms/profileNoticeAtom';
 import { useUpdateProfile } from 'expo-app/features/profile/hooks/useUpdateProfile';
 import { cn } from 'expo-app/lib/cn';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { router, Stack } from 'expo-router';
+import { useSetAtom } from 'jotai';
 import * as React from 'react';
 import { Platform, View } from 'react-native';
 
@@ -17,6 +19,7 @@ export default function NameScreen() {
   const { t } = useTranslation();
   const user = useUser();
   const { updateProfile, isLoading } = useUpdateProfile();
+  const setNotice = useSetAtom(profileNoticeAtom);
 
   const initialFirst = React.useRef(user?.firstName || '');
   const initialLast = React.useRef(user?.lastName || '');
@@ -47,9 +50,10 @@ export default function NameScreen() {
       lastName: trimmedLast,
     });
     if (success) {
+      setNotice('nameSaved');
       router.back();
     } else {
-      showAlert({ title: t('errors.somethingWentWrong'), message: t('errors.tryAgain') });
+      showAlert({ title: t('profile.nameNotSaved'), message: t('profile.tryAgainMessage') });
     }
   }
 
@@ -121,13 +125,12 @@ export default function NameScreen() {
           {Platform.OS !== 'ios' && (
             <View className="items-end">
               <Button
-                // className={cn('px-6', !canSave && 'bg-muted')}
+                variant="filled"
                 testID={testIds.profile.saveBtn}
                 disabled={!canSave || isLoading}
                 onPress={handleSave}
-              >
-                <Text>{t('common.save')}</Text>
-              </Button>
+                label={t('common.save')}
+              />
             </View>
           )}
         </Form>

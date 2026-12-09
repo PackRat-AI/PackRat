@@ -1,5 +1,6 @@
 import { assertNonNull } from '@packrat/guards';
 import { useActionSheet } from '@packrat/ui/src/action-sheet';
+import { showAlert } from '@packrat/ui/src/alert-host';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
@@ -8,6 +9,7 @@ import { appAlert } from 'expo-app/app/_layout';
 import { ErrorState } from 'expo-app/components/ErrorState';
 import { Icon } from 'expo-app/components/Icon';
 import { type SelectedImage, useImagePicker } from 'expo-app/features/packs/hooks/useImagePicker';
+import { useAddCatalogItemsToSharedPack } from 'expo-app/features/shared-packs/hooks/useSharedItemPhotos';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { handlePermissionDenied } from 'expo-app/lib/permissions/permissionDeniedAlert';
@@ -24,7 +26,7 @@ export function ItemsScanScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { colors } = useColorScheme();
-  const { packId, ...fileInfo } = useLocalSearchParams();
+  const { packId, remote, ...fileInfo } = useLocalSearchParams();
   const [hasRunInitialScanOnMount, setHasRunInitialScanOnMount] = useState(false);
   // safe-cast: expo-router query params are untyped strings; fileInfo carries uri/fileName/type
   const { selectedImage, pickImage, takePhoto } = useImagePicker(fileInfo as SelectedImage);
@@ -34,6 +36,8 @@ export function ItemsScanScreen() {
 
   const { mutate: scanImage, isPending: isScanning, data } = useImageDetection();
   const { addItemsToPack } = useBulkAddCatalogItems();
+  // A pack shared with me takes its items through the API rather than my local store.
+  const addToSharedPack = useAddCatalogItemsToSharedPack(packId as string);
 
   const handleAnalyzeImage = useCallback(async () => {
     assertNonNull(selectedImage);
@@ -157,7 +161,14 @@ export function ItemsScanScreen() {
 
   const handleCatalogItemsSelected = async () => {
     router.back();
-    await addItemsToPack({ packId: packId as string, catalogItems: selectedCatalogItemsList });
+    try {
+      if (remote === '1') await addToSharedPack(selectedCatalogItemsList);
+      else
+        await addItemsToPack({ packId: packId as string, catalogItems: selectedCatalogItemsList });
+    } catch {
+      showAlert({ title: t('common.error'), message: t('catalog.somethingWentWrong') });
+      return;
+    }
     Burnt.toast({
       title: `Added ${selectedCatalogItemsList.length} items to your pack`,
       preset: 'done',

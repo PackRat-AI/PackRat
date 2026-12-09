@@ -25,6 +25,8 @@ interface PackPickerSheetProps {
   title?: string;
   /** Packs to mark with a checkmark, e.g. those already holding the product. */
   checkedPackIds?: ReadonlySet<string>;
+  /** Offer New Pack at the top; on by default. */
+  allowCreate?: boolean;
   onSelect: (pack: PickedPack) => void;
   onDismiss?: () => void;
 }
@@ -35,7 +37,10 @@ interface PackPickerSheetProps {
  * no packs is never stuck.
  */
 export const PackPickerSheet = forwardRef<BottomSheetModal, PackPickerSheetProps>(
-  function PackPickerSheet({ title, checkedPackIds, onSelect, onDismiss }, ref) {
+  function PackPickerSheet(
+    { title, checkedPackIds, allowCreate = true, onSelect, onDismiss },
+    ref,
+  ) {
     const { t } = useTranslation();
     const { colors } = useColorScheme();
     const formatGrams = useFormatGrams();
@@ -132,7 +137,7 @@ export const PackPickerSheet = forwardRef<BottomSheetModal, PackPickerSheetProps
                 </Button>
               </View>
             </View>
-          ) : (
+          ) : !allowCreate ? null : (
             <PickerRow
               icon="plus"
               iconColor={colors.primary}

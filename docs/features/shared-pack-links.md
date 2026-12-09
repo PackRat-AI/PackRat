@@ -32,7 +32,7 @@ The owner decides whether a pack has a link by choosing who can see it, in the s
 
 ## What this feature does not do
 
-- Share private packs, or share a pack with only specific people.
+- Share a private pack through its link; inviting specific people is Shared packs.
 - Let anyone edit a pack through its link.
 - Show who opened a link or how many times.
 - Expire links or let the owner revoke a link while keeping the pack public.
