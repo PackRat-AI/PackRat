@@ -3,10 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ captureApiException: vi.fn() }));
 vi.mock('@packrat/api/utils/sentry', () => ({ captureApiException: mocks.captureApiException }));
 vi.mock('@packrat/api/utils/env-validation', () => ({
-  getEnv: () => ({ OPENWEATHER_KEY: 'ow-test' }),
+  getEnv: () => ({ OPENWEATHER_KEY: 'ow-test', WEATHER_API_KEY: 'wa-test' }),
 }));
 
-import { buildGeocodeQueries, WeatherService } from '../weatherService';
+import {
+  buildGeocodeQueries,
+  buildStubForecast,
+  summarizeForecast,
+  WeatherService,
+} from '../weatherService';
 
 const currentWeather = {
   main: { temp: 47.6, humidity: 81 },
@@ -128,6 +133,115 @@ describe('WeatherService.getWeatherForLocation', () => {
       expect.objectContaining({
         operation: 'weatherService.getWeatherForLocation',
         extra: expect.objectContaining({ httpStatus: 401, errorCode: 'OPENWEATHERMAP_HTTP_ERROR' }),
+      }),
+    );
+  });
+});
+
+describe('summarizeForecast', () => {
+  const forecast = buildStubForecast();
+
+  it('maps each day to condition, highs/lows, precip and wind in both unit systems', () => {
+    const { location, days } = summarizeForecast(forecast);
+
+    expect(location).toEqual({
+      name: 'Denver',
+      region: 'Colorado',
+      country: 'United States',
+      lat: 39.74,
+      lon: -104.98,
+      timezone: 'America/Denver',
+    });
+    expect(days).toHaveLength(10);
+    expect(days[2]).toEqual({
+      date: '2026-07-18',
+      condition: 'Partly cloudy',
+      highF: 80,
+      lowF: 55,
+      highC: 27,
+      lowC: 13,
+      chanceOfRain: 30,
+      chanceOfSnow: 0,
+      precipIn: 0.05,
+      precipMm: 1.2,
+      maxWindMph: 18,
+      maxWindKph: 29,
+    });
+  });
+
+  it('keeps only the days inside an inclusive date range', () => {
+    const { days } = summarizeForecast(forecast, {
+      startDate: '2026-07-18',
+      endDate: '2026-07-19',
+    });
+    expect(days.map((day) => day.date)).toEqual(['2026-07-18', '2026-07-19']);
+  });
+});
+
+describe('WeatherService.getForecastForLocation', () => {
+  beforeEach(() => mocks.captureApiException.mockReset());
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stubWeatherApi(searchResults: unknown[]) {
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/v1/search.json') return jsonResponse(searchResults);
+      // WeatherAPI's real forecast body carries no location id.
+      const { id: _id, ...location } = buildStubForecast().location;
+      return jsonResponse({ ...buildStubForecast(), location });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  it('resolves a name through WeatherAPI search, then fetches that location id', async () => {
+    const fetchMock = stubWeatherApi([{ id: 2670971, name: 'Seattle' }]);
+
+    const result = await new WeatherService().getForecastForLocation({
+      location: 'Seattle, WA',
+      startDate: '2026-07-18',
+      endDate: '2026-07-19',
+    });
+
+    expect(result.days.map((day) => day.date)).toEqual(['2026-07-18', '2026-07-19']);
+    const [search, forecast] = requestedUrls(fetchMock);
+    expect(search?.searchParams.get('q')).toBe('Seattle, WA');
+    expect(forecast?.pathname).toBe('/v1/forecast.json');
+    expect(forecast?.searchParams.get('q')).toBe('id:2670971');
+    expect(forecast?.searchParams.get('days')).toBe('10');
+    expect(forecast?.searchParams.get('key')).toBe('wa-test');
+  });
+
+  it('sends coordinates straight to the forecast without a search', async () => {
+    const fetchMock = stubWeatherApi([]);
+
+    await new WeatherService().getForecastForLocation({ location: '37.74, -119.59' });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(requestedUrls(fetchMock)[0]?.searchParams.get('q')).toBe('37.74,-119.59');
+  });
+
+  it('throws a not-found error when the search has no match', async () => {
+    stubWeatherApi([]);
+
+    await expect(
+      new WeatherService().getForecastForLocation({ location: 'Nowhere' }),
+    ).rejects.toThrow('No weather location found for "Nowhere"');
+  });
+
+  it('reports and throws WeatherAPI HTTP errors', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({}, 503)),
+    );
+
+    await expect(
+      new WeatherService().getForecastForLocation({ location: 'Seattle' }),
+    ).rejects.toThrow('WeatherAPI error 503 (location: "Seattle")');
+    expect(mocks.captureApiException).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation: 'weatherService.getForecastForLocation',
+        extra: expect.objectContaining({ httpStatus: 503, errorCode: 'WEATHERAPI_HTTP_ERROR' }),
       }),
     );
   });

@@ -1,8 +1,10 @@
+import { extendForecastWithWeatherKit } from '@packrat/api/services/weatherKit';
 import { getEnv } from '@packrat/api/utils/env-validation';
 import { captureApiException } from '@packrat/api/utils/sentry';
 import {
   OpenWeatherResponseSchema,
   type WeatherAPIForecastResponse,
+  WeatherAPIForecastResponseSchema,
   type WeatherAPISearchResponse,
 } from '@packrat/schemas/weather';
 import { z } from 'zod';
@@ -223,6 +225,76 @@ const GeocodeResultSchema = z.array(
 
 type ResolvedLocation = { name: string; lat: number; lon: number };
 
+const WEATHER_API_BASE_URL = 'https://api.weatherapi.com/v1';
+const FORECAST_DAYS = 10;
+
+const isE2EWeatherStubKey = (key?: string) => key?.startsWith('weather-e2e-stub-') === true;
+
+const WeatherApiSearchResultSchema = z.array(z.object({ id: z.number() }));
+
+const WeatherApiForecastBodySchema = z
+  .object({ location: z.record(z.string(), z.unknown()) })
+  .passthrough();
+
+/** One day of a chat forecast. Both unit systems, so the model never converts. */
+export type ForecastDaySummary = {
+  date: string;
+  condition: string;
+  highF: number;
+  lowF: number;
+  highC: number;
+  lowC: number;
+  chanceOfRain: number;
+  chanceOfSnow: number;
+  precipIn: number;
+  precipMm: number;
+  maxWindMph: number;
+  maxWindKph: number;
+};
+
+export type ForecastSummary = {
+  location: {
+    name: string;
+    region: string;
+    country: string;
+    lat: number;
+    lon: number;
+    timezone: string | null;
+  };
+  days: ForecastDaySummary[];
+};
+
+const roundTo = (value: number, digits: number) => {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+};
+
+/** Trims a WeatherAPI forecast to the days in [startDate, endDate] (inclusive, YYYY-MM-DD). */
+export function summarizeForecast(
+  forecast: WeatherAPIForecastResponse,
+  range: { startDate?: string; endDate?: string } = {},
+): ForecastSummary {
+  const { startDate, endDate } = range;
+  const days = forecast.forecast.forecastday
+    .filter((day) => (!startDate || day.date >= startDate) && (!endDate || day.date <= endDate))
+    .map(({ date, day }) => ({
+      date,
+      condition: day.condition.text,
+      highF: Math.round(day.maxtemp_f),
+      lowF: Math.round(day.mintemp_f),
+      highC: Math.round(day.maxtemp_c),
+      lowC: Math.round(day.mintemp_c),
+      chanceOfRain: day.daily_chance_of_rain ?? 0,
+      chanceOfSnow: day.daily_chance_of_snow ?? 0,
+      precipIn: roundTo(day.totalprecip_in, 2),
+      precipMm: roundTo(day.totalprecip_mm, 1),
+      maxWindMph: Math.round(day.maxwind_mph),
+      maxWindKph: Math.round(day.maxwind_kph),
+    }));
+  const { name, region, country, lat, lon, tz_id } = forecast.location;
+  return { location: { name, region, country, lat, lon, timezone: tz_id ?? null }, days };
+}
+
 /**
  * Geocoding queries to try, most specific first. OpenWeather only understands a US state
  * when the country follows it ("Seattle,WA,US"), so "Seattle, WA" alone finds nothing; the
@@ -270,6 +342,72 @@ export class WeatherService {
       humidity: data.main.humidity,
       windSpeed: Math.round(data.wind.speed),
     };
+  }
+
+  /**
+   * Daily forecast (up to 10 days) from the same WeatherAPI + WeatherKit path the app's
+   * weather screens use. Coordinates go straight to WeatherAPI; names resolve through its
+   * location search first.
+   */
+  async getForecastForLocation({
+    location,
+    startDate,
+    endDate,
+    userId,
+  }: {
+    location: string;
+    startDate?: string;
+    endDate?: string;
+    userId?: string;
+  }): Promise<ForecastSummary> {
+    const { WEATHER_API_KEY } = this.env;
+    if (isE2EWeatherStubKey(WEATHER_API_KEY)) {
+      const [match] = searchStubLocations(location);
+      return summarizeForecast(buildStubForecast(match?.id), { startDate, endDate });
+    }
+
+    const coordinates = FREE_TEXT_COORDINATES_REGEX.exec(location);
+    let query: string;
+    // WeatherAPI's forecast body has no location id; the shared schema requires one.
+    let locationId = 0;
+    if (coordinates) {
+      query = `${coordinates[1]},${coordinates[2]}`;
+    } else {
+      const [match] = WeatherApiSearchResultSchema.parse(
+        await this.fetchWeatherApi(`/search.json?q=${encodeURIComponent(location)}`, location),
+      );
+      if (!match) throw new Error(`No weather location found for "${location}"`);
+      query = `id:${match.id}`;
+      locationId = match.id;
+    }
+
+    const raw = WeatherApiForecastBodySchema.parse(
+      await this.fetchWeatherApi(
+        `/forecast.json?q=${encodeURIComponent(query)}&days=${FORECAST_DAYS}&aqi=no&alerts=no`,
+        location,
+      ),
+    );
+    const forecast = WeatherAPIForecastResponseSchema.parse({
+      ...raw,
+      location: { ...raw.location, id: locationId },
+    });
+    const extended = await extendForecastWithWeatherKit({ env: this.env, forecast, userId });
+    return summarizeForecast(extended, { startDate, endDate });
+  }
+
+  private async fetchWeatherApi(path: string, location: string): Promise<unknown> {
+    const response = await fetch(`${WEATHER_API_BASE_URL}${path}&key=${this.env.WEATHER_API_KEY}`);
+    if (!response.ok) {
+      const error = new Error(`WeatherAPI error ${response.status} (location: "${location}")`);
+      captureApiException({
+        error,
+        operation: 'weatherService.getForecastForLocation',
+        tags: { weather_api: 'weatherapi' },
+        extra: { location, httpStatus: response.status, errorCode: 'WEATHERAPI_HTTP_ERROR' },
+      });
+      throw error;
+    }
+    return response.json();
   }
 
   private async resolveLocation(location: string): Promise<ResolvedLocation> {

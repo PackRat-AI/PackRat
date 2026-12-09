@@ -3,6 +3,15 @@ import { executeSqlAiTool } from '@packrat/api/services/executeSqlAiTool';
 import { captureApiException } from '@packrat/api/utils/sentry';
 import { z } from 'zod';
 
+const weatherLocationInput = z
+  .string()
+  .describe(
+    'A city ("Seattle, WA") or "lat,lon" coordinates. For a trail, park, peak or other ' +
+      'landmark, pass its approximate coordinates rather than its name.',
+  );
+
+const isoDateInput = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+
 export async function createTools(userId: string) {
   const { tool } = await import('ai');
   const weatherService = new WeatherService();
@@ -92,12 +101,10 @@ export async function createTools(userId: string) {
     }),
 
     getWeatherForLocation: tool({
-      description: 'Get current weather information for a specific location.',
-      inputSchema: z.object({
-        location: z
-          .string()
-          .describe('Location to get weather for (city, state, coordinates, or trail name)'),
-      }),
+      description:
+        'Get the weather right now at a location. For any future day ("tomorrow", "this ' +
+        'weekend", trip dates) use getWeatherForecast instead.',
+      inputSchema: z.object({ location: weatherLocationInput }),
       execute: async ({ location }) => {
         try {
           const weatherData = await weatherService.getWeatherForLocation(location);
@@ -118,6 +125,41 @@ export async function createTools(userId: string) {
           return {
             success: false,
             error: error instanceof Error ? error.message : 'Failed to get weather data',
+          };
+        }
+      },
+    }),
+
+    getWeatherForecast: tool({
+      description:
+        'Get the daily weather forecast (up to 10 days from today) for a location: condition, ' +
+        'high and low, chance of rain and snow, precipitation and max wind per day. Use it for ' +
+        'any question about a future day, such as "tomorrow", "this weekend" or trip dates; ' +
+        'work out the dates from the current date and pass them as startDate and endDate.',
+      inputSchema: z.object({
+        location: weatherLocationInput,
+        startDate: isoDateInput.optional().describe('First day wanted, YYYY-MM-DD'),
+        endDate: isoDateInput.optional().describe('Last day wanted, YYYY-MM-DD (inclusive)'),
+      }),
+      execute: async ({ location, startDate, endDate }) => {
+        try {
+          const data = await weatherService.getForecastForLocation({
+            location,
+            startDate,
+            endDate,
+            userId,
+          });
+          return { success: true, data };
+        } catch (error) {
+          captureApiException({
+            error,
+            operation: 'aiTools.getWeatherForecast',
+            userId,
+            extra: { location, startDate, endDate },
+          });
+          return {
+            success: false,
+            error: error instanceof Error ? error.message : 'Failed to get the forecast',
           };
         }
       },
