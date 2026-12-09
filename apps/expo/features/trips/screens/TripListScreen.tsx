@@ -1,3 +1,4 @@
+import { makeEnumGuard } from '@packrat/guards';
 import { getAppBarOptions } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
@@ -18,7 +19,9 @@ import { useTrips, useUnreadTripWeatherAlerts } from '../hooks';
 import type { Trip } from '../types';
 import { splitTripsByTiming } from '../utils/tripDateUtils';
 
-type TimingFilter = 'all' | 'upcoming' | 'past';
+const TIMING_FILTERS = Object.freeze(['all', 'upcoming', 'past'] as const);
+type TimingFilter = (typeof TIMING_FILTERS)[number];
+const isTimingFilter = makeEnumGuard(TIMING_FILTERS);
 
 /**
  * The Trips app bar: Trip Stats and Trail Conditions when they are open, a filter menu, then New
@@ -65,7 +68,7 @@ function TripsHeaderActions({
         </Link>
       ) : null}
       <DropdownMenu
-        items={(['all', 'upcoming', 'past'] as const).map((value) =>
+        items={TIMING_FILTERS.map((value) =>
           createDropdownItem({
             actionKey: value,
             title:
@@ -77,7 +80,9 @@ function TripsHeaderActions({
             state: { checked: filter === value },
           }),
         )}
-        onItemPress={(item) => onFilterChange(item.actionKey as TimingFilter)}
+        onItemPress={(item) => {
+          if (isTimingFilter(item.actionKey)) onFilterChange(item.actionKey);
+        }}
       >
         <View
           testID={testIds.trips.filterBtn}
