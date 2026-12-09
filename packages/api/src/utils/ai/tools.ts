@@ -280,7 +280,7 @@ export async function createTools(userId: string) {
           const result = await aiService.perplexitySearch(query);
           return { data: result, success: true };
         } catch (error) {
-          console.error('webSearchTool', error);
+          captureApiException({ error, operation: 'aiTools.webSearch', extra: { query } });
           return {
             success: false,
             error: error instanceof Error ? error.message : 'Search failed',
