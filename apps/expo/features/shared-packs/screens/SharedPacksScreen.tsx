@@ -1,6 +1,6 @@
 import type { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
 import { showAlert } from '@packrat/ui/src/alert-host';
-import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
+import { TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { useSheetRef } from '@packrat/ui/src/bottom-sheet';
 import { Button } from '@packrat/ui/src/button';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
@@ -96,6 +96,7 @@ export function SharedPacksScreen() {
 
   const header = (
     <View>
+      <TopAppBarLargeTitle title={t('sharedPacks.title')} />
       <View className="px-4 pb-2 pt-2">
         <SegmentedControl
           values={[t('sharedPacks.withMe'), t('sharedPacks.byMe')]}
