@@ -158,8 +158,11 @@ export function TopAppBarPinnedAndroid({
   const route = useRoute();
   const scroll = useTopAppBarScrollValue(route.key);
   const containerStyle = useLiftedContainerStyle({ routeKey: route.key, threshold: pinsAt });
+  // Positioned with `top`, a layout prop, rather than a transform: Reanimated applies transforms to
+  // the native view only, and RN's Pressable checks touches against the shadow tree's layout, so a
+  // transformed row would drop taps on its JS touchables wherever the two disagree.
   const positionStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: Math.max(pinsAt - scroll.get(), 0) }],
+    top: Math.max(pinsAt - scroll.get(), 0),
   }));
   return (
     <Animated.View

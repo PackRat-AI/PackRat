@@ -297,16 +297,17 @@ export function PackListScreen() {
                 />
               </View>
             )}
+            // Always mounted and only enabled for All Packs: adding or removing a refresh control
+            // rebuilds the native scroller on Android, which jumps to the top unreported.
             refreshControl={
-              selectedTypeIndex === ALL_PACKS_INDEX ? (
-                <RefreshControl
-                  refreshing={allPacksQuery.isRefetching}
-                  onRefresh={() => {
-                    allPacksQuery.refetch();
-                  }}
-                  tintColor={colors.primary}
-                />
-              ) : undefined
+              <RefreshControl
+                enabled={selectedTypeIndex === ALL_PACKS_INDEX}
+                refreshing={selectedTypeIndex === ALL_PACKS_INDEX && allPacksQuery.isRefetching}
+                onRefresh={() => {
+                  allPacksQuery.refetch();
+                }}
+                tintColor={colors.primary}
+              />
             }
             ListHeaderComponent={
               Platform.OS === 'android' ? (

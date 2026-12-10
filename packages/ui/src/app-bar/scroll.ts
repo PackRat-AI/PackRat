@@ -1,12 +1,18 @@
 import { useRoute } from 'expo-router';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
 import {
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Platform,
 } from 'react-native';
-import { makeMutable, type SharedValue, useAnimatedScrollHandler } from 'react-native-reanimated';
+import {
+  makeMutable,
+  type SharedValue,
+  useAnimatedReaction,
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from 'react-native-reanimated';
 
 /**
  * Vertical scroll offset of each screen's content, keyed by navigation route key. The screen
@@ -82,6 +88,9 @@ export function useTopAppBarScroll(onScroll?: ScrollHandler): TopAppBarScrollPro
 export function useTopAppBarAnimatedScroll() {
   const route = useRoute();
   const offset = useTopAppBarScrollValue(route.key);
+  const viewportHeight = useSharedValue(0);
+  const contentHeight = useSharedValue(0);
+
   const onScroll = useAnimatedScrollHandler({
     onScroll: (event) => {
       offset.set(event.contentOffset.y);
@@ -95,28 +104,30 @@ export function useTopAppBarAnimatedScroll() {
 
   // When the content shrinks (a filter or tab switch, a list emptying while it loads) Android
   // clamps the scroll position without a scroll event, leaving the bar and pinned row behind.
-  // Clamp the stored offset the same way.
-  const viewportHeight = useRef(0);
-  const contentHeight = useRef(0);
-  const clamp = useCallback(() => {
-    const max = Math.max(contentHeight.current - viewportHeight.current, 0);
-    if (offset.get() > max) offset.set(max);
-  }, [offset]);
-  const onLayout = useCallback(
-    (event: LayoutChangeEvent) => {
-      viewportHeight.current = event.nativeEvent.layout.height;
-      clamp();
+  // Clamp the stored offset the same way, on the UI thread so it is ordered with scroll writes.
+  useAnimatedReaction(
+    () => Math.max(contentHeight.get() - viewportHeight.get(), 0),
+    (max) => {
+      if (offset.get() > max) offset.set(max);
     },
-    [clamp],
+    [offset],
+  );
+  const onLayout = useCallback(
+    (event: LayoutChangeEvent) => viewportHeight.set(event.nativeEvent.layout.height),
+    [viewportHeight],
   );
   const onContentSizeChange = useCallback(
-    (_width: number, height: number) => {
-      contentHeight.current = height;
-      clamp();
-    },
-    [clamp],
+    (_width: number, height: number) => contentHeight.set(height),
+    [contentHeight],
   );
 
   if (Platform.OS !== 'android') return {};
-  return { onScroll, scrollEventThrottle: 16, onLayout, onContentSizeChange };
+  return {
+    onScroll,
+    scrollEventThrottle: 16,
+    onLayout,
+    onContentSizeChange,
+    // The pinned row lies over the top of the list, where it would cover the scroll indicator.
+    showsVerticalScrollIndicator: false,
+  };
 }
