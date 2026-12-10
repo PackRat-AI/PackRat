@@ -233,6 +233,9 @@ export function TripsListScreen() {
         keyExtractor={(item) => (isPinnedRow(item) ? 'pinned-timing' : item.id)}
         // Android: the large title scrolls away, then the segments pin under the top app bar.
         stickyHeaderIndices={Platform.OS === 'android' ? [1] : undefined}
+        // Android clips cells by their unscrolled position, which detaches the pinned row (and its
+        // taps) once its original slot leaves the screen.
+        removeClippedSubviews={false}
         {...appBarScroll}
         ListHeaderComponent={
           Platform.OS === 'android' ? (

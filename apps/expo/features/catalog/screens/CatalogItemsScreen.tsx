@@ -252,6 +252,9 @@ function CatalogItemsScreen() {
         data={withPinnedRow(groupedItems)}
         keyExtractor={(item) => (isPinnedRow(item) ? 'pinned-filters' : item.key)}
         stickyHeaderIndices={Platform.OS === 'android' ? [1] : undefined}
+        // Android clips cells by their unscrolled position, which detaches the pinned row (and its
+        // taps) once its original slot leaves the screen.
+        removeClippedSubviews={false}
         renderItem={({ item }) => {
           if (isPinnedRow(item)) {
             return <TopAppBarPinned>{isSearching ? null : filters}</TopAppBarPinned>;

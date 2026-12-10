@@ -281,6 +281,9 @@ export function PackListScreen() {
           // The filters pin under the bar. On Android the large title scrolls away above them,
           // so they ride in the list as its first, sticky item.
           stickyHeaderIndices={PINNED_ROW_STICKY_INDICES}
+          // Android clips cells by their unscrolled position, which detaches the pinned row (and its
+          // taps) once its original slot leaves the screen.
+          removeClippedSubviews={false}
           {...appBarScroll}
           contentInsetAdjustmentBehavior="automatic"
           renderItem={({ item, index }) => {

@@ -251,6 +251,9 @@ export const GuidesListScreen = () => {
           keyExtractor={libraryKeyExtractor}
           renderItem={renderLibraryItem}
           stickyHeaderIndices={IS_ANDROID ? [1] : undefined}
+          // Android clips cells by their unscrolled position, which detaches the pinned row (and its
+          // taps) once its original slot leaves the screen.
+          removeClippedSubviews={false}
           ListHeaderComponent={
             IS_ANDROID ? <TopAppBarLargeTitle title={t('guides.guides')} /> : undefined
           }
