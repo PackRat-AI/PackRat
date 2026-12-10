@@ -18,7 +18,7 @@ import { ExtendedFab, FAB_CLEARANCE } from 'expo-app/features/trip-stats/compone
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useAtom } from 'jotai';
 import { useCallback, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
@@ -56,6 +56,7 @@ const isListedCategory = makeEnumGuard(CATEGORIES);
 export function PackListScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const navigation = useNavigation();
   const userPacks = usePacks();
   const [searchValue, setSearchValue] = useAtom(searchValueAtom);
   const [activeFilter, setActiveFilter] = useAtom(activeFilterAtom);
@@ -96,13 +97,15 @@ export function PackListScreen() {
   );
   const handleCreatePack = () => router.push({ pathname: '/pack/new' });
 
-  // The copy is the viewer's own pack now, so it lives in My Packs: switch there and open it.
+  // The copy is the viewer's own pack now, so it lives in My Packs: switch there and open it. If the
+  // user left this list while the copy was made, stay out of their way; the copy is in My Packs.
   const openDuplicatedPack = useCallback(
     (newPackId: string) => {
+      if (!navigation.isFocused()) return;
       setSelectedTypeIndex(USER_PACKS_INDEX);
       router.push({ pathname: '/pack/[id]', params: { id: newPackId } });
     },
-    [router],
+    [navigation, router],
   );
   const {
     canDuplicate,

@@ -7,6 +7,7 @@ import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
 import { showSnackbar } from '@packrat/ui/src/snackbar-host';
 import { Text } from '@packrat/ui/src/text';
+import { useQueryClient } from '@tanstack/react-query';
 import { appAlert } from 'expo-app/app/_layout';
 import { devSkipAutoAnalyzeAtom } from 'expo-app/atoms/devAtoms';
 import { Icon } from 'expo-app/components/Icon';
@@ -41,7 +42,7 @@ import { obs } from 'expo-app/lib/store';
 import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useAtomValue } from 'jotai';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Image, RefreshControl, ScrollView, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AddPackItemActions from '../components/AddPackItemActions';
@@ -123,17 +124,20 @@ export function PackDetailScreen() {
     enabled: !isOwnedByUser,
   });
 
-  // A fresh copy from Duplicate is seeded into the query before the store has all its items. Keep
-  // showing the seeded copy until the store catches up, then stay on the store for good.
-  const [storeCaughtUp, setStoreCaughtUp] = useState(false);
+  // A fresh copy from Duplicate is seeded into the query before the store has all its items. Show
+  // the seeded copy until the store catches up, then drop the seed so a later visit (after items
+  // were edited or removed) never falls back to the stale copy.
   const storeReady =
     isOwnedByUser &&
-    (storeCaughtUp ||
-      storeHasSeededItems({
-        storeItemCount: packFromStore.items.length,
-        seededItemCount: packFromApi ? (packFromApi.items?.length ?? 0) : undefined,
-      }));
-  if (storeReady && !storeCaughtUp) setStoreCaughtUp(true);
+    storeHasSeededItems({
+      storeItemCount: packFromStore.items.length,
+      seededItemCount: packFromApi ? (packFromApi.items?.length ?? 0) : undefined,
+    });
+  const queryClient = useQueryClient();
+  const hasStaleSeed = storeReady && isDefined(packFromApi);
+  useEffect(() => {
+    if (hasStaleSeed) queryClient.removeQueries({ queryKey: ['pack', id], exact: true });
+  }, [hasStaleSeed, queryClient, id]);
 
   // safe-cast: pack is guaranteed non-undefined by the early-return guard below;
   // TypeScript cannot track narrowing across the closure boundary.
