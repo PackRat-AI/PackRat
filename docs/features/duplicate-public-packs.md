@@ -12,11 +12,11 @@ Explore lists packs other people have made public, newest first, filtered by the
 
 ## Duplicating a pack
 
-Duplicate sits in an Explore pack's menu and on its detail screen. Tapping it creates the copy and opens it, ready to edit. The copy is named after the original with "(copy)" added, so it is easy to tell apart, and the name can be changed straight away.
+Copy to my packs sits in an Explore pack's menu and in its detail screen's menu. Tapping it creates the copy and opens it, ready to edit. The copy is named after the original with "(copy)" added, so it is easy to tell apart, and the name can be changed straight away.
 
 ## What the copy carries
 
-The copy takes the original's name, description, category and every item with its weight, quantity, category and notes. It starts private, with no link, and is not tied to the original: later edits on either side stay on that side.
+The copy takes the original's name, description, category and every item with its weight, quantity, category, notes and photo. Item photos are the copier's own copies, so removing or replacing one never touches the original. It starts private, with no link, and is not tied to the original: later edits on either side stay on that side.
 
 ## What the person controls
 
@@ -26,4 +26,4 @@ The copy is an ordinary pack in My Packs. They can rename it, change items, make
 
 - It does not keep the copy in sync with the original.
 - It does not credit or notify the original pack's owner.
-- It does not duplicate trips, photos or anything outside the pack itself.
+- It does not duplicate the pack's cover image, trips or anything outside the pack itself.
