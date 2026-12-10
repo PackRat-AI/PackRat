@@ -1,25 +1,20 @@
 import { isDefined } from '@packrat/guards';
-import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
-import { Chip } from 'expo-app/components/initial/Chip';
-import { WeightBadge } from 'expo-app/components/initial/WeightBadge';
-import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import {
-  calculateTotalWeight,
   getNotes,
   getQuantity,
   hasNotes,
   isConsumable,
   isWorn,
-  shouldShowQuantity,
 } from 'expo-app/lib/utils/itemCalculations';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Platform, ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ItemDetailLayout } from '../components/ItemDetailLayout';
 import { PackItemImage } from '../components/PackItemImage';
 import { SimilarItemsForPackItem } from '../components/SimilarItemsForPackItem';
 import {
@@ -29,7 +24,6 @@ import {
 } from '../hooks';
 
 export function ItemDetailScreen() {
-  const appBarScroll = useTopAppBarScroll();
   const { t } = useTranslation();
   const { id } = useLocalSearchParams();
   const isOwnedByUser = usePackItemOwnershipCheck(id as string);
@@ -45,8 +39,6 @@ export function ItemDetailScreen() {
     id: id as string,
     enabled: !isOwnedByUser,
   }); // Fetch non user owned items from api
-
-  const { colors } = useColorScheme();
 
   const item = isOwnedByUser ? itemFromStore : itemFromApi;
 
@@ -98,125 +90,41 @@ export function ItemDetailScreen() {
     );
   }
 
-  // Get weight unit
-  const weightUnit = item.weightUnit;
-
-  // Use the utility functions
-  const totalWeight = calculateTotalWeight(item);
-  const quantity = getQuantity(item);
-  const isItemConsumable = isConsumable(item);
-  const showQuantity = shouldShowQuantity(item);
-  const isItemWorn = isWorn(item);
-  const itemHasNotes = hasNotes(item);
-  const itemNotes = getNotes(item);
-
   const navigateToChat = () => {
     router.push({
       pathname: '/ai-chat',
-      params: {
-        itemId: item.id,
-        itemName: item.name,
-        contextType: 'item',
-      },
+      params: { itemId: item.id, itemName: item.name, contextType: 'item' },
     });
   };
 
   return (
-    <SafeAreaView edges={['bottom']} className="flex-1">
-      <ScrollView {...appBarScroll}>
-        <PackItemImage
-          item={item}
-          className="h-64 w-full"
-          resizeMode="contain"
-          style={Platform.select({ web: { width: '100%', height: 256 } })}
-        />
-
-        <View className="p-4">
-          <Text className="mb-1 text-2xl font-bold text-foreground">{item.name}</Text>
-          <Text className="mb-3 text-muted-foreground">{item.category}</Text>
-
-          {item.description && (
-            <Text wrap className="mb-4 text-muted-foreground">
-              {item.description}
-            </Text>
-          )}
-
-          <View className="mb-4 flex-row justify-between">
-            <View>
-              <Text className="mb-1 text-xs uppercase text-muted-foreground">
-                {t('packs.weightEach')}
-              </Text>
-              <WeightBadge weight={item.weight} unit={item.weightUnit} />
-            </View>
-
-            {showQuantity && (
-              <View>
-                <Text className="mb-1 text-xs uppercase text-muted-foreground">
-                  {t('packs.quantityLabel')}
-                </Text>
-                <Chip textClassName="text-center text-xs" variant="secondary">
-                  {quantity}
-                </Chip>
-              </View>
-            )}
-
-            {showQuantity && (
-              <View>
-                <Text className="mb-1 text-xs uppercase text-muted-foreground">
-                  {t('packs.totalWeight')}
-                </Text>
-                <WeightBadge weight={totalWeight} unit={weightUnit} />
-              </View>
-            )}
-          </View>
-
-          <View className="mb-4 flex-row gap-3">
-            {isItemConsumable && (
-              <View className="flex-row items-center">
-                <Chip textClassName="text-center text-xs" variant="consumable">
-                  {t('packs.consumable')}
-                </Chip>
-              </View>
-            )}
-
-            {isItemWorn && (
-              <View className="flex-row items-center">
-                <Chip textClassName="text-center text-xs" variant="worn">
-                  {t('packs.worn')}
-                </Chip>
-              </View>
-            )}
-          </View>
-
-          {itemHasNotes && itemNotes && (
-            <View className="mt-2">
-              <Text className="mb-1 text-xs text-muted-foreground">{t('packs.notes')}</Text>
-              <Text textColor={colors.foreground} wrap>
-                {itemNotes}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {isOwnedByUser && (
-          <View className="mt-2 px-4">
-            <Button variant="secondary" onPress={navigateToChat} icon="message-outline">
-              <Text>{t('packs.askAIAboutItem')}</Text>
-            </Button>
-          </View>
-        )}
-
-        {/* Similar Items Section */}
-        <SimilarItemsForPackItem
-          packId={item.packId}
-          itemId={item.id}
-          itemName={item.name}
-          limit={5}
-          threshold={0.1}
-        />
-
-        <View className="mt-8" />
-      </ScrollView>
-    </SafeAreaView>
+    <ItemDetailLayout
+      image={<PackItemImage item={item} className="h-64 w-full" resizeMode="contain" />}
+      name={item.name}
+      category={item.category}
+      description={item.description}
+      notes={hasNotes(item) ? getNotes(item) : null}
+      weight={item.weight}
+      weightUnit={item.weightUnit}
+      quantity={getQuantity(item)}
+      worn={isWorn(item)}
+      consumable={isConsumable(item)}
+      actions={
+        isOwnedByUser ? (
+          <Button variant="secondary" className="flex-1" onPress={navigateToChat}>
+            <Icon name="creation-outline" size={18} />
+            <Text>{t('packs.askAIAboutThis')}</Text>
+          </Button>
+        ) : null
+      }
+    >
+      <SimilarItemsForPackItem
+        packId={item.packId}
+        itemId={item.id}
+        itemName={item.name}
+        limit={5}
+        threshold={0.1}
+      />
+    </ItemDetailLayout>
   );
 }

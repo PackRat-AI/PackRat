@@ -116,6 +116,8 @@ function routingData(payload: PushPayload): Record<string, string> {
     return { weatherLocationId: String(payload.weatherLocationId) };
   if ('tripId' in payload)
     return { tripId: payload.tripId, ...(payload.reportId ? { reportId: payload.reportId } : {}) };
+  if ('packId' in payload)
+    return { packId: payload.packId, sharedPackEvent: payload.sharedPackEvent };
   return { postId: String(payload.postId) };
 }
 

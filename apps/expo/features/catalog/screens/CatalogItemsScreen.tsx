@@ -13,10 +13,12 @@ import { catalogGroupVariantsAtom } from 'expo-app/atoms/catalogGroupAtom';
 import { searchValueAtom } from 'expo-app/atoms/itemListAtoms';
 import { AndroidTabBarInsetFix } from 'expo-app/components/AndroidTabBarInsetFix';
 import { CategoriesFilter } from 'expo-app/components/CategoriesFilter';
-import { Icon } from 'expo-app/components/Icon';
+import { FilterChipRow } from 'expo-app/components/FilterChipRow';
+import { EmptyState } from 'expo-app/components/md3';
 import { withAuthWall } from 'expo-app/features/auth/hocs';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
+import { decodeHtmlEntities } from 'expo-app/lib/utils/decodeHtmlEntities';
 import { Stack, useRouter } from 'expo-router';
 import { useAtom, useSetAtom } from 'jotai';
 import { useMemo, useState } from 'react';
@@ -102,68 +104,40 @@ function CatalogItemsScreen() {
     }
   };
 
-  const filters = useMemo(
-    () => (
-      <CategoriesFilter
-        data={categories}
-        onFilter={setActiveFilter}
-        activeFilter={activeFilter}
-        error={categoriesError}
-        retry={refetchCategories}
-        className="py-4"
+  const filters = categoriesError ? (
+    <CategoriesFilter
+      data={categories}
+      onFilter={setActiveFilter}
+      activeFilter={activeFilter}
+      error={categoriesError}
+      retry={refetchCategories}
+      className="py-4"
+    />
+  ) : (
+    <View className="pt-2 pb-2">
+      <FilterChipRow
+        options={(categories ?? []).map((category) => ({
+          key: category,
+          label: decodeHtmlEntities(category),
+          selected: activeFilter === category,
+          testID: `catalog:filter-${category}`,
+        }))}
+        onToggle={(key) => setActiveFilter(activeFilter === key ? 'All' : key)}
       />
-    ),
-    [categories, activeFilter, categoriesError, refetchCategories],
+    </View>
   );
 
   // On Android the filters are pinned over the list under the large title; iOS keeps them in the
   // (non-sticky) header.
-  const listHeader = useMemo(() => {
-    if (Platform.OS === 'android') {
-      return <TopAppBarLargeTitle title={t('catalog.title')} spaceBelow={pinnedRow.height} />;
-    }
-    if (isSearching) return undefined;
-    return (
+  const listHeader =
+    Platform.OS === 'android' ? (
+      <TopAppBarLargeTitle title={t('catalog.title')} spaceBelow={pinnedRow.height} />
+    ) : isSearching ? undefined : (
       <>
         <IosTransparentHeaderOverlapFix />
         {filters}
       </>
     );
-  }, [isSearching, filters, t, pinnedRow.height]);
-
-  const emptyState = (
-    <View className="flex-1 items-center justify-center p-8">
-      {isPaginatedLoading ? (
-        <ActivityIndicator color={colors.primary} size="large" />
-      ) : paginatedError ? (
-        <>
-          <View className="bg-destructive/10 mb-4 rounded-full p-4">
-            <Icon name="close" size={32} color="text-destructive" />
-          </View>
-          <Text className="mb-1 text-lg font-medium text-foreground">
-            {t('catalog.errorLoadingItems')}
-          </Text>
-          <Text className="text-center text-muted-foreground">
-            {paginatedError.message || t('catalog.somethingWentWrong')}
-          </Text>
-
-          <Button onPress={() => refetch()} className="mt-4" label={t('catalog.retry')} />
-        </>
-      ) : (
-        <>
-          <View className="mb-4 rounded-full bg-muted p-4">
-            <Icon name="magnify" size={32} color="text-muted-foreground" />
-          </View>
-          <Text className="mb-1 text-lg font-medium text-foreground">
-            {t('catalog.noItemsFound')}
-          </Text>
-          <Text className="text-center text-muted-foreground" wrap>
-            {t('catalog.tryDifferentCategory')}
-          </Text>
-        </>
-      )}
-    </View>
-  );
 
   return (
     <>
@@ -189,49 +163,35 @@ function CatalogItemsScreen() {
           </View>
         ) : (
           <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-            <View className="px-4 pt-2">
+            <View className="px-4 pt-2 pb-3">
               {searchResults.length > 0 && (
-                <Text className="text-xs text-muted-foreground">
+                <Text variant="footnote" className="text-muted-foreground">
                   {searchResults.length} {t('catalog.results')}
                 </Text>
               )}
             </View>
 
             {searchResults.map((item: CatalogItem) => (
-              <View className="px-4 pt-4" key={item.id}>
+              <View className="px-4" key={item.id}>
                 <CatalogItemCard item={item} onPress={() => handleItemPress(item)} />
               </View>
             ))}
 
-            {searchResults.length === 0 && (
-              <View className="flex-1 items-center justify-center p-8">
-                {vectorError ? (
-                  <>
-                    <View className="bg-destructive/10 mb-4 rounded-full p-4">
-                      <Icon name="close-circle" size={32} color="text-destructive" />
-                    </View>
-                    <Text className="mb-1 text-lg font-medium text-foreground">
-                      {t('catalog.searchError')}
-                    </Text>
-                    <Text className="text-center text-muted-foreground" wrap>
-                      {t('catalog.unableToSearch')}
-                    </Text>
-                  </>
-                ) : (
-                  <>
-                    <View className="mb-4 rounded-full bg-muted p-4">
-                      <Icon name="magnify" size={32} color="text-muted-foreground" />
-                    </View>
-                    <Text className="mb-1 text-lg font-medium text-foreground">
-                      {t('catalog.noResults')}
-                    </Text>
-                    <Text className="text-center text-muted-foreground" wrap>
-                      {t('catalog.tryAdjustingFilters')}
-                    </Text>
-                  </>
-                )}
-              </View>
-            )}
+            {searchResults.length === 0 &&
+              (vectorError ? (
+                <EmptyState
+                  tone="error"
+                  icon="cloud-off-outline"
+                  title={t('catalog.searchError')}
+                  body={t('catalog.unableToSearch')}
+                />
+              ) : (
+                <EmptyState
+                  icon="magnify"
+                  title={t('catalog.noResults')}
+                  body={t('catalog.tryAdjustingFilters')}
+                />
+              ))}
           </ScrollView>
         )}
       </SearchOverlay>
@@ -239,13 +199,15 @@ function CatalogItemsScreen() {
       <View className="flex-1">
         <Animated.FlatList
           data={groupedItems}
-          keyExtractor={(item) => item.key}
-          renderItem={({ item }) => (
+          keyExtractor={(group) => group.key}
+          renderItem={({ item: group }) => (
             <View className="px-4">
-              <CatalogItemCard item={item.representative} onPress={() => handleGroupPress(item)} />
+              <CatalogItemCard
+                item={group.representative}
+                onPress={() => handleGroupPress(group)}
+              />
             </View>
           )}
-          ItemSeparatorComponent={ItemSeparator}
           ListHeaderComponent={listHeader}
           {...appBarScroll}
           refreshControl={
@@ -262,22 +224,34 @@ function CatalogItemsScreen() {
           ListFooterComponent={
             <>
               <View className="py-4">
-                {isFetchingNextPage ? (
-                  <ActivityIndicator className="text-primary" />
-                ) : hasNextPage ? (
-                  <Text className="text-center text-xs text-muted-foreground">
-                    {t('catalog.scrollToLoadMore')}
-                  </Text>
-                ) : paginatedItems.length > 0 ? (
-                  <Text className="text-center text-xs text-muted-foreground" wrap>
-                    {t('catalog.endOfCatalog')}
-                  </Text>
-                ) : null}
+                {isFetchingNextPage ? <ActivityIndicator className="text-primary" /> : null}
               </View>
               <AndroidTabBarInsetFix />
             </>
           }
-          ListEmptyComponent={emptyState}
+          ListEmptyComponent={
+            isPaginatedLoading ? (
+              <View className="flex-1 items-center justify-center p-8">
+                <ActivityIndicator color={colors.primary} size="large" />
+              </View>
+            ) : paginatedError ? (
+              <EmptyState
+                tone="error"
+                icon="cloud-off-outline"
+                title={t('catalog.errorLoadingItems')}
+                body={t('packs.loadFailedBody')}
+                action={
+                  <Button variant="tonal" onPress={() => refetch()} label={t('catalog.retry')} />
+                }
+              />
+            ) : (
+              <EmptyState
+                icon="magnify"
+                title={t('catalog.noItemsFound')}
+                body={t('catalog.tryDifferentCategory')}
+              />
+            )
+          }
         />
         <TopAppBarPinned onHeightChange={pinnedRow.onHeightChange}>
           {isSearching ? null : filters}
@@ -285,10 +259,6 @@ function CatalogItemsScreen() {
       </View>
     </>
   );
-}
-
-function ItemSeparator() {
-  return <View className="h-2" />;
 }
 
 export default withAuthWall({ Component: CatalogItemsScreen, AuthWall: CatalogItemsAuthWall });

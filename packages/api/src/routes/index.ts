@@ -20,6 +20,7 @@ import {
   safetyCheckInRoutes,
 } from './safetyCheckIn';
 import { seasonSuggestionsRoutes } from './seasonSuggestions';
+import { packSharingRoutes, sharedPacksRoutes } from './sharedPacks';
 import { shoppingListRoutes } from './shoppingList';
 import { trailConditionsRoutes } from './trailConditions';
 import { trailsRoutes } from './trails';
@@ -42,6 +43,8 @@ export const routes = new Elysia({ prefix: '/api' })
   .use(guidesRoutes)
   .use(feedRoutes)
   .use(packsRoutes)
+  .use(packSharingRoutes)
+  .use(sharedPacksRoutes)
   .use(tripsRoutes)
   .use(gearRoutes)
   .use(shoppingListRoutes)

@@ -1,13 +1,8 @@
-import {
-  getAppBarOptions,
-  TopAppBarLargeTitle,
-  TopAppBarPinned,
-  useTopAppBarAnimatedScroll,
-  useTopAppBarPinnedRow,
-} from '@packrat/ui/src/app-bar';
+import { makeEnumGuard } from '@packrat/guards';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
+import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { SearchOverlay } from '@packrat/ui/src/search-overlay';
-import { SegmentedControl } from '@packrat/ui/src/segmented-control';
 import { AndroidTabBarInsetFix } from 'expo-app/components/AndroidTabBarInsetFix';
 import { Icon } from 'expo-app/components/Icon';
 import { useUnreadTripIds } from 'expo-app/features/trail-conditions/hooks/useTrailReportAlerts';
@@ -17,16 +12,29 @@ import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { Link, Stack, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TripCard } from '../components/TripCard';
 import { useTrips, useUnreadTripWeatherAlerts } from '../hooks';
 import type { Trip } from '../types';
 import { splitTripsByTiming } from '../utils/tripDateUtils';
 
-/** The Trips app bar: Trip Stats and Trail Conditions when they are open, then New Trip. */
-function TripsHeaderActions() {
+const TIMING_FILTERS = Object.freeze(['all', 'upcoming', 'past'] as const);
+type TimingFilter = (typeof TIMING_FILTERS)[number];
+const isTimingFilter = makeEnumGuard(TIMING_FILTERS);
+
+/**
+ * The Trips app bar: Trip Stats and Trail Conditions when they are open, a filter menu, then New
+ * Trip. The filter replaces an Upcoming / Past switch, the way Calendar and Gmail filter from the
+ * bar and show everything by default.
+ */
+function TripsHeaderActions({
+  filter,
+  onFilterChange,
+}: {
+  filter: TimingFilter;
+  onFilterChange: (filter: TimingFilter) => void;
+}) {
   const { colors } = useColorScheme();
   const { t } = useTranslation();
   const enableTripStats = useFeatureFlag('enableTripStats');
@@ -59,6 +67,35 @@ function TripsHeaderActions() {
           </Pressable>
         </Link>
       ) : null}
+      <DropdownMenu
+        items={TIMING_FILTERS.map((value) =>
+          createDropdownItem({
+            actionKey: value,
+            title:
+              value === 'all'
+                ? t('trips.allTrips')
+                : value === 'upcoming'
+                  ? t('trips.upcoming')
+                  : t('trips.past'),
+            state: { checked: filter === value },
+          }),
+        )}
+        onItemPress={(item) => {
+          if (isTimingFilter(item.actionKey)) onFilterChange(item.actionKey);
+        }}
+      >
+        <View
+          testID={testIds.trips.filterBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t('trips.filterTrips')}
+          className="mx-2"
+        >
+          <Icon
+            name={filter === 'all' ? 'filter-variant' : 'filter-variant-plus'}
+            color={filter === 'all' ? colors.foreground : colors.primary}
+          />
+        </View>
+      </DropdownMenu>
       <Link href="/trip/new" asChild>
         <Pressable
           testID={testIds.trips.createBtn}
@@ -77,15 +114,16 @@ function TripsHeaderActions() {
 export function TripsListScreen() {
   const router = useRouter();
   const { t } = useTranslation();
-  const appBarScroll = useTopAppBarAnimatedScroll();
-  const pinnedRow = useTopAppBarPinnedRow();
+  const appBarScroll = useTopAppBarScroll();
   const trips = useTrips();
   const unreadTripIds = useUnreadTripIds();
   const unreadWeatherTripIds = useUnreadTripWeatherAlerts();
   const [searchValue, setSearchValue] = useState('');
-  const [timing, setTiming] = useState<'upcoming' | 'past'>('upcoming');
+  const [timing, setTiming] = useState<TimingFilter>('all');
   const { upcoming, past } = useMemo(() => splitTripsByTiming({ trips }), [trips]);
-  const visibleTrips = timing === 'upcoming' ? upcoming : past;
+  // Everything by default: the next trip first, then trips already done, most recent first.
+  const visibleTrips =
+    timing === 'upcoming' ? upcoming : timing === 'past' ? past : [...upcoming, ...past];
 
   const filteredTrips = useMemo(() => {
     const trimmed = searchValue.trim();
@@ -197,19 +235,6 @@ export function TripsListScreen() {
     );
   };
 
-  const timingSegments =
-    trips.length > 0 ? (
-      // Android pins this under the top app bar, so it carries its own bottom spacing there.
-      <View className={Platform.OS === 'android' ? 'px-4 pt-3 pb-2' : 'px-4 pt-3'}>
-        <SegmentedControl
-          testID={testIds.trips.timingSegments}
-          values={[t('trips.upcoming'), t('trips.past')]}
-          selectedIndex={timing === 'upcoming' ? 0 : 1}
-          onIndexChange={(index) => setTiming(index === 0 ? 'upcoming' : 'past')}
-        />
-      </View>
-    ) : null;
-
   return (
     <SafeAreaView className="flex-1" edges={['bottom']}>
       <Stack.Screen
@@ -217,51 +242,40 @@ export function TripsListScreen() {
           ...getAppBarOptions(),
           title: t('trips.trips'),
           headerBackVisible: false,
-          headerRight: () => <TripsHeaderActions />,
+          headerRight: () => <TripsHeaderActions filter={timing} onFilterChange={setTiming} />,
         }}
       />
       <SearchOverlay
         placeholder={t('trips.searchPlaceholder')}
         value={searchValue}
         onChangeText={setSearchValue}
-        androidHeaderRightActions={<TripsHeaderActions />}
+        androidHeaderRightActions={
+          <TripsHeaderActions filter={timing} onFilterChange={setTiming} />
+        }
       >
         {renderSearchContent()}
       </SearchOverlay>
 
-      <View className="flex-1">
-        <Animated.FlatList
-          data={visibleTrips}
-          keyExtractor={(item) => item.id}
-          {...appBarScroll}
-          ListHeaderComponent={
-            Platform.OS === 'android' ? (
-              <TopAppBarLargeTitle title={t('trips.trips')} spaceBelow={pinnedRow.height} />
-            ) : (
-              (timingSegments ?? undefined)
-            )
-          }
-          contentInsetAdjustmentBehavior="automatic"
-          renderItem={({ item }) => (
-            <View className="px-4 pt-4">
-              <TripCard
-                trip={item}
-                onPress={handleTripPress}
-                hasUnreadReport={unreadTripIds.has(item.id)}
-                hasUnreadWeatherAlert={unreadWeatherTripIds.has(item.id)}
-                showUpcomingStatus={timing === 'upcoming'}
-              />
-            </View>
-          )}
-          ListEmptyComponent={renderEmptyState()}
-          ListFooterComponent={<AndroidTabBarInsetFix />}
-          contentContainerStyle={{ flexGrow: 1 }}
-        />
-        {/* Android: the segments sit under the large title, then pin under the top app bar. */}
-        <TopAppBarPinned onHeightChange={pinnedRow.onHeightChange}>
-          {timingSegments}
-        </TopAppBarPinned>
-      </View>
+      <FlatList
+        data={visibleTrips}
+        keyExtractor={(trip) => trip.id}
+        {...appBarScroll}
+        ListHeaderComponent={<TopAppBarLargeTitle title={t('trips.trips')} />}
+        contentInsetAdjustmentBehavior="automatic"
+        renderItem={({ item: trip }) => (
+          <View className="px-4 pt-4">
+            <TripCard
+              trip={trip}
+              onPress={handleTripPress}
+              hasUnreadReport={unreadTripIds.has(trip.id)}
+              hasUnreadWeatherAlert={unreadWeatherTripIds.has(trip.id)}
+            />
+          </View>
+        )}
+        ListEmptyComponent={renderEmptyState()}
+        ListFooterComponent={<AndroidTabBarInsetFix />}
+        contentContainerStyle={{ flexGrow: 1 }}
+      />
     </SafeAreaView>
   );
 }

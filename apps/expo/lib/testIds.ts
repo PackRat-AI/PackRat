@@ -170,10 +170,55 @@ export const testIds = Object.freeze({
     editBtn: 'packs:edit',
     addItemBtn: 'add-item-button', // keep Maestro value
     askAIBtn: 'ask-ai-button', // keep Maestro value
+    startPackingBtn: 'packs:start-packing',
+    resetPackingBtn: 'packs:reset-packing',
     moreActionsBtn: 'pack-more-actions', // keep Maestro value
+    packingOpenPackBtn: 'packs:packing-open-pack',
     listItem: (id: string | number) => `packs:list-item-${id}`,
     categoryChip: (category: string) => `packs:category-chip-${category}`,
     publicToggle: 'packs:public-toggle',
+  }),
+
+  // ── Shared packs ──────────────────────────────────────────────────────────
+  app: Object.freeze({
+    snackbar: 'app:snackbar',
+  }),
+  sharedPacks: Object.freeze({
+    screen: 'shared-packs:screen',
+    scopeControl: 'shared-packs:scope',
+    list: 'shared-packs:list',
+    skeleton: 'shared-packs:skeleton',
+    emptyState: 'shared-packs:empty',
+    errorState: 'shared-packs:error',
+    earlyAccessState: 'shared-packs:early-access',
+    retryBtn: 'shared-packs:retry',
+    shareAPackBtn: 'shared-packs:share-a-pack',
+    card: (id: string) => `shared-packs:card-${id}`,
+    unseenDot: (id: string) => `shared-packs:unseen-${id}`,
+    invite: (id: string) => `shared-packs:invite-${id}`,
+    acceptInviteBtn: (id: string) => `shared-packs:invite-accept-${id}`,
+    declineInviteBtn: (id: string) => `shared-packs:invite-decline-${id}`,
+    membersSheet: 'shared-packs:members-sheet',
+    membersRow: 'shared-packs:members-row',
+    shareWithPeopleAction: 'shared-packs:share-with-people',
+    inviteEmailInput: 'shared-packs:invite-email',
+    inviteRoleControl: 'shared-packs:invite-role',
+    inviteSubmitBtn: 'shared-packs:invite-submit',
+    inviteStatus: 'shared-packs:invite-status',
+    member: (userId: string) => `shared-packs:member-${userId}`,
+    memberRoleMenu: (userId: string) => `shared-packs:member-role-${userId}`,
+    pendingInvite: (id: string) => `shared-packs:pending-${id}`,
+    cancelInviteBtn: (id: string) => `shared-packs:pending-cancel-${id}`,
+    createLinkBtn: 'shared-packs:link-create',
+    copyLinkBtn: 'shared-packs:link-copy',
+    sendLinkBtn: 'shared-packs:link-send',
+    linkMenu: 'shared-packs:link-menu',
+    editorsCanInviteToggle: 'shared-packs:editors-can-invite',
+    leaveBtn: 'shared-packs:leave',
+    stopSharingBtn: 'shared-packs:stop-sharing',
+    joinScreen: 'shared-packs:join',
+    joinDeadState: 'shared-packs:join-dead',
+    addedBy: (itemId: string) => `shared-packs:added-by-${itemId}`,
   }),
 
   // ── Pack items ────────────────────────────────────────────────────────────
@@ -209,7 +254,6 @@ export const testIds = Object.freeze({
   // ── Trips ─────────────────────────────────────────────────────────────────
   tripStats: Object.freeze({
     screen: 'trip-stats:screen',
-    profileRow: 'trip-stats:profile-row',
     emptyPlanTripBtn: 'trip-stats:empty-plan-trip',
     addGoalBtn: 'trip-stats:add-goal',
     setGoalBtn: 'trip-stats:set-goal',
@@ -327,6 +371,7 @@ export const testIds = Object.freeze({
     descriptionInputContainer: 'trips:description-input-container',
     submitBtn: 'submit-trip-button', // keep Maestro value
     deleteBtn: 'trips:delete',
+    moreActionsBtn: 'trips:more-actions',
     deleteConfirmBtn: 'trips:delete-confirm',
     editBtn: 'trips:edit',
     inlineDeleteBtn: 'trips:inline-delete',
@@ -339,8 +384,8 @@ export const testIds = Object.freeze({
     listItem: (id: string | number) => `trips:list-item-${id}`,
     newTrailReportLabel: (id: string) => `trips:new-trail-report-${id}`,
     weatherAlertLabel: (id: string) => `trips:weather-alert-${id}`,
-    upcomingStatus: (id: string) => `trips:upcoming-status-${id}`,
-    timingSegments: 'trips:timing-segments',
+    status: (id: string) => `trips:status-${id}`,
+    filterBtn: 'trips:filter',
     weatherSection: 'trips:weather-section',
     weatherBeyondRange: 'trips:weather-beyond-range',
     weatherPartial: 'trips:weather-partial',
@@ -613,20 +658,27 @@ export const testIds = Object.freeze({
 
   // ── Profile ───────────────────────────────────────────────────────────────
   profile: Object.freeze({
+    avatarBtn: 'profile:avatar',
     signOutBtn: 'sign-out-button', // keep Maestro value
     firstNameInput: 'profile:first-name-input',
     lastNameInput: 'profile:last-name-input',
-    usernameInput: 'profile:username-input',
     saveBtn: 'profile:save',
     nameEditBtn: 'profile:name-edit',
     settingsBtn: 'profile:settings-btn',
+    packsCount: 'profile:packs-count',
+    tripsCount: 'profile:trips-count',
+    sharedPacksCount: 'profile:shared-packs-count',
+    emailRow: 'profile:email',
+    memberSinceRow: 'profile:member-since',
+    deleteAccountBtn: 'profile:delete-account',
+    snackbar: 'profile:snackbar',
+    guestCard: 'profile:guest-card',
+    createAccountBtn: 'profile:create-account',
   }),
 
   // ── Settings ──────────────────────────────────────────────────────────────
   settings: Object.freeze({
     aiModelsSection: 'settings:ai-models',
-    dangerZone: 'settings:danger-zone',
-    deleteAccountBtn: 'settings:delete-account',
     weightUnitControl: 'settings:weight-unit',
     temperatureUnitControl: 'settings:temperature-unit',
     speedUnitControl: 'settings:speed-unit',
@@ -638,6 +690,18 @@ export const testIds = Object.freeze({
     upgradeToProBtn: 'settings:upgrade-to-pro',
     manageSubscriptionBtn: 'settings:manage-subscription',
     restorePurchasesBtn: 'settings:restore-purchases',
+    planRow: 'settings:plan',
+    syncStatusRow: 'settings:sync-status',
+    syncNowBtn: 'settings:sync-now',
+    syncSignInBtn: 'settings:sync-sign-in',
+    notificationsToggle: 'settings:notifications',
+    blockedPeopleRow: 'settings:blocked-people',
+    modelDownloadBtn: 'settings:model-download',
+    modelCancelBtn: 'settings:model-cancel',
+    modelDeleteBtn: 'settings:model-delete',
+    resetPreferencesBtn: 'settings:reset-preferences',
+    aboutRow: 'settings:about',
+    snackbar: 'settings:snackbar',
   }),
 
   // ── Paywall ───────────────────────────────────────────────────────────────
@@ -651,10 +715,28 @@ export const testIds = Object.freeze({
 
   // ── AI Chat ───────────────────────────────────────────────────────────────
   aiChat: Object.freeze({
+    forecastCard: 'ai-chat:forecast-card',
+    forecastDay: (date: string) => `ai-chat:forecast-day:${date}`,
     input: 'ai-chat:input',
     sendBtn: 'ai-chat:send',
     stopBtn: 'ai-chat:stop',
     assistantMessage: (id: string | number) => `ai-chat:assistant-message-${id}`,
+    userMessage: (id: string | number) => `ai-chat:user-message-${id}`,
+    modeBtn: 'ai-chat:mode',
+    modeCloud: 'ai-chat:mode-cloud',
+    modeOnDevice: 'ai-chat:mode-on-device',
+    downloadCard: 'ai-chat:download-card',
+    downloadModelBtn: 'ai-chat:download-model',
+    clearBtn: 'ai-chat:clear',
+    backBtn: 'ai-chat:back',
+    suggestionChip: (label: string) => `ai-chat:suggestion-${label}`,
+    locationChip: 'ai-chat:location',
+    copyAction: 'ai-chat:action-copy',
+    reportAction: 'ai-chat:action-report',
+    retryBtn: 'ai-chat:retry',
+    clearChatBtn: 'ai-chat:clear-chat',
+    scrollToBottomBtn: 'ai-chat:scroll-to-bottom',
+    snackbar: 'ai-chat:snackbar',
   }),
 
   // ── Weather ───────────────────────────────────────────────────────────────

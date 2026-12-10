@@ -77,7 +77,7 @@ export function CatalogItemsGenerativeUI({ toolInvocation }: CatalogItemsGenerat
       return (
         <View>
           {/* Header */}
-          <Text variant="callout" className="text-sm text-foreground uppercase" color="secondary">
+          <Text variant="subhead" className="font-medium text-primary">
             {t('ai.tools.catalogGears')}
           </Text>
 
@@ -85,11 +85,10 @@ export function CatalogItemsGenerativeUI({ toolInvocation }: CatalogItemsGenerat
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingVertical: 12 }}
-            className="max-h-80 rounded-2xl overflow-hidden"
-            // pagingEnabled
+            contentContainerStyle={{ paddingVertical: 8 }}
+            className="max-h-80"
           >
-            <View className="flex-row gap-4">
+            <View className="flex-row gap-2">
               {items.map((item, _index) => (
                 <View key={item.id} style={{ width: screenWidth - 64 }}>
                   <CatalogItemCard onPress={() => handleItemPress(item)} item={item} />

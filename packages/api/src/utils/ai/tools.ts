@@ -3,6 +3,17 @@ import { executeSqlAiTool } from '@packrat/api/services/executeSqlAiTool';
 import { captureApiException } from '@packrat/api/utils/sentry';
 import { z } from 'zod';
 
+// Name geocoders (OpenWeather, WeatherAPI) resolve landmarks to the wrong place:
+// "Yosemite Valley" lands in Kentucky, "Mount Rainier" in Maryland. The model knows where
+// a trail, park or peak is, so it supplies the coordinates and the name is only a label.
+const weatherPlaceInput = {
+  location: z.string().describe('The place as the user would name it, e.g. "Yosemite Valley"'),
+  lat: z.number().min(-90).max(90).describe('Latitude of the place, in decimal degrees'),
+  lon: z.number().min(-180).max(180).describe('Longitude of the place, in decimal degrees'),
+};
+
+const isoDateInput = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+
 export async function createTools(userId: string) {
   const { tool } = await import('ai');
   const weatherService = new WeatherService();
@@ -92,15 +103,16 @@ export async function createTools(userId: string) {
     }),
 
     getWeatherForLocation: tool({
-      description: 'Get current weather information for a specific location.',
-      inputSchema: z.object({
-        location: z
-          .string()
-          .describe('Location to get weather for (city, state, coordinates, or trail name)'),
-      }),
-      execute: async ({ location }) => {
+      description:
+        'Get the weather right now at a location. For any future day ("tomorrow", "this ' +
+        'weekend", trip dates) use getWeatherForecast instead.',
+      inputSchema: z.object(weatherPlaceInput),
+      execute: async ({ location, lat, lon }) => {
         try {
-          const weatherData = await weatherService.getWeatherForLocation(location);
+          const weatherData = await weatherService.getWeatherForLocation({
+            location,
+            coordinates: { lat, lon },
+          });
           return {
             success: true,
             data: {
@@ -118,6 +130,42 @@ export async function createTools(userId: string) {
           return {
             success: false,
             error: error instanceof Error ? error.message : 'Failed to get weather data',
+          };
+        }
+      },
+    }),
+
+    getWeatherForecast: tool({
+      description:
+        'Get the daily weather forecast (up to 10 days from today) for a location: condition, ' +
+        'high and low, chance of rain and snow, precipitation and max wind per day. Use it for ' +
+        'any question about a future day, such as "tomorrow", "this weekend" or trip dates; ' +
+        'work out the dates from the current date and pass them as startDate and endDate.',
+      inputSchema: z.object({
+        ...weatherPlaceInput,
+        startDate: isoDateInput.optional().describe('First day wanted, YYYY-MM-DD'),
+        endDate: isoDateInput.optional().describe('Last day wanted, YYYY-MM-DD (inclusive)'),
+      }),
+      execute: async ({ location, lat, lon, startDate, endDate }) => {
+        try {
+          const data = await weatherService.getForecastForLocation({
+            location,
+            coordinates: { lat, lon },
+            startDate,
+            endDate,
+            userId,
+          });
+          return { success: true, data };
+        } catch (error) {
+          captureApiException({
+            error,
+            operation: 'aiTools.getWeatherForecast',
+            userId,
+            extra: { location, lat, lon, startDate, endDate },
+          });
+          return {
+            success: false,
+            error: error instanceof Error ? error.message : 'Failed to get the forecast',
           };
         }
       },
@@ -280,7 +328,7 @@ export async function createTools(userId: string) {
           const result = await aiService.perplexitySearch(query);
           return { data: result, success: true };
         } catch (error) {
-          console.error('webSearchTool', error);
+          captureApiException({ error, operation: 'aiTools.webSearch', extra: { query } });
           return {
             success: false,
             error: error instanceof Error ? error.message : 'Search failed',

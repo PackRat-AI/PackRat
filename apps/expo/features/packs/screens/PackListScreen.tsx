@@ -1,3 +1,4 @@
+import { makeEnumGuard } from '@packrat/guards';
 import {
   getAppBarOptions,
   TopAppBarLargeTitle,
@@ -10,38 +11,28 @@ import { IosTransparentHeaderOverlapFix } from '@packrat/ui/src/ios-transparent-
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { SearchOverlay } from '@packrat/ui/src/search-overlay';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
+import { Text } from '@packrat/ui/src/text';
 import { AndroidTabBarInsetFix } from 'expo-app/components/AndroidTabBarInsetFix';
-import { Icon } from 'expo-app/components/Icon';
+import { FilterChipRow } from 'expo-app/components/FilterChipRow';
+import { EmptyState } from 'expo-app/components/md3';
 import { useAuth } from 'expo-app/features/auth/hooks/useAuth';
 import { PackCard } from 'expo-app/features/packs/components/PackCard';
 import { SearchResults } from 'expo-app/features/packs/components/SearchResults';
 import SyncBanner from 'expo-app/features/packs/components/SyncBanner';
 import { activeFilterAtom, searchValueAtom } from 'expo-app/features/packs/packListAtoms';
+import { ExtendedFab, FAB_CLEARANCE } from 'expo-app/features/trip-stats/components/StatsParts';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
-import { Link, Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAtom } from 'jotai';
 import { useCallback, useState } from 'react';
-import {
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Platform, RefreshControl, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAllPacks } from '../hooks/useAllPacks';
 import { usePacks } from '../hooks/usePacks';
 import type { Pack, PackCategory, PackInStore } from '../types';
-
-type FilterOption = {
-  label: string;
-  value: PackCategory | 'all';
-};
 
 type PackListRow = {
   id: string;
@@ -49,56 +40,43 @@ type PackListRow = {
   category: PackCategory | null;
 };
 
-function CreatePackIconButton() {
-  const { colors } = useColorScheme();
-  const { t } = useTranslation();
-  return (
-    <Link href="/pack/new" asChild>
-      <Pressable
-        testID={testIds.packs.createBtn}
-        accessibilityLabel={t('packs.createNewPack')}
-        className="mx-2"
-      >
-        <Icon name="plus" color={colors.foreground} />
-      </Pressable>
-    </Link>
-  );
-}
-
 const USER_PACKS_INDEX = 0;
 const ALL_PACKS_INDEX = 1;
 
+const CATEGORIES = Object.freeze([
+  'hiking',
+  'backpacking',
+  'camping',
+  'climbing',
+  'winter',
+  'desert',
+  'custom',
+] as const satisfies readonly PackCategory[]);
+const isListedCategory = makeEnumGuard(CATEGORIES);
+
+/**
+ * Packs, laid out like Gmail and Google Keep: search in the top app bar, a Mine / Community
+ * segmented button, category filter chips, a list of pack cards, and the extended FAB for the
+ * one primary action, starting a new pack.
+ */
 export function PackListScreen() {
   const { t } = useTranslation();
-  const appBarScroll = useTopAppBarAnimatedScroll();
-  const pinnedRow = useTopAppBarPinnedRow();
   const router = useRouter();
   const userPacks = usePacks();
   const [searchValue, setSearchValue] = useAtom(searchValueAtom);
   const [activeFilter, setActiveFilter] = useAtom(activeFilterAtom);
   const { isAuthenticated } = useAuth();
   const { view } = useLocalSearchParams();
-  const isAllPacksView = view === 'all';
   const [selectedTypeIndex, setSelectedTypeIndex] = useState(
-    isAllPacksView ? ALL_PACKS_INDEX : USER_PACKS_INDEX,
+    view === 'all' ? ALL_PACKS_INDEX : USER_PACKS_INDEX,
   );
-  const allPacksQuery = useAllPacks(selectedTypeIndex === ALL_PACKS_INDEX);
-
+  const isCommunity = selectedTypeIndex === ALL_PACKS_INDEX;
+  const allPacksQuery = useAllPacks(isCommunity);
   const { colors } = useColorScheme();
+  const appBarScroll = useTopAppBarAnimatedScroll();
+  const pinnedRow = useTopAppBarPinnedRow();
 
-  const filterOptions: FilterOption[] = [
-    { label: t('packs.all'), value: 'all' },
-    { label: t('packs.categories.hiking'), value: 'hiking' },
-    { label: t('packs.categories.backpacking'), value: 'backpacking' },
-    { label: t('packs.categories.camping'), value: 'camping' },
-    { label: t('packs.categories.climbing'), value: 'climbing' },
-    { label: t('packs.categories.winter'), value: 'winter' },
-    { label: t('packs.categories.desert'), value: 'desert' },
-    { label: t('packs.categories.custom'), value: 'custom' },
-  ];
-
-  const packs = selectedTypeIndex === USER_PACKS_INDEX ? userPacks : allPacksQuery.data;
-
+  const packs = isCommunity ? allPacksQuery.data : userPacks;
   const filteredPacks = packs?.filter((pack: PackListRow) => {
     const matchesSearch = pack.name.toLowerCase().includes(searchValue.toLowerCase());
     const matchesCategory = activeFilter === 'all' || pack.category === activeFilter;
@@ -106,143 +84,98 @@ export function PackListScreen() {
   });
 
   const handlePackPress = useCallback(
-    (pack: Pack | PackInStore) => {
-      router.push({
-        pathname: '/pack/[id]',
-        params: { id: pack.id },
-      });
-    },
+    (pack: Pack | PackInStore) => router.push({ pathname: '/pack/[id]', params: { id: pack.id } }),
     [router],
   );
+  const handleCreatePack = () => router.push({ pathname: '/pack/new' });
 
-  const handleCreatePack = () => {
-    router.push({ pathname: '/pack/new' });
-  };
+  const filters = (
+    // iOS keeps these in the list header; on Android TopAppBarPinned owns the (animated) fill, so
+    // nothing here may paint a background.
+    <View className="pb-2">
+      {!isAuthenticated && <SyncBanner title={t('packs.syncBanner')} />}
+      {isAuthenticated && (
+        <View className="px-4 pt-2 pb-1">
+          <SegmentedControl
+            enabled={isAuthenticated}
+            values={[t('packs.mine'), t('packs.community')]}
+            selectedIndex={selectedTypeIndex}
+            onIndexChange={setSelectedTypeIndex}
+          />
+        </View>
+      )}
+      <FilterChipRow
+        options={CATEGORIES.map((category) => ({
+          key: category,
+          label: t(`packs.categories.${category}`),
+          selected: activeFilter === category,
+          testID: `packs:filter-${category}`,
+        }))}
+        onToggle={(key) => {
+          if (activeFilter === key) setActiveFilter('all');
+          else if (isListedCategory(key)) setActiveFilter(key);
+        }}
+      />
+    </View>
+  );
 
-  const handleRetryAllPacks = () => {
-    allPacksQuery.refetch();
-  };
-
-  const renderFilterChip = ({ label, value }: FilterOption) => (
-    <TouchableOpacity
-      key={value}
-      onPress={() => setActiveFilter(value)}
-      className={`h-8 justify-center rounded-lg border px-4 ${activeFilter === value ? 'border-transparent bg-secondary' : 'border-border'}`}
-    >
-      <Text
-        className={`text-sm font-medium ${activeFilter === value ? 'text-secondary-foreground' : 'text-muted-foreground'}`}
-      >
-        {label}
+  const packCount =
+    filteredPacks && filteredPacks.length > 0 ? (
+      <Text variant="footnote" className="px-4 pb-2 text-muted-foreground">
+        {t('packs.packCount', { count: filteredPacks.length })}
       </Text>
-    </TouchableOpacity>
-  );
+    ) : null;
 
-  const handleSearchResultPress = useCallback(
-    (pack: Pack | PackInStore) => {
-      handlePackPress(pack);
-    },
-    [handlePackPress],
-  );
-
-  const renderAllPacksEmptyState = () => {
-    if (allPacksQuery.isLoading) {
+  const emptyState = () => {
+    if (isCommunity && allPacksQuery.isLoading) {
       return (
         <View className="flex-1 items-center justify-center p-8">
           <ActivityIndicator />
         </View>
       );
     }
-
-    if (allPacksQuery.isError) {
+    if (isCommunity && allPacksQuery.isError) {
       return (
-        <View className="flex-1 items-center justify-center p-8">
-          <View className="bg-destructive/10 mb-4 rounded-full p-4">
-            <Icon name="exclamation" size={32} color="text-destructive" />
-          </View>
-          <Text className="mb-2 text-lg font-medium text-foreground">
-            {t('packs.failedToLoadPacks')}
-          </Text>
-          <Text className="mb-6 text-center text-muted-foreground">
-            {allPacksQuery.error?.message || t('packs.pleaseTryAgain')}
-          </Text>
-          <View className="flex-row justify-center">
-            <Button variant="secondary" onPress={handleRetryAllPacks}>
+        <EmptyState
+          tone="error"
+          icon="cloud-off-outline"
+          title={t('packs.failedToLoadPacks')}
+          body={t('packs.loadFailedBody')}
+          action={
+            <Button variant="tonal" onPress={() => allPacksQuery.refetch()}>
               <Text>{t('packs.tryAgain')}</Text>
             </Button>
-          </View>
-        </View>
+          }
+        />
       );
     }
-
-    // No packs found (success state but empty data)
-    return (
-      <View className="flex-1 items-center justify-center p-8">
-        <View className="mb-4 rounded-full bg-muted p-4">
-          <Icon name="basket-outline" size={32} color="text-muted-foreground" />
-        </View>
-        <Text className="mb-2 text-lg font-medium text-foreground">
-          No {activeFilter === 'all' ? '' : activeFilter} packs found
-        </Text>
-        <Text className="mb-6 text-center text-muted-foreground">
-          {activeFilter === 'all'
-            ? 'No public packs are available at the moment.'
-            : `No public ${activeFilter} packs are available.`}
-        </Text>
-        <Button
-          testID={testIds.packs.emptyCreateBtn}
-          accessibilityLabel={testIds.packs.emptyCreateBtn}
-          onPress={handleCreatePack}
-          label={t('packs.createNewPack')}
+    if (isCommunity) {
+      return (
+        <EmptyState
+          icon="account-group-outline"
+          title={t('packs.emptyCommunityTitle')}
+          body={t('packs.emptyCommunityBody')}
         />
-      </View>
+      );
+    }
+    return (
+      <EmptyState
+        icon="bag-personal-outline"
+        title={t('packs.emptyMineTitle')}
+        body={activeFilter === 'all' ? t('packs.emptyMineBody') : t('packs.emptyMineFilteredBody')}
+        action={
+          activeFilter === 'all' ? (
+            <Button
+              testID={testIds.packs.emptyCreateBtn}
+              accessibilityLabel={testIds.packs.emptyCreateBtn}
+              onPress={handleCreatePack}
+              label={t('packs.newPack')}
+            />
+          ) : undefined
+        }
+      />
     );
   };
-
-  const filters = (
-    // iOS paints the sticky header itself; on Android TopAppBarPinned owns the (animated) fill.
-    <View className={Platform.OS === 'ios' ? 'bg-background' : undefined}>
-      {!isAuthenticated && <SyncBanner title={t('packs.syncBanner')} />}
-      {isAuthenticated && (
-        <View className="px-4">
-          <SegmentedControl
-            enabled={isAuthenticated}
-            values={['My Packs', 'All Packs']}
-            selectedIndex={selectedTypeIndex}
-            onIndexChange={(index) => {
-              setSelectedTypeIndex(index);
-            }}
-          />
-        </View>
-      )}
-      {/* Chips run edge to edge and scroll under the screen margin; only their content is inset. */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        className="py-3"
-        contentContainerClassName="gap-2 px-4"
-      >
-        {filterOptions.map(renderFilterChip)}
-      </ScrollView>
-    </View>
-  );
-
-  const emptyState =
-    selectedTypeIndex === ALL_PACKS_INDEX ? (
-      renderAllPacksEmptyState()
-    ) : (
-      <View className="flex-1 items-center justify-center p-8">
-        <View className="mb-4 rounded-full bg-muted p-4">
-          <Icon name="backpack" size={32} color="text-muted-foreground" />
-        </View>
-        <Text className="mb-1 text-lg font-medium text-foreground">{t('packs.noPacksFound')}</Text>
-        <Text className="mb-6 text-center text-muted-foreground">
-          {activeFilter === 'all'
-            ? "You haven't created or found any public packs yet."
-            : `You don't have any ${activeFilter} packs.`}
-        </Text>
-        <Button onPress={handleCreatePack} label={t('packs.createNewPack')} />
-      </View>
-    );
 
   return (
     <SafeAreaView className="flex-1" edges={['bottom']}>
@@ -251,20 +184,15 @@ export function PackListScreen() {
           ...getAppBarOptions(),
           title: t('navigation.packs'),
           headerBackVisible: false,
-          headerRight: () => <CreatePackIconButton />,
         }}
       />
-      <SearchOverlay
-        value={searchValue}
-        onChangeText={setSearchValue}
-        androidHeaderRightActions={<CreatePackIconButton />}
-      >
+      <SearchOverlay value={searchValue} onChangeText={setSearchValue}>
         {searchValue ? (
           <SearchResults
             // biome-ignore lint/suspicious/noExplicitAny: Treaty type divergence
             results={(filteredPacks || []) as any}
             searchValue={searchValue}
-            onResultPress={handleSearchResultPress}
+            onResultPress={handlePackPress}
           />
         ) : (
           <View className="flex-1 items-center justify-center p-4">
@@ -272,58 +200,71 @@ export function PackListScreen() {
           </View>
         )}
       </SearchOverlay>
-
       <IosTransparentHeaderOverlapFix>
         <View className="flex-1">
           <Animated.FlatList
             data={filteredPacks}
-            keyExtractor={(item) => item.id}
-            // iOS: the filters are the list's sticky header. Android: they are pinned over the list.
-            stickyHeaderIndices={Platform.OS === 'ios' ? [0] : undefined}
-            {...appBarScroll}
+            keyExtractor={(pack) => pack.id}
             contentInsetAdjustmentBehavior="automatic"
-            renderItem={({ item, index }) => (
-              <View className="px-4 pt-4">
-                {index === 0 && selectedTypeIndex === USER_PACKS_INDEX && (
-                  <Text className="pb-2 text-muted-foreground">
-                    {filteredPacks?.length || 0} {filteredPacks?.length === 1 ? 'pack' : 'packs'}
-                  </Text>
-                )}
+            renderItem={({ item: pack }) => (
+              <View className="px-4">
                 <PackCard
                   // biome-ignore lint/suspicious/noExplicitAny: Treaty type divergence
-                  pack={item as any}
+                  pack={pack as any}
                   onPress={handlePackPress}
-                  showDuplicateButton={selectedTypeIndex === ALL_PACKS_INDEX}
+                  showDuplicateButton={isCommunity}
                 />
               </View>
             )}
-            // Always mounted and only enabled for All Packs: adding or removing a refresh control
+            {...appBarScroll}
+            // Always mounted and only enabled for Community: adding or removing a refresh control
             // rebuilds the native scroller on Android, which jumps to the top unreported.
             refreshControl={
               <RefreshControl
-                enabled={selectedTypeIndex === ALL_PACKS_INDEX}
-                refreshing={selectedTypeIndex === ALL_PACKS_INDEX && allPacksQuery.isRefetching}
+                enabled={isCommunity}
+                refreshing={isCommunity && allPacksQuery.isRefetching}
                 onRefresh={() => {
                   allPacksQuery.refetch();
                 }}
                 tintColor={colors.primary}
+                colors={[colors.primary]}
                 progressViewOffset={pinnedRow.progressViewOffset}
               />
             }
             ListHeaderComponent={
               Platform.OS === 'android' ? (
-                <TopAppBarLargeTitle title={t('navigation.packs')} spaceBelow={pinnedRow.height} />
+                <>
+                  <TopAppBarLargeTitle
+                    title={t('navigation.packs')}
+                    spaceBelow={pinnedRow.height}
+                  />
+                  {packCount}
+                </>
               ) : (
-                filters
+                <>
+                  {filters}
+                  {packCount}
+                </>
               )
             }
-            ListEmptyComponent={emptyState}
-            ListFooterComponent={<AndroidTabBarInsetFix />}
+            ListEmptyComponent={emptyState()}
+            ListFooterComponent={
+              <>
+                <View style={{ height: FAB_CLEARANCE }} />
+                <AndroidTabBarInsetFix />
+              </>
+            }
             contentContainerStyle={{ flexGrow: 1 }}
           />
           <TopAppBarPinned onHeightChange={pinnedRow.onHeightChange}>{filters}</TopAppBarPinned>
         </View>
       </IosTransparentHeaderOverlapFix>
+      <ExtendedFab
+        icon="plus"
+        label={t('packs.newPack')}
+        onPress={handleCreatePack}
+        testID={testIds.packs.createBtn}
+      />
     </SafeAreaView>
   );
 }

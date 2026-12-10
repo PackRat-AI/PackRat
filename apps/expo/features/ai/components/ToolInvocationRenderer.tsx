@@ -1,6 +1,8 @@
 import { isString } from '@packrat/guards';
 import { safeJsonParse } from '@packrat/utils';
 import type { ToolUIPart } from 'ai';
+import type { AddItemToPackTool } from './AddItemToPackGenerativeUI';
+import { AddItemToPackGenerativeUI } from './AddItemToPackGenerativeUI';
 import type { CatalogItemsTool } from './CatalogItemsGenerativeUI';
 import { CatalogItemsGenerativeUI } from './CatalogItemsGenerativeUI';
 import type { GuidesRAGTool } from './GuidesRAGGenerativeUI';
@@ -9,6 +11,8 @@ import type { PackDetailsTool } from './PackDetailsGenerativeUI';
 import { PackDetailsGenerativeUI } from './PackDetailsGenerativeUI';
 import type { PackItemTool } from './PackItemDetailsGenerativeUI';
 import { PackItemDetailsGenerativeUI } from './PackItemDetailsGenerativeUI';
+import type { WeatherForecastTool } from './WeatherForecastGenerativeUI';
+import { WeatherForecastGenerativeUI } from './WeatherForecastGenerativeUI';
 import type { WeatherTool } from './WeatherGenerativeUI';
 import { WeatherGenerativeUI } from './WeatherGenerativeUI';
 import type { WebSearchTool } from './WebSearchGenerativeUI';
@@ -36,6 +40,11 @@ export function ToolInvocationRenderer({ toolInvocation }: ToolInvocationRendere
     case 'tool-getWeatherForLocation':
       // safe-cast: case guard narrows type to discriminant literal
       return <WeatherGenerativeUI toolInvocation={normalizedInvocation as WeatherTool} />;
+    case 'tool-getWeatherForecast':
+      return (
+        // safe-cast: case guard narrows type to discriminant literal
+        <WeatherForecastGenerativeUI toolInvocation={normalizedInvocation as WeatherForecastTool} />
+      );
     case 'tool-getCatalogItems':
     case 'tool-catalogVectorSearch':
       // safe-cast: case guard narrows type to discriminant literal
@@ -49,6 +58,11 @@ export function ToolInvocationRenderer({ toolInvocation }: ToolInvocationRendere
     case 'tool-getPackItemDetails':
       // safe-cast: case guard narrows type to discriminant literal
       return <PackItemDetailsGenerativeUI toolInvocation={normalizedInvocation as PackItemTool} />;
+    case 'tool-addItemToPack':
+      return (
+        // safe-cast: case guard narrows type to discriminant literal
+        <AddItemToPackGenerativeUI toolInvocation={normalizedInvocation as AddItemToPackTool} />
+      );
     default:
       return null;
   }

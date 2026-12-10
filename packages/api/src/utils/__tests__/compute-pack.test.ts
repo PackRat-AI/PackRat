@@ -18,6 +18,7 @@ function makePack(overrides: Partial<PackWithItems> = {}): PackWithItems {
     tags: [],
     deleted: false,
     isAIGenerated: false,
+    lastChangedByUserId: null,
     localCreatedAt: new Date(),
     localUpdatedAt: new Date(),
     createdAt: new Date(),

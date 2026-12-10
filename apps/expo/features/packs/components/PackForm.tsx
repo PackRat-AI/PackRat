@@ -73,9 +73,14 @@ export const PackForm = ({ pack }: { pack?: Pack }) => {
     validators: { onChange: packFormSchema },
     onSubmit: async ({ value }) => {
       const values = { ...value, name: value.name.trim() };
-      if (pack) updatePack({ ...pack, ...values });
-      else createPack(values);
-      router.back();
+      if (pack) {
+        updatePack({ ...pack, ...values });
+        router.back();
+        return;
+      }
+      // A new pack opens straight away, ready for its first item.
+      const id = createPack(values);
+      router.replace({ pathname: '/pack/[id]', params: { id } });
     },
   });
 

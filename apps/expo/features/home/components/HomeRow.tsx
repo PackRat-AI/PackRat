@@ -2,7 +2,7 @@ import { ListItem } from '@packrat/ui/src/list';
 import { Icon, type MaterialIconName } from 'expo-app/components/Icon';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import type { ReactNode } from 'react';
-import { Platform, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 type HomeRowProps = {
   title: string;
@@ -42,36 +42,44 @@ export function HomeRow({
 }: HomeRowProps) {
   const { colors } = useColorScheme();
   return (
-    <ListItem
-      className="ios:pl-0 pl-2"
-      titleClassName="text-lg"
-      textNumberOfLines={1}
-      subTitleNumberOfLines={1}
-      testID={testID}
-      accessibilityLabel={accessibilityLabel}
-      leftView={
-        <View className="px-3">
-          <View className="relative">
-            <View className={`h-8 w-8 items-center justify-center rounded-lg ${iconClassName}`}>
-              {iconElement ?? (icon ? <Icon name={icon} size={18} color="white" /> : null)}
+    // The full-width hairline under every row, icon included; HomeSectionList hides the last one.
+    <View className="border-border" style={styles.divider}>
+      <ListItem
+        // Transparent with no top border: the group draws the surface, the wrapper draws the divider.
+        className="ios:pl-0 border-t-0 bg-transparent pl-2"
+        titleClassName="text-lg"
+        textNumberOfLines={1}
+        subTitleNumberOfLines={1}
+        testID={testID}
+        accessibilityLabel={accessibilityLabel}
+        leftView={
+          <View className="px-3">
+            <View className="relative">
+              <View className={`h-8 w-8 items-center justify-center rounded-lg ${iconClassName}`}>
+                {iconElement ?? (icon ? <Icon name={icon} size={18} color="white" /> : null)}
+              </View>
+              {iconDot ? (
+                <View className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-background bg-red-500" />
+              ) : null}
             </View>
-            {iconDot ? (
-              <View className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-background bg-red-500" />
-            ) : null}
           </View>
-        </View>
-      }
-      rightView={
-        <View className="flex-row items-center gap-2 pl-2 pr-4">
-          {accessory}
-          <Icon name="chevron-right" size={17} color={colors.grey} />
-        </View>
-      }
-      item={{ title, subTitle: subtitle }}
-      onPress={onPress}
-      target="Cell"
-      index={0}
-      removeSeparator={Platform.OS === 'ios'}
-    />
+        }
+        rightView={
+          <View className="flex-row items-center gap-2 pl-2 pr-4">
+            {accessory}
+            <Icon name="chevron-right" size={17} color={colors.grey} />
+          </View>
+        }
+        item={{ title, subTitle: subtitle }}
+        onPress={onPress}
+        target="Cell"
+        index={0}
+        removeSeparator
+      />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  divider: { borderBottomWidth: StyleSheet.hairlineWidth },
+});
