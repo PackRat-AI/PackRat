@@ -33,6 +33,12 @@ public enum DeepLink: Equatable {
     /// A shared post link — `https://packratai.com/p/<publicId>` (universal
     /// link) or `packrat://p/<publicId>`.
     case sharedPost(publicId: String)
+    /// A shared-pack invite — `https://packratai.com/packs/join/<token>`
+    /// (universal link) or `packrat://packs/join/<token>`. Joins, then opens the pack.
+    case joinSharedPack(token: String)
+    /// The Shared Packs screen — `packrat://shared-packs`, and the tap handler
+    /// for invited and removed notifications.
+    case sharedPacks
     case unknown(URL)
 
     public static let scheme = "packrat"
@@ -41,12 +47,16 @@ public enum DeepLink: Equatable {
     public static func parse(_ url: URL) -> DeepLink {
         let pathSegments = url.pathComponents.filter { $0 != "/" }
         if url.scheme == "https" || url.scheme == "http" {
-            guard let host = url.host?.lowercased(), webHosts.contains(host),
-                  pathSegments.count == 2, !pathSegments[1].isEmpty
-            else { return .unknown(url) }
+            guard let host = url.host?.lowercased(), webHosts.contains(host) else { return .unknown(url) }
+            if pathSegments.count == 3, pathSegments[0] == "packs", pathSegments[1] == "join",
+               !pathSegments[2].isEmpty {
+                return .joinSharedPack(token: pathSegments[2])
+            }
+            guard pathSegments.count == 2, !pathSegments[1].isEmpty else { return .unknown(url) }
             switch pathSegments[0] {
             case "p": return .sharedPost(publicId: pathSegments[1])
-            case "packs": return .pack(id: pathSegments[1])
+            // `/packs/join` without a token is a broken invite link, not a pack.
+            case "packs": return pathSegments[1] == "join" ? .unknown(url) : .pack(id: pathSegments[1])
             default: return .unknown(url)
             }
         }
@@ -73,6 +83,13 @@ public enum DeepLink: Equatable {
         case "p":
             if let publicId = pathSegments.first, !publicId.isEmpty { return .sharedPost(publicId: publicId) }
             return .unknown(url)
+        case "packs":
+            if pathSegments.count == 2, pathSegments[0] == "join", !pathSegments[1].isEmpty {
+                return .joinSharedPack(token: pathSegments[1])
+            }
+            return .unknown(url)
+        case "shared-packs":
+            return .sharedPacks
         default:
             return .unknown(url)
         }

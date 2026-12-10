@@ -84,7 +84,11 @@ enum PackItemPhotoUpload {
     /// device is uploaded and becomes its bare file name, matching Android's
     /// convention (R2 object `{ownerId}-{fileName}`). A pending photo whose file
     /// is gone is dropped. Anything else passes through.
-    static func resolve(_ image: String?, ownerId: String?) async throws -> String? {
+    ///
+    /// `asURL` stores the full public URL instead: in a shared pack the photo
+    /// lives under the uploader's key, which an item added by someone else
+    /// cannot point at by file name.
+    static func resolve(_ image: String?, ownerId: String?, asURL: Bool = false) async throws -> String? {
         guard let image, PendingItemPhotos.isPending(image) else { return image }
         guard let jpeg = PendingItemPhotos.data(for: image) else { return nil }
         guard let ownerId, !ownerId.isEmpty else {
@@ -95,6 +99,6 @@ enum PackItemPhotoUpload {
         _ = try await UploadService.shared.upload(
             data: jpeg, fileName: "\(ownerId)-\(fileName)", mimeType: "image/jpeg"
         )
-        return fileName
+        return asURL ? "\(APIClient.r2PublicURL)/\(ownerId)-\(fileName)" : fileName
     }
 }

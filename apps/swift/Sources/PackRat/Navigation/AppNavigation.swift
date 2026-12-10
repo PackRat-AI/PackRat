@@ -3,7 +3,7 @@ import SwiftUI
 
 enum NavItem: String, CaseIterable, Identifiable {
     // Order matters: first entries are the primary iPhone tab bar destinations.
-    case home, packs, trips, weather, chat
+    case home, packs, sharedPacks, trips, weather, chat
     case catalog, templates, trailConditions, feed
     case guides, gearInventory, shoppingList, wildlife, tripStats
 
@@ -12,6 +12,7 @@ enum NavItem: String, CaseIterable, Identifiable {
         switch self {
         case .home:          return "Home"
         case .packs:         return "Packs"
+        case .sharedPacks:   return "Shared Packs"
         case .trips:         return "Trips"
         case .weather:       return "Weather"
         case .chat:          return "Assistant"
@@ -30,6 +31,7 @@ enum NavItem: String, CaseIterable, Identifiable {
         switch self {
         case .home:          return "house"
         case .packs:         return "backpack"
+        case .sharedPacks:   return "person.2"
         case .trips:         return "map"
         case .weather:       return "cloud.sun"
         case .chat:          return "bubble.left.and.text.bubble.right"
@@ -70,6 +72,7 @@ enum NavItem: String, CaseIterable, Identifiable {
         case .tripStats: return FeatureFlagStore.shared.isEnabled("enableTripStats")
         case .gearInventory: return FeatureFlagStore.shared.isEnabled("enableGearInventory")
         case .shoppingList: return FeatureFlagStore.shared.isEnabled("enableShoppingList")
+        case .sharedPacks: return SharedPacksStore.isAvailable
         default: return true
         }
     }
@@ -483,6 +486,9 @@ private struct AppNavigationContent: View {
             NavigationStack { GearInventoryView().environment(appState) }
         case .shoppingList:
             NavigationStack { ShoppingListView().environment(appState) }
+        case .sharedPacks:
+            // Its own stack so a shared pack pushes its detail in the column.
+            NavigationStack { SharedPacksView().environment(appState) }
         case .wildlife:
             // Wildlife ID is the feature carrying a real early-access window,
             // and the server enforces the same gate on /wildlife/identify — so
@@ -681,6 +687,7 @@ private struct AppNavigationContent: View {
         case .guides:          GuidesView()
         case .gearInventory:   GearInventoryView().environment(appState)
         case .shoppingList:    ShoppingListView().environment(appState)
+        case .sharedPacks:     SharedPacksView().environment(appState)
         case .wildlife:
             // Same gate as the split-view path above. Both destinations have to
             // wrap it: the phone and the iPad/Mac layouts render the feature
