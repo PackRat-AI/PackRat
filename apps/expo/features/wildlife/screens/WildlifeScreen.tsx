@@ -71,7 +71,6 @@ export function WildlifeScreen() {
         options={{
           ...getAppBarOptions(),
           title: t('wildlife.wildlife'),
-          headerBackVisible: false,
         }}
       />
       {/* The identify button and history label stay pinned above the list, so on Android the
