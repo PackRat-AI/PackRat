@@ -1,6 +1,11 @@
 import { useRoute } from 'expo-router';
-import { useCallback, useEffect } from 'react';
-import { type NativeScrollEvent, type NativeSyntheticEvent, Platform } from 'react-native';
+import { useCallback, useEffect, useRef } from 'react';
+import {
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Platform,
+} from 'react-native';
 import { makeMutable, type SharedValue, useAnimatedScrollHandler } from 'react-native-reanimated';
 
 /**
@@ -82,6 +87,36 @@ export function useTopAppBarAnimatedScroll() {
       offset.set(event.contentOffset.y);
     },
   });
+
+  // A freshly mounted list starts at the top, whatever the header last saw.
+  useEffect(() => {
+    offset.set(0);
+  }, [offset]);
+
+  // When the content shrinks (a filter or tab switch, a list emptying while it loads) Android
+  // clamps the scroll position without a scroll event, leaving the bar and pinned row behind.
+  // Clamp the stored offset the same way.
+  const viewportHeight = useRef(0);
+  const contentHeight = useRef(0);
+  const clamp = useCallback(() => {
+    const max = Math.max(contentHeight.current - viewportHeight.current, 0);
+    if (offset.get() > max) offset.set(max);
+  }, [offset]);
+  const onLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      viewportHeight.current = event.nativeEvent.layout.height;
+      clamp();
+    },
+    [clamp],
+  );
+  const onContentSizeChange = useCallback(
+    (_width: number, height: number) => {
+      contentHeight.current = height;
+      clamp();
+    },
+    [clamp],
+  );
+
   if (Platform.OS !== 'android') return {};
-  return { onScroll, scrollEventThrottle: 16 };
+  return { onScroll, scrollEventThrottle: 16, onLayout, onContentSizeChange };
 }

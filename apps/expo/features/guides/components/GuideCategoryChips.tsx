@@ -23,9 +23,12 @@ export function GuideCategoryChips({ categories, selected, onSelect }: GuideCate
   const { colors } = useColorScheme();
   const { t } = useTranslation();
 
+  // MD3 selected filter chip: secondaryContainer with onSecondaryContainer label, as the other
+  // chip rows use.
   const chipColors = {
-    selectedContainerColor: colors.primary,
-    selectedLabelColor: '#FFFFFF',
+    selectedContainerColor: colors.secondary,
+    selectedLabelColor: colors.secondaryForeground,
+    selectedLeadingIconColor: colors.secondaryForeground,
     labelColor: colors.foreground,
   };
 
