@@ -6,7 +6,13 @@ const mocks = vi.hoisted(() => {
   const insertedRows: unknown[][] = [];
   const forLock = vi.fn();
   const packValues = vi.fn();
-  const execute = vi.fn();
+  const execute = vi.fn(async () => ({ rows: copiedPhotos.splice(0) }));
+  const copiedPhotos: unknown[] = [];
+  const objects = new Map<string, { body: string; httpMetadata: { contentType: string } }>();
+  const bucket = {
+    get: vi.fn(async (key: string) => objects.get(key) ?? null),
+    put: vi.fn(async () => undefined),
+  };
   const select = () => ({
     from: () => ({
       where: () => ({
@@ -39,12 +45,26 @@ const mocks = vi.hoisted(() => {
   };
   const transaction = vi.fn((fn: (t: typeof tx) => Promise<unknown>) => fn(tx));
   const db = { tag: () => db, select, transaction };
-  return { selectRows, insertedRows, forLock, packValues, execute, transaction, db };
+  return {
+    selectRows,
+    insertedRows,
+    forLock,
+    packValues,
+    execute,
+    transaction,
+    db,
+    copiedPhotos,
+    objects,
+    bucket,
+  };
 });
 
 vi.mock('@packrat/api/db', () => ({ createDb: () => mocks.db }));
+vi.mock('@packrat/api/utils/env-validation', () => ({
+  getEnv: () => ({ PACKRAT_BUCKET: mocks.bucket }),
+}));
 
-import { duplicateName, duplicatePack } from '../duplicatePackService';
+import { duplicateName, duplicatePack, photoObjectKey } from '../duplicatePackService';
 
 const args = { sourcePackId: 'src-1', newPackId: 'new-1', userId: 'me' };
 const source = { name: 'JMT', description: 'Sierra', category: 'hiking', tags: ['sierra'] };
@@ -52,6 +72,8 @@ const source = { name: 'JMT', description: 'Sierra', category: 'hiking', tags: [
 beforeEach(() => {
   mocks.selectRows.length = 0;
   mocks.insertedRows.length = 0;
+  mocks.copiedPhotos.length = 0;
+  mocks.objects.clear();
   vi.clearAllMocks();
 });
 
@@ -106,7 +128,7 @@ describe('duplicatePack', () => {
   });
 
   it('reads a private, deleted or missing source pack as not found', async () => {
-    mocks.selectRows.push([], []);
+    mocks.selectRows.push([], [], []);
 
     await expect(duplicatePack(args)).resolves.toEqual({ ok: false, reason: 'not_found' });
     expect(mocks.packValues).toHaveBeenCalledTimes(0);
@@ -130,5 +152,53 @@ describe('duplicatePack', () => {
 
     await expect(duplicatePack(args)).resolves.toEqual({ ok: false, reason: 'id_taken' });
     expect(mocks.execute).toHaveBeenCalledTimes(0);
+  });
+
+  it('returns an overlapping copy instead of not found when the source went private meanwhile', async () => {
+    mocks.selectRows.push([], [], [{ userId: 'me' }]);
+
+    await expect(duplicatePack(args)).resolves.toEqual({
+      ok: true,
+      packId: 'new-1',
+      created: false,
+    });
+    expect(mocks.packValues).toHaveBeenCalledTimes(0);
+  });
+
+  it('copies each uploaded photo to a file the copier owns', async () => {
+    mocks.selectRows.push([], [source]);
+    mocks.insertedRows.push([{ id: 'new-1' }]);
+    mocks.objects.set('owner-a.jpg', { body: 'A', httpMetadata: { contentType: 'image/jpeg' } });
+    mocks.copiedPhotos.push(
+      { source_owner: 'owner', source_image: 'a.jpg', new_image: 'u1-a.jpg' },
+      { source_owner: 'owner', source_image: 'gone.jpg', new_image: 'u2-gone.jpg' },
+    );
+
+    await expect(duplicatePack(args)).resolves.toMatchObject({ ok: true, created: true });
+    expect(mocks.bucket.put).toHaveBeenCalledTimes(1);
+    expect(mocks.bucket.put).toHaveBeenCalledWith('me-u1-a.jpg', 'A', {
+      httpMetadata: { contentType: 'image/jpeg' },
+    });
+  });
+
+  it('fails the whole copy when a photo cannot be stored, so a retry starts clean', async () => {
+    mocks.selectRows.push([], [source]);
+    mocks.insertedRows.push([{ id: 'new-1' }]);
+    mocks.objects.set('owner-a.jpg', { body: 'A', httpMetadata: { contentType: 'image/jpeg' } });
+    mocks.copiedPhotos.push({
+      source_owner: 'owner',
+      source_image: 'a.jpg',
+      new_image: 'u1-a.jpg',
+    });
+    mocks.bucket.put.mockRejectedValueOnce(new Error('r2 down'));
+
+    await expect(duplicatePack(args)).rejects.toThrow('r2 down');
+  });
+});
+
+describe('photo helpers', () => {
+  it('prefixes the owner once', () => {
+    expect(photoObjectKey({ ownerId: 'u', image: 'a.jpg' })).toBe('u-a.jpg');
+    expect(photoObjectKey({ ownerId: 'u', image: 'u-a.jpg' })).toBe('u-a.jpg');
   });
 });
