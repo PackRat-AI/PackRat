@@ -1,6 +1,12 @@
 import type { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
 import type { GearItem } from '@packrat/schemas/gear';
-import { getAppBarOptions, TopAppBarLargeTitle } from '@packrat/ui/src/app-bar';
+import {
+  getAppBarOptions,
+  TopAppBarLargeTitle,
+  TopAppBarPinned,
+  useTopAppBarAnimatedScroll,
+  useTopAppBarPinnedRow,
+} from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -27,7 +33,8 @@ import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useRouter } from 'expo-router';
 import { useAtom } from 'jotai';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, SectionList, View } from 'react-native';
+import { Platform, Pressable, SectionList, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CategorySheet } from '../components/CategorySheet';
 import { GearRow } from '../components/GearRow';
@@ -44,6 +51,10 @@ import {
 } from '../utils/gearInventory';
 
 const RETIRED_CHIP = '__retired__';
+const IS_ANDROID = Platform.OS === 'android';
+
+type GearSection = ReturnType<typeof groupGearByCategory>[number];
+const AnimatedSectionList = Animated.createAnimatedComponent(SectionList<GearItem, GearSection>);
 
 export function GearInventoryScreen() {
   const { t } = useTranslation();
@@ -66,6 +77,8 @@ export function GearInventoryScreen() {
   const packSheetRef = useRef<BottomSheetModal>(null);
   const categorySheetRef = useRef<BottomSheetModal>(null);
   usePendingSnackbar({ scope: 'gear', ref: snackbarRef });
+  const appBarScroll = useTopAppBarAnimatedScroll();
+  const pinnedRow = useTopAppBarPinnedRow();
 
   const all = gear ?? [];
   const visible = useMemo(
@@ -303,111 +316,127 @@ export function GearInventoryScreen() {
     })),
   ];
 
+  const filters = (
+    <>
+      <SearchField
+        value={query}
+        onChangeText={setQuery}
+        placeholder={t('gear.searchPlaceholder')}
+        testID={testIds.gear.search}
+      />
+      <FilterChipRow options={chipOptions} onToggle={toggleChip} />
+    </>
+  );
+
   const emptyInventory = !isLoading && !isError && all.length === 0;
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['bottom']} testID={testIds.gear.screen}>
       <Stack.Screen options={{ title: t('gear.title'), ...header }} />
-      {/* The filters stay pinned outside the list (their Compose host cannot sit in an RN
-          scroller), so on Android the large title sits fixed above them. */}
-      <TopAppBarLargeTitle title={t('gear.title')} />
       {emptyInventory ? (
-        <EmptyInventory
-          onSearch={() => router.push('/gear-inventory/add')}
-          onManual={() => router.push('/gear-inventory/form')}
-        />
-      ) : (
         <>
-          <SearchField
-            value={query}
-            onChangeText={setQuery}
-            placeholder={t('gear.searchPlaceholder')}
-            testID={testIds.gear.search}
+          <TopAppBarLargeTitle title={t('gear.title')} />
+          <EmptyInventory
+            onSearch={() => router.push('/gear-inventory/add')}
+            onManual={() => router.push('/gear-inventory/form')}
           />
-          <FilterChipRow options={chipOptions} onToggle={toggleChip} />
-          {isLoading ? (
-            <View className="flex-1 items-center justify-center">
-              <ActivityIndicator />
-            </View>
-          ) : isError && all.length === 0 ? (
-            <MessageState
-              icon="cloud-off-outline"
-              title={t('gear.loadErrorTitle')}
-              body={t('gear.loadErrorBody')}
-              action={{ label: t('common.retry'), onPress: () => void refetch() }}
-            />
-          ) : (
-            <SectionList
-              sections={sections.map((section) => ({
-                ...section,
-                data: collapsed.has(section.key) ? [] : section.data,
-              }))}
-              keyExtractor={(item) => item.id}
-              stickySectionHeadersEnabled
-              refreshing={isRefetching}
-              onRefresh={() => void refetch()}
-              contentContainerClassName="pb-28"
-              ListHeaderComponent={
-                visible.length > 0 ? (
+        </>
+      ) : (
+        <View className="flex-1">
+          {/* iOS keeps the filters above the list. On Android they scroll up under the large
+              title, then pin under the top app bar. */}
+          {IS_ANDROID ? null : filters}
+          <AnimatedSectionList
+            sections={
+              isLoading || (isError && all.length === 0)
+                ? []
+                : sections.map((section) => ({
+                    ...section,
+                    data: collapsed.has(section.key) ? [] : section.data,
+                  }))
+            }
+            keyExtractor={(item) => item.id}
+            // Headers stuck to the list top would sit under the pinned filters on Android.
+            stickySectionHeadersEnabled={!IS_ANDROID}
+            refreshing={isRefetching}
+            onRefresh={() => void refetch()}
+            {...appBarScroll}
+            contentContainerClassName="pb-28"
+            ListHeaderComponent={
+              <>
+                <TopAppBarLargeTitle title={t('gear.title')} spaceBelow={pinnedRow.height} />
+                {!isLoading && visible.length > 0 ? (
                   <Text variant="subhead" className="px-4 pb-2 text-muted-foreground">
                     {t('gear.summary', { count: totals.count, weight: formatGrams(totals.grams) })}
                   </Text>
-                ) : undefined
-              }
-              renderSectionHeader={({ section }) =>
-                grouped ? (
-                  <SectionHeader
-                    title={section.key ? section.key : t('gear.uncategorized')}
-                    meta={t('gear.sectionMeta', {
-                      count: section.count,
-                      weight: formatGrams(section.grams),
-                    })}
-                    collapsed={collapsed.has(section.key)}
-                    onToggle={() => toggleSection(section.key)}
-                    testID={testIds.gear.sectionHeader(section.key)}
-                  />
-                ) : null
-              }
-              renderItem={({ item }) => (
-                <GearRow
-                  item={item}
-                  selected={selected.has(item.id)}
-                  onPress={openItem}
-                  onLongPress={toggleSelected}
-                  testID={testIds.gear.row(item.id)}
+                ) : null}
+              </>
+            }
+            renderSectionHeader={({ section }) =>
+              grouped ? (
+                <SectionHeader
+                  title={section.key ? section.key : t('gear.uncategorized')}
+                  meta={t('gear.sectionMeta', {
+                    count: section.count,
+                    weight: formatGrams(section.grams),
+                  })}
+                  collapsed={collapsed.has(section.key)}
+                  onToggle={() => toggleSection(section.key)}
+                  testID={testIds.gear.sectionHeader(section.key)}
                 />
-              )}
-              ListEmptyComponent={
-                retired && categories.length === 0 && !query.trim() ? (
-                  <MessageState
-                    icon="archive-outline"
-                    title={t('gear.noRetiredTitle')}
-                    body={t('gear.noRetiredBody')}
-                  />
-                ) : (
-                  <MessageState
-                    icon="magnify"
-                    title={t('gear.noMatchesTitle')}
-                    body={t('gear.noMatchesBody')}
-                    action={
-                      filtersActive
-                        ? {
-                            label: t('gear.clearFilters'),
-                            onPress: () => {
-                              setQuery('');
-                              setCategories([]);
-                              setRetired(false);
-                            },
-                            testID: testIds.gear.clearFilters,
-                          }
-                        : undefined
-                    }
-                  />
-                )
-              }
-            />
-          )}
-        </>
+              ) : null
+            }
+            renderItem={({ item }) => (
+              <GearRow
+                item={item}
+                selected={selected.has(item.id)}
+                onPress={openItem}
+                onLongPress={toggleSelected}
+                testID={testIds.gear.row(item.id)}
+              />
+            )}
+            ListEmptyComponent={
+              isLoading ? (
+                <View className="items-center py-16">
+                  <ActivityIndicator />
+                </View>
+              ) : isError && all.length === 0 ? (
+                <MessageState
+                  icon="cloud-off-outline"
+                  title={t('gear.loadErrorTitle')}
+                  body={t('gear.loadErrorBody')}
+                  action={{ label: t('common.retry'), onPress: () => void refetch() }}
+                />
+              ) : retired && categories.length === 0 && !query.trim() ? (
+                <MessageState
+                  icon="archive-outline"
+                  title={t('gear.noRetiredTitle')}
+                  body={t('gear.noRetiredBody')}
+                />
+              ) : (
+                <MessageState
+                  icon="magnify"
+                  title={t('gear.noMatchesTitle')}
+                  body={t('gear.noMatchesBody')}
+                  action={
+                    filtersActive
+                      ? {
+                          label: t('gear.clearFilters'),
+                          onPress: () => {
+                            setQuery('');
+                            setCategories([]);
+                            setRetired(false);
+                          },
+                          testID: testIds.gear.clearFilters,
+                        }
+                      : undefined
+                  }
+                />
+              )
+            }
+          />
+          <TopAppBarPinned onHeightChange={pinnedRow.onHeightChange}>{filters}</TopAppBarPinned>
+        </View>
       )}
       {!selecting && !emptyInventory ? (
         <ExtendedFab

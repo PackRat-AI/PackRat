@@ -1,4 +1,4 @@
-import { getAppBarOptions, TopAppBarLargeTitle } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
@@ -49,6 +49,7 @@ export function WildlifeScreen() {
   const { colors } = useColorScheme();
   const { t } = useTranslation();
   const { historyState } = useWildlifeHistory();
+  const appBarScroll = useTopAppBarScroll();
 
   const history = historyState.state === 'hasData' ? historyState.data : [];
   const isLoading = historyState.state === 'loading';
@@ -73,61 +74,59 @@ export function WildlifeScreen() {
           title: t('wildlife.wildlife'),
         }}
       />
-      {/* The identify button and history label stay pinned above the list, so on Android the
-          large title sits fixed above them. */}
-      <TopAppBarLargeTitle title={t('wildlife.wildlife')} />
-
-      {/* Identify FAB */}
-      <View className="px-4 mb-4">
-        <Button
-          onPress={handleIdentify}
-          icon="camera-outline"
-          className="w-full"
-          label={t('wildlife.identifySpecies')}
-        />
-      </View>
-
-      {/* History Section */}
-      <View className="flex-1">
-        {isLoading ? (
-          <View className="flex-1 items-center justify-center">
-            <ActivityIndicator size="large" color={colors.primary} />
-          </View>
-        ) : hasError ? (
-          <View className="flex-1 items-center justify-center px-8">
-            <Text className="text-center text-destructive text-base" wrap>
-              {t('wildlife.historyLoadError')}
-            </Text>
-          </View>
-        ) : history.length > 0 ? (
-          <>
-            <Text className="px-4 pb-2 text-sm font-medium text-muted-foreground uppercase tracking-wide">
-              {t('wildlife.recentIdentifications')}
-            </Text>
-            <FlatList
-              data={history}
-              keyExtractor={(item) => item.id}
-              renderItem={({ item }) => (
-                <HistoryItem item={item} onPress={() => handleHistoryItemPress(item)} />
-              )}
-              contentContainerStyle={{ paddingBottom: 24 }}
-              contentInsetAdjustmentBehavior="automatic"
-            />
-          </>
-        ) : (
-          <View className="flex-1 items-center justify-center px-8">
-            <View className="bg-primary/10 rounded-full p-6 mb-4">
-              <Icon name="eye" size={48} color={colors.primary} />
-            </View>
-            <Text className="text-xl font-semibold text-center mb-2">
-              {t('wildlife.noIdentifications')}
-            </Text>
-            <Text className="text-center text-muted-foreground text-base" wrap>
-              {t('wildlife.noIdentificationsDescription')}
-            </Text>
-          </View>
+      <FlatList
+        data={hasError || isLoading ? [] : history}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => (
+          <HistoryItem item={item} onPress={() => handleHistoryItemPress(item)} />
         )}
-      </View>
+        {...appBarScroll}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
+        contentInsetAdjustmentBehavior="automatic"
+        ListHeaderComponent={
+          <>
+            <TopAppBarLargeTitle title={t('wildlife.wildlife')} />
+            <View className="px-4 mb-4">
+              <Button
+                onPress={handleIdentify}
+                icon="camera-outline"
+                className="w-full"
+                label={t('wildlife.identifySpecies')}
+              />
+            </View>
+            {!isLoading && !hasError && history.length > 0 ? (
+              <Text className="px-4 pb-2 text-sm font-medium text-muted-foreground uppercase tracking-wide">
+                {t('wildlife.recentIdentifications')}
+              </Text>
+            ) : null}
+          </>
+        }
+        ListEmptyComponent={
+          isLoading ? (
+            <View className="flex-1 items-center justify-center">
+              <ActivityIndicator size="large" color={colors.primary} />
+            </View>
+          ) : hasError ? (
+            <View className="flex-1 items-center justify-center px-8">
+              <Text className="text-center text-destructive text-base" wrap>
+                {t('wildlife.historyLoadError')}
+              </Text>
+            </View>
+          ) : (
+            <View className="flex-1 items-center justify-center px-8">
+              <View className="bg-primary/10 rounded-full p-6 mb-4">
+                <Icon name="eye" size={48} color={colors.primary} />
+              </View>
+              <Text className="text-xl font-semibold text-center mb-2">
+                {t('wildlife.noIdentifications')}
+              </Text>
+              <Text className="text-center text-muted-foreground text-base" wrap>
+                {t('wildlife.noIdentificationsDescription')}
+              </Text>
+            </View>
+          )
+        }
+      />
     </SafeAreaView>
   );
 }
