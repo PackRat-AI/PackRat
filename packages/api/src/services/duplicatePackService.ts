@@ -2,6 +2,7 @@ import { createDb } from '@packrat/api/db';
 import { queryRows } from '@packrat/api/db/queryRows';
 import { getEnv } from '@packrat/api/utils/env-validation';
 import { packItems, packs } from '@packrat/db/schema';
+import { CopiedPackItemPhotoRowSchema } from '@packrat/schemas/packs';
 import { and, eq, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
@@ -22,12 +23,6 @@ export function duplicateName(name: string): string {
 export function photoObjectKey({ ownerId, image }: { ownerId: string; image: string }): string {
   return image.startsWith(`${ownerId}-`) ? image : `${ownerId}-${image}`;
 }
-
-const CopiedPhotoRowSchema = z.object({
-  source_owner: z.string(),
-  source_image: z.string(),
-  new_image: z.string(),
-});
 
 type Reader = Pick<ReturnType<typeof createDb>, 'select'>;
 
@@ -171,7 +166,7 @@ export async function duplicatePack({
     // Inside the transaction on purpose: a failed copy rolls the pack back, so the
     // client's retry (same id) starts clean instead of finding a copy with broken photos.
     const { PACKRAT_BUCKET } = getEnv();
-    for (const row of z.array(CopiedPhotoRowSchema).parse(queryRows(copied))) {
+    for (const row of z.array(CopiedPackItemPhotoRowSchema).parse(queryRows(copied))) {
       const object = await PACKRAT_BUCKET.get(
         photoObjectKey({ ownerId: row.source_owner, image: row.source_image }),
       );
