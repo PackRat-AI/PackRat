@@ -1,11 +1,9 @@
 import {
   getAppBarOptions,
-  isPinnedRow,
-  PINNED_ROW_STICKY_INDICES,
   TopAppBarLargeTitle,
   TopAppBarPinned,
-  useTopAppBarScroll,
-  withPinnedRow,
+  useTopAppBarAnimatedScroll,
+  useTopAppBarPinnedRow,
 } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { IosTransparentHeaderOverlapFix } from '@packrat/ui/src/ios-transparent-header-overlap-fix';
@@ -26,7 +24,6 @@ import { Link, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAtom } from 'jotai';
 import { useCallback, useState } from 'react';
 import {
-  FlatList,
   Platform,
   Pressable,
   RefreshControl,
@@ -35,6 +32,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAllPacks } from '../hooks/useAllPacks';
 import { usePacks } from '../hooks/usePacks';
@@ -72,7 +70,8 @@ const ALL_PACKS_INDEX = 1;
 
 export function PackListScreen() {
   const { t } = useTranslation();
-  const appBarScroll = useTopAppBarScroll();
+  const appBarScroll = useTopAppBarAnimatedScroll();
+  const pinnedRow = useTopAppBarPinnedRow();
   const router = useRouter();
   const userPacks = usePacks();
   const [searchValue, setSearchValue] = useAtom(searchValueAtom);
@@ -275,23 +274,17 @@ export function PackListScreen() {
       </SearchOverlay>
 
       <IosTransparentHeaderOverlapFix>
-        <FlatList
-          data={withPinnedRow(filteredPacks)}
-          keyExtractor={(item) => (isPinnedRow(item) ? 'pinned-filters' : item.id)}
-          // The filters pin under the bar. On Android the large title scrolls away above them,
-          // so they ride in the list as its first, sticky item.
-          stickyHeaderIndices={PINNED_ROW_STICKY_INDICES}
-          // Android clips cells by their unscrolled position, which detaches the pinned row (and its
-          // taps) once its original slot leaves the screen.
-          removeClippedSubviews={false}
-          {...appBarScroll}
-          contentInsetAdjustmentBehavior="automatic"
-          renderItem={({ item, index }) => {
-            if (isPinnedRow(item)) return <TopAppBarPinned>{filters}</TopAppBarPinned>;
-            const packIndex = Platform.OS === 'android' ? index - 1 : index;
-            return (
+        <View className="flex-1">
+          <Animated.FlatList
+            data={filteredPacks}
+            keyExtractor={(item) => item.id}
+            // iOS: the filters are the list's sticky header. Android: they are pinned over the list.
+            stickyHeaderIndices={Platform.OS === 'ios' ? [0] : undefined}
+            {...appBarScroll}
+            contentInsetAdjustmentBehavior="automatic"
+            renderItem={({ item, index }) => (
               <View className="px-4 pt-4">
-                {packIndex === 0 && selectedTypeIndex === USER_PACKS_INDEX && (
+                {index === 0 && selectedTypeIndex === USER_PACKS_INDEX && (
                   <Text className="pb-2 text-muted-foreground">
                     {filteredPacks?.length || 0} {filteredPacks?.length === 1 ? 'pack' : 'packs'}
                   </Text>
@@ -303,37 +296,31 @@ export function PackListScreen() {
                   showDuplicateButton={selectedTypeIndex === ALL_PACKS_INDEX}
                 />
               </View>
-            );
-          }}
-          refreshControl={
-            selectedTypeIndex === ALL_PACKS_INDEX ? (
-              <RefreshControl
-                refreshing={allPacksQuery.isRefetching}
-                onRefresh={() => {
-                  allPacksQuery.refetch();
-                }}
-                tintColor={colors.primary}
-              />
-            ) : undefined
-          }
-          ListHeaderComponent={
-            Platform.OS === 'android' ? (
-              <TopAppBarLargeTitle title={t('navigation.packs')} />
-            ) : (
-              filters
-            )
-          }
-          // On Android the pinned row keeps the list non-empty, so the empty state is the footer.
-          ListEmptyComponent={emptyState}
-          ListFooterComponent={
-            <>
-              {Platform.OS === 'android' && !filteredPacks?.length && emptyState}
-              <AndroidTabBarInsetFix />
-            </>
-          }
-          ListFooterComponentStyle={{ flexGrow: 1 }}
-          contentContainerStyle={{ flexGrow: 1 }}
-        />
+            )}
+            refreshControl={
+              selectedTypeIndex === ALL_PACKS_INDEX ? (
+                <RefreshControl
+                  refreshing={allPacksQuery.isRefetching}
+                  onRefresh={() => {
+                    allPacksQuery.refetch();
+                  }}
+                  tintColor={colors.primary}
+                />
+              ) : undefined
+            }
+            ListHeaderComponent={
+              Platform.OS === 'android' ? (
+                <TopAppBarLargeTitle title={t('navigation.packs')} spaceBelow={pinnedRow.height} />
+              ) : (
+                filters
+              )
+            }
+            ListEmptyComponent={emptyState}
+            ListFooterComponent={<AndroidTabBarInsetFix />}
+            contentContainerStyle={{ flexGrow: 1 }}
+          />
+          <TopAppBarPinned onHeightChange={pinnedRow.onHeightChange}>{filters}</TopAppBarPinned>
+        </View>
       </IosTransparentHeaderOverlapFix>
     </SafeAreaView>
   );

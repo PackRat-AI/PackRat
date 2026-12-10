@@ -1,7 +1,7 @@
 import { useRoute } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 import { type NativeScrollEvent, type NativeSyntheticEvent, Platform } from 'react-native';
-import { makeMutable, type SharedValue } from 'react-native-reanimated';
+import { makeMutable, type SharedValue, useAnimatedScrollHandler } from 'react-native-reanimated';
 
 /**
  * Vertical scroll offset of each screen's content, keyed by navigation route key. The screen
@@ -67,4 +67,21 @@ export function useTopAppBarScroll(onScroll?: ScrollHandler): TopAppBarScrollPro
 
   if (Platform.OS !== 'android') return onScroll ? { onScroll } : {};
   return { onScroll: handleScroll, scrollEventThrottle: 16 };
+}
+
+/**
+ * `useTopAppBarScroll` for a Reanimated `Animated.FlatList` / `Animated.ScrollView`: the offset is
+ * written on the UI thread, so a `TopAppBarPinned` row tracks the content frame by frame instead
+ * of trailing it. Use it on any screen with a pinned row. No-op outside Android.
+ */
+export function useTopAppBarAnimatedScroll() {
+  const route = useRoute();
+  const offset = useTopAppBarScrollValue(route.key);
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      offset.set(event.contentOffset.y);
+    },
+  });
+  if (Platform.OS !== 'android') return {};
+  return { onScroll, scrollEventThrottle: 16 };
 }

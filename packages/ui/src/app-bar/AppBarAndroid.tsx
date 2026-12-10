@@ -137,34 +137,60 @@ function useLiftedContainerStyle({
 }
 
 /**
- * Controls pinned under the top app bar (filter chips, a segmented switcher). Use it as a sticky
- * header in the screen's scroll view, right after `TopAppBarLargeTitle`: it scrolls up with the
- * title, then pins under the bar and takes the bar's on-scroll colour so the two read as one
- * surface. `pinsAt` is the scroll offset where it pins (the large title's height by default).
+ * Controls pinned under the top app bar (filter chips, a segmented switcher). It is an overlay
+ * laid over the top of the screen's list, not part of the list: it sits just below the large title,
+ * moves up with it as the list scrolls, then stays under the bar and takes the bar's on-scroll
+ * colour so the two read as one surface. `pinsAt` is the scroll offset where it pins (the large
+ * title's height by default).
+ *
+ * Being outside the list keeps it a plain view in the native hierarchy, so taps and horizontal chip
+ * scrolling work at any scroll depth — a FlatList sticky cell on Android drops both.
  */
 export function TopAppBarPinnedAndroid({
   children,
   pinsAt = LARGE_TITLE_HEIGHT,
+  onHeightChange,
 }: {
   children: ReactNode;
   pinsAt?: number;
+  onHeightChange?: (height: number) => void;
 }) {
   const route = useRoute();
+  const scroll = useTopAppBarScrollValue(route.key);
   const containerStyle = useLiftedContainerStyle({ routeKey: route.key, threshold: pinsAt });
-  return <Animated.View style={containerStyle}>{children}</Animated.View>;
+  const positionStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: Math.max(pinsAt - scroll.get(), 0) }],
+  }));
+  return (
+    <Animated.View
+      style={[styles.pinned, containerStyle, positionStyle]}
+      onLayout={(event) => onHeightChange?.(event.nativeEvent.layout.height)}
+    >
+      {children}
+    </Animated.View>
+  );
 }
 
 /**
  * The expanded title of an MD3 large top app bar. Render it as the first thing in the screen's
  * scroll content; it scrolls up under the collapsed bar, which then shows the title itself.
+ * `spaceBelow` reserves room for a `TopAppBarPinned` row laid over the content under it.
  */
-export function TopAppBarLargeTitleAndroid({ title }: { title?: string }) {
+export function TopAppBarLargeTitleAndroid({
+  title,
+  spaceBelow = 0,
+}: {
+  title?: string;
+  spaceBelow?: number;
+}) {
   const { colors } = useColorScheme();
   return (
-    <View style={styles.largeTitleRow} accessibilityRole="header">
-      <Text style={[styles.largeTitle, { color: colors.foreground }]} numberOfLines={1}>
-        {title}
-      </Text>
+    <View style={{ paddingBottom: spaceBelow }}>
+      <View style={styles.largeTitleRow} accessibilityRole="header">
+        <Text style={[styles.largeTitle, { color: colors.foreground }]} numberOfLines={1}>
+          {title}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -187,6 +213,7 @@ const styles = StyleSheet.create({
   // Title large: 22/28.
   title: { fontSize: 22, lineHeight: 28, fontWeight: '400', letterSpacing: 0 },
   actions: { flexDirection: 'row', alignItems: 'center' },
+  pinned: { position: 'absolute', top: 0, left: 0, right: 0 },
   largeTitleRow: {
     minHeight: LARGE_TITLE_HEIGHT,
     justifyContent: 'flex-end',

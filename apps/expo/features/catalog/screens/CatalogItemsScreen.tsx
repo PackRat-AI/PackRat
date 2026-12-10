@@ -1,10 +1,9 @@
 import {
   getAppBarOptions,
-  isPinnedRow,
   TopAppBarLargeTitle,
   TopAppBarPinned,
-  useTopAppBarScroll,
-  withPinnedRow,
+  useTopAppBarAnimatedScroll,
+  useTopAppBarPinnedRow,
 } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { IosTransparentHeaderOverlapFix } from '@packrat/ui/src/ios-transparent-header-overlap-fix';
@@ -21,14 +20,8 @@ import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { Stack, useRouter } from 'expo-router';
 import { useAtom, useSetAtom } from 'jotai';
 import { useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Platform,
-  RefreshControl,
-  ScrollView,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Platform, RefreshControl, ScrollView, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useDebounce } from 'use-debounce';
 import { CatalogItemsAuthWall } from '../components';
 import { CatalogItemCard } from '../components/CatalogItemCard';
@@ -42,7 +35,8 @@ function CatalogItemsScreen() {
   const router = useRouter();
   const { colors } = useColorScheme();
   const { t } = useTranslation();
-  const appBarScroll = useTopAppBarScroll();
+  const appBarScroll = useTopAppBarAnimatedScroll();
+  const pinnedRow = useTopAppBarPinnedRow();
   const [searchValue, setSearchValue] = useAtom(searchValueAtom);
   const [activeFilter, setActiveFilter] = useState<'All' | string>('All');
   const [isManualRefresh, setIsManualRefresh] = useState(false);
@@ -108,14 +102,6 @@ function CatalogItemsScreen() {
     }
   };
 
-  // No gap under the pinned row: it would show the scrolling cards through the sticky cell.
-  const ItemSeparatorComponent = useMemo(
-    () =>
-      ({ leadingItem }: { leadingItem: unknown }) =>
-        isPinnedRow(leadingItem) ? null : <View className="h-2" />,
-    [],
-  );
-
   const filters = useMemo(
     () => (
       <CategoriesFilter
@@ -130,10 +116,12 @@ function CatalogItemsScreen() {
     [categories, activeFilter, categoriesError, refetchCategories],
   );
 
-  // On Android the large title scrolls away and the filters ride in the list as its first, sticky
-  // item; iOS keeps them in the (non-sticky) header.
+  // On Android the filters are pinned over the list under the large title; iOS keeps them in the
+  // (non-sticky) header.
   const listHeader = useMemo(() => {
-    if (Platform.OS === 'android') return <TopAppBarLargeTitle title={t('catalog.title')} />;
+    if (Platform.OS === 'android') {
+      return <TopAppBarLargeTitle title={t('catalog.title')} spaceBelow={pinnedRow.height} />;
+    }
     if (isSearching) return undefined;
     return (
       <>
@@ -141,7 +129,7 @@ function CatalogItemsScreen() {
         {filters}
       </>
     );
-  }, [isSearching, filters, t]);
+  }, [isSearching, filters, t, pinnedRow.height]);
 
   const emptyState = (
     <View className="flex-1 items-center justify-center p-8">
@@ -248,56 +236,53 @@ function CatalogItemsScreen() {
         )}
       </SearchOverlay>
 
-      <FlatList
-        data={withPinnedRow(groupedItems)}
-        keyExtractor={(item) => (isPinnedRow(item) ? 'pinned-filters' : item.key)}
-        stickyHeaderIndices={Platform.OS === 'android' ? [1] : undefined}
-        // Android clips cells by their unscrolled position, which detaches the pinned row (and its
-        // taps) once its original slot leaves the screen.
-        removeClippedSubviews={false}
-        renderItem={({ item }) => {
-          if (isPinnedRow(item)) {
-            return <TopAppBarPinned>{isSearching ? null : filters}</TopAppBarPinned>;
-          }
-          return (
+      <View className="flex-1">
+        <Animated.FlatList
+          data={groupedItems}
+          keyExtractor={(item) => item.key}
+          renderItem={({ item }) => (
             <View className="px-4">
               <CatalogItemCard item={item.representative} onPress={() => handleGroupPress(item)} />
             </View>
-          );
-        }}
-        ItemSeparatorComponent={ItemSeparatorComponent}
-        ListHeaderComponent={listHeader}
-        {...appBarScroll}
-        refreshControl={<RefreshControl refreshing={isManualRefresh} onRefresh={handleRefresh} />}
-        onEndReached={loadMore}
-        onEndReachedThreshold={0.5}
-        ListFooterComponentStyle={Platform.OS === 'android' ? { flexGrow: 1 } : undefined}
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: 16 }}
-        contentInsetAdjustmentBehavior="automatic"
-        ListFooterComponent={
-          <>
-            {Platform.OS === 'android' && groupedItems.length === 0 && emptyState}
-            <View className="py-4">
-              {isFetchingNextPage ? (
-                <ActivityIndicator className="text-primary" />
-              ) : hasNextPage ? (
-                <Text className="text-center text-xs text-muted-foreground">
-                  {t('catalog.scrollToLoadMore')}
-                </Text>
-              ) : paginatedItems.length > 0 ? (
-                <Text className="text-center text-xs text-muted-foreground" wrap>
-                  {t('catalog.endOfCatalog')}
-                </Text>
-              ) : null}
-            </View>
-            <AndroidTabBarInsetFix />
-          </>
-        }
-        // On Android the pinned row keeps the list non-empty, so the empty state is the footer.
-        ListEmptyComponent={emptyState}
-      />
+          )}
+          ItemSeparatorComponent={ItemSeparator}
+          ListHeaderComponent={listHeader}
+          {...appBarScroll}
+          refreshControl={<RefreshControl refreshing={isManualRefresh} onRefresh={handleRefresh} />}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.5}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: 16 }}
+          contentInsetAdjustmentBehavior="automatic"
+          ListFooterComponent={
+            <>
+              <View className="py-4">
+                {isFetchingNextPage ? (
+                  <ActivityIndicator className="text-primary" />
+                ) : hasNextPage ? (
+                  <Text className="text-center text-xs text-muted-foreground">
+                    {t('catalog.scrollToLoadMore')}
+                  </Text>
+                ) : paginatedItems.length > 0 ? (
+                  <Text className="text-center text-xs text-muted-foreground" wrap>
+                    {t('catalog.endOfCatalog')}
+                  </Text>
+                ) : null}
+              </View>
+              <AndroidTabBarInsetFix />
+            </>
+          }
+          ListEmptyComponent={emptyState}
+        />
+        <TopAppBarPinned onHeightChange={pinnedRow.onHeightChange}>
+          {isSearching ? null : filters}
+        </TopAppBarPinned>
+      </View>
     </>
   );
+}
+
+function ItemSeparator() {
+  return <View className="h-2" />;
 }
 
 export default withAuthWall({ Component: CatalogItemsScreen, AuthWall: CatalogItemsAuthWall });

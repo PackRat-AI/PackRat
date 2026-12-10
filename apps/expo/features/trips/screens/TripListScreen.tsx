@@ -1,10 +1,9 @@
 import {
   getAppBarOptions,
-  isPinnedRow,
   TopAppBarLargeTitle,
   TopAppBarPinned,
-  useTopAppBarScroll,
-  withPinnedRow,
+  useTopAppBarAnimatedScroll,
+  useTopAppBarPinnedRow,
 } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { SearchOverlay } from '@packrat/ui/src/search-overlay';
@@ -18,7 +17,8 @@ import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { Link, Stack, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TripCard } from '../components/TripCard';
 import { useTrips, useUnreadTripWeatherAlerts } from '../hooks';
@@ -77,7 +77,8 @@ function TripsHeaderActions() {
 export function TripsListScreen() {
   const router = useRouter();
   const { t } = useTranslation();
-  const appBarScroll = useTopAppBarScroll();
+  const appBarScroll = useTopAppBarAnimatedScroll();
+  const pinnedRow = useTopAppBarPinnedRow();
   const trips = useTrips();
   const unreadTripIds = useUnreadTripIds();
   const unreadWeatherTripIds = useUnreadTripWeatherAlerts();
@@ -228,26 +229,20 @@ export function TripsListScreen() {
         {renderSearchContent()}
       </SearchOverlay>
 
-      <FlatList
-        data={withPinnedRow(visibleTrips)}
-        keyExtractor={(item) => (isPinnedRow(item) ? 'pinned-timing' : item.id)}
-        // Android: the large title scrolls away, then the segments pin under the top app bar.
-        stickyHeaderIndices={Platform.OS === 'android' ? [1] : undefined}
-        // Android clips cells by their unscrolled position, which detaches the pinned row (and its
-        // taps) once its original slot leaves the screen.
-        removeClippedSubviews={false}
-        {...appBarScroll}
-        ListHeaderComponent={
-          Platform.OS === 'android' ? (
-            <TopAppBarLargeTitle title={t('trips.trips')} />
-          ) : (
-            (timingSegments ?? undefined)
-          )
-        }
-        contentInsetAdjustmentBehavior="automatic"
-        renderItem={({ item }) => {
-          if (isPinnedRow(item)) return <TopAppBarPinned>{timingSegments}</TopAppBarPinned>;
-          return (
+      <View className="flex-1">
+        <Animated.FlatList
+          data={visibleTrips}
+          keyExtractor={(item) => item.id}
+          {...appBarScroll}
+          ListHeaderComponent={
+            Platform.OS === 'android' ? (
+              <TopAppBarLargeTitle title={t('trips.trips')} spaceBelow={pinnedRow.height} />
+            ) : (
+              (timingSegments ?? undefined)
+            )
+          }
+          contentInsetAdjustmentBehavior="automatic"
+          renderItem={({ item }) => (
             <View className="px-4 pt-4">
               <TripCard
                 trip={item}
@@ -257,19 +252,16 @@ export function TripsListScreen() {
                 showUpcomingStatus={timing === 'upcoming'}
               />
             </View>
-          );
-        }}
-        // On Android the pinned row keeps the list non-empty, so the empty state is the footer.
-        ListEmptyComponent={renderEmptyState()}
-        ListFooterComponent={
-          <>
-            {Platform.OS === 'android' && visibleTrips.length === 0 && renderEmptyState()}
-            <AndroidTabBarInsetFix />
-          </>
-        }
-        ListFooterComponentStyle={Platform.OS === 'android' ? { flexGrow: 1 } : undefined}
-        contentContainerStyle={{ flexGrow: 1 }}
-      />
+          )}
+          ListEmptyComponent={renderEmptyState()}
+          ListFooterComponent={<AndroidTabBarInsetFix />}
+          contentContainerStyle={{ flexGrow: 1 }}
+        />
+        {/* Android: the segments sit under the large title, then pin under the top app bar. */}
+        <TopAppBarPinned onHeightChange={pinnedRow.onHeightChange}>
+          {timingSegments}
+        </TopAppBarPinned>
+      </View>
     </SafeAreaView>
   );
 }

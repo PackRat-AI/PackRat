@@ -91,7 +91,7 @@ const ANDROID_COLORS = {
     primaryForeground: 'rgb(0, 46, 104)', // onPrimary
     secondary: 'rgb(47, 73, 120)', // secondaryContainer
     popover: 'rgb(28, 32, 39)', // surfaceContainer
-    secondaryForeground: 'rgb(159, 184, 239)', // onSecondaryContainer
+    secondaryForeground: 'rgb(214, 227, 255)', // onSecondaryContainer
   },
 } as const;
 
