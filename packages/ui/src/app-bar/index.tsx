@@ -1,7 +1,12 @@
 import type { NativeStackHeaderProps } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { Platform } from 'react-native';
-import { AppBarAndroid, TopAppBarLargeTitleAndroid, TopAppBarPinnedAndroid } from './AppBarAndroid';
+import {
+  AppBarAndroid,
+  LARGE_TITLE_HEIGHT,
+  TopAppBarLargeTitleAndroid,
+  TopAppBarPinnedAndroid,
+} from './AppBarAndroid';
 
 export {
   type TopAppBarScrollProps,
@@ -83,8 +88,13 @@ export function TopAppBarPinned({
   );
 }
 
-/** The measured height of a screen's `TopAppBarPinned` row, to reserve under the large title. */
+/**
+ * The measured height of a screen's `TopAppBarPinned` row, to reserve under the large title, and
+ * `progressViewOffset` for the list's pull-to-refresh spinner so it appears below the pinned row
+ * instead of sliding under it.
+ */
 export function useTopAppBarPinnedRow() {
   const [height, setHeight] = useState(0);
-  return { height, onHeightChange: setHeight };
+  const progressViewOffset = Platform.OS === 'android' ? LARGE_TITLE_HEIGHT + height : undefined;
+  return { height, onHeightChange: setHeight, progressViewOffset };
 }

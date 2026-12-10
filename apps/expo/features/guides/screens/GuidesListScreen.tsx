@@ -261,6 +261,7 @@ export const GuidesListScreen = () => {
             <RefreshControl
               refreshing={isManualRefresh}
               onRefresh={handleRefresh}
+              progressViewOffset={pinnedRow.progressViewOffset}
               colors={[colors.primary]}
               tintColor={colors.primary}
             />

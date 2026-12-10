@@ -255,6 +255,7 @@ export function ShoppingListScreen() {
             stickySectionHeadersEnabled={!IS_ANDROID}
             refreshing={isRefetching}
             onRefresh={() => void refetch()}
+            progressViewOffset={pinnedRow.progressViewOffset}
             {...appBarScroll}
             contentContainerClassName="pb-28"
             ListHeaderComponent={

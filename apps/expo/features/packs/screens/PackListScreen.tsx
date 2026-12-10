@@ -307,6 +307,7 @@ export function PackListScreen() {
                   allPacksQuery.refetch();
                 }}
                 tintColor={colors.primary}
+                progressViewOffset={pinnedRow.progressViewOffset}
               />
             }
             ListHeaderComponent={

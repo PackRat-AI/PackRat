@@ -248,7 +248,13 @@ function CatalogItemsScreen() {
           ItemSeparatorComponent={ItemSeparator}
           ListHeaderComponent={listHeader}
           {...appBarScroll}
-          refreshControl={<RefreshControl refreshing={isManualRefresh} onRefresh={handleRefresh} />}
+          refreshControl={
+            <RefreshControl
+              refreshing={isManualRefresh}
+              onRefresh={handleRefresh}
+              progressViewOffset={pinnedRow.progressViewOffset}
+            />
+          }
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
           contentContainerStyle={{ flexGrow: 1, paddingBottom: 16 }}
