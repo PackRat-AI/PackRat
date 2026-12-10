@@ -1,3 +1,4 @@
+import { isFunction, isString } from '@packrat/guards';
 import { Icon } from 'expo-app/components/Icon';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
@@ -49,8 +50,7 @@ export function AppBarAndroid({
   const scroll = useTopAppBarScrollValue(route.key);
   const isLarge = variant === 'large';
   const transparent = options.headerTransparent === true;
-  const tintColor =
-    typeof options.headerTintColor === 'string' ? options.headerTintColor : colors.foreground;
+  const tintColor = isString(options.headerTintColor) ? options.headerTintColor : colors.foreground;
   const canGoBack = back !== undefined;
   const showBack = canGoBack && options.headerBackVisible !== false;
 
@@ -71,7 +71,7 @@ export function AppBarAndroid({
       : 1,
   }));
 
-  const titleText = typeof options.headerTitle === 'string' ? options.headerTitle : options.title;
+  const titleText = isString(options.headerTitle) ? options.headerTitle : options.title;
 
   return (
     <Animated.View style={[{ paddingTop: insets.top }, containerStyle]}>
@@ -95,7 +95,7 @@ export function AppBarAndroid({
               </Pressable>
             )}
         <Animated.View style={[styles.titleSlot, titleStyle]} accessibilityElementsHidden={isLarge}>
-          {typeof options.headerTitle === 'function' ? (
+          {isFunction(options.headerTitle) ? (
             options.headerTitle({ children: titleText ?? '', tintColor })
           ) : (
             <Text style={[styles.title, { color: colors.foreground }]} numberOfLines={1}>
