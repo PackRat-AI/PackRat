@@ -243,6 +243,10 @@ struct PackMembersSheet: View {
                 Button {
                     Clipboard.copy(url.absoluteString)
                     didCopyLink = true
+                    Task {
+                        try? await Task.sleep(for: .seconds(2))
+                        didCopyLink = false
+                    }
                 } label: {
                     Label(didCopyLink ? "Link Copied" : "Copy Link", systemImage: didCopyLink ? "checkmark" : "doc.on.doc")
                 }
@@ -362,41 +366,33 @@ struct PackMembersSheet: View {
     @ViewBuilder
     private func memberRow(_ member: SharedPackMember, permissions: SharedPackPermissions) -> some View {
         if permissions.canManageMembers {
-            HStack(spacing: 12) {
-                PersonAvatar(member.person)
-                Text(displayName(member.userId, member.name))
-                Spacer()
-                Menu {
-                    Picker("Role", selection: Binding(
-                        get: { member.role },
-                        set: { role in
-                            guard role != member.role else { return }
-                            run("Couldn't Change Role") { try await store.changeRole(of: member, in: packId, to: role) }
-                        }
-                    )) {
-                        ForEach(PackMemberRole.allCases) { role in
-                            Text(role.label).tag(role)
-                        }
-                    }
-                    Divider()
-                    Button("Remove from Pack", systemImage: "person.badge.minus", role: .destructive) {
-                        memberToRemove = member
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(member.role.label)
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.caption2)
-                    }
-                    .foregroundStyle(.secondary)
+            // A menu picker anchors its menu to the role it shows. Removing
+            // someone is a swipe or a long press on the row.
+            Picker(selection: Binding(
+                get: { member.role },
+                set: { role in
+                    guard role != member.role else { return }
+                    run("Couldn't Change Role") { try await store.changeRole(of: member, in: packId, to: role) }
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .accessibilityLabel("\(member.name), \(member.role.label)")
-                .accessibilityHint("Change role or remove")
+            )) {
+                ForEach(PackMemberRole.allCases) { role in
+                    Text(role.label).tag(role)
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    PersonAvatar(member.person)
+                    Text(displayName(member.userId, member.name))
+                }
             }
+            .pickerStyle(.menu)
+            .accessibilityHint("Change role")
             .swipeActions {
                 Button("Remove", role: .destructive) { memberToRemove = member }
+            }
+            .contextMenu {
+                Button("Remove from Pack", systemImage: "person.badge.minus", role: .destructive) {
+                    memberToRemove = member
+                }
             }
         } else {
             personRow(member.person, detail: member.role.label)

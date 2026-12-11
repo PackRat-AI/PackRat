@@ -18,16 +18,28 @@ struct ToolInvocationsView: View {
 
 struct ToolInvocationRow: View {
     let invocation: ToolInvocation
-    @State private var expanded = false
+    @State private var expanded: Bool
+
+    init(invocation: ToolInvocation) {
+        self.invocation = invocation
+        // Weather answers are the result itself, so they open expanded.
+        _expanded = State(initialValue: Self.opensExpanded.contains(invocation.toolName))
+    }
+
+    private static let opensExpanded: Set<String> = ["getWeatherForLocation", "getWeatherForecast"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             toolHeader
             if expanded, invocation.state == .complete {
+                // Fade only: the card grows and shrinks around the result
+                // instead of the result sliding over the header.
                 toolResultBody
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .transition(.opacity)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .clipped()
         .padding(10)
         .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
     }

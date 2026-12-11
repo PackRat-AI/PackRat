@@ -15,6 +15,9 @@ final class SharedPacksStore {
     private(set) var listErrors: [SharedPacksScope: String] = [:]
     private(set) var loadingScopes: Set<SharedPacksScope> = []
     private(set) var members: [String: PackMembers] = [:]
+    /// Invites answered on this device. A list fetched while the answer was
+    /// still on its way would otherwise bring them back.
+    private var answeredInviteIds: Set<String> = []
 
     private let service: SharedPacksService
     private var loadedOwner: String?
@@ -40,6 +43,7 @@ final class SharedPacksStore {
         loadedOwner = owner
         lists = [:]
         invites = nil
+        answeredInviteIds = []
         listErrors = [:]
         members = [:]
     }
@@ -73,7 +77,7 @@ final class SharedPacksStore {
         scopeToCurrentAccount()
         guard Self.isAvailable else { return }
         do {
-            invites = try await service.myInvites()
+            invites = try await service.myInvites().filter { !answeredInviteIds.contains($0.id) }
         } catch {}
     }
 
@@ -87,6 +91,7 @@ final class SharedPacksStore {
     /// Accepts an invite and returns the pack id to open.
     func accept(_ invite: MyPackInvite) async throws -> String {
         let packId = try await service.acceptInvite(invite.id)
+        answeredInviteIds.insert(invite.id)
         invites?.removeAll { $0.id == invite.id }
         await load(.withMe)
         return packId
@@ -94,12 +99,17 @@ final class SharedPacksStore {
 
     /// Removes the invite straight away; puts it back if the server refuses.
     func decline(_ invite: MyPackInvite) async throws {
-        let previous = invites
+        answeredInviteIds.insert(invite.id)
         invites?.removeAll { $0.id == invite.id }
         do {
             try await service.declineInvite(invite.id)
+        } catch let error as SharedPackRequestError where error.code == .inviteNotFound {
+            // Already answered or withdrawn: gone either way.
         } catch {
-            invites = previous
+            answeredInviteIds.remove(invite.id)
+            if !(invites ?? []).contains(where: { $0.id == invite.id }) {
+                invites = (invites ?? []) + [invite]
+            }
             throw error
         }
     }
