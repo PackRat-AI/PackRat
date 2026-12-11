@@ -113,9 +113,13 @@ final class SharedPacksStore {
     /// Clears a pack's unseen-changes dot when it is opened.
     func markViewed(_ packId: String) {
         for scope in SharedPacksScope.allCases {
-            guard let index = lists[scope]?.firstIndex(where: { $0.id == packId }),
-                  lists[scope]?[index].hasUnseenChanges == true else { continue }
-            lists[scope]?[index] = lists[scope]![index].markedSeen()
+            // Copy out and write back whole: reading `lists` inside its own
+            // in-place mutation is an exclusivity violation that aborts.
+            guard var cards = lists[scope],
+                  let index = cards.firstIndex(where: { $0.id == packId }),
+                  cards[index].hasUnseenChanges else { continue }
+            cards[index] = cards[index].markedSeen()
+            lists[scope] = cards
         }
         Task { try? await service.markViewed(packId) }
     }
