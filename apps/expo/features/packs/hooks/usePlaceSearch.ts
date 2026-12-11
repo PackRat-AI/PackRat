@@ -21,7 +21,7 @@ export interface PlaceResult {
   region: string;
 }
 
-function toPlaceResult(id: string, address: string): PlaceResult {
+function toPlaceResult({ id, address }: { id: string; address: string }): PlaceResult {
   const [name = address, ...rest] = address.split(',');
   return { id, address, name: name.trim(), region: rest.join(',').trim() };
 }
@@ -46,7 +46,7 @@ export function usePlaceSearch(query: string) {
     const timer = setTimeout(async () => {
       try {
         if (!GOOGLE_MAPS_API_KEY) {
-          if (!cancelled) setResults([toPlaceResult('custom', trimmed)]);
+          if (!cancelled) setResults([toPlaceResult({ id: 'custom', address: trimmed })]);
           return;
         }
 
@@ -66,10 +66,10 @@ export function usePlaceSearch(query: string) {
           setResults(
             toRecordArray(data.results)
               .map((r) =>
-                toPlaceResult(
-                  isString(r.place_id) ? r.place_id : '',
-                  isString(r.formatted_address) ? r.formatted_address : '',
-                ),
+                toPlaceResult({
+                  id: isString(r.place_id) ? r.place_id : '',
+                  address: isString(r.formatted_address) ? r.formatted_address : '',
+                }),
               )
               .filter((r) => r.id && r.address)
               .slice(0, MAX_RESULTS),
