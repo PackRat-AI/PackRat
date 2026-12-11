@@ -1,7 +1,7 @@
 'use client';
 
 import type { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { SearchOverlay } from '@packrat/ui/src/search-overlay';
 import { AndroidTabBarInsetFix } from 'expo-app/components/AndroidTabBarInsetFix';
 import { Icon } from 'expo-app/components/Icon';
@@ -77,6 +77,7 @@ export default function HomeScreen() {
   const [searchValue, setSearchValue] = useState('');
   const unlockSheetRef = useRef<BottomSheetModal>(null);
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const { colors } = useColorScheme();
   const router = useRouter();
   const isFocused = useIsFocused();
@@ -176,7 +177,12 @@ export default function HomeScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerClassName="px-4 pb-12 pt-2"
+        {...appBarScroll}
       >
+        {/* The large title carries its own 16dp inset; cancel the content's px-4. */}
+        <View className="-mx-4">
+          <TopAppBarLargeTitle title={t('navigation.home')} />
+        </View>
         <HomeGreeting />
         <HomeSectionList
           sections={sections}

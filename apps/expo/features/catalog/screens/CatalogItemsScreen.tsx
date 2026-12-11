@@ -1,4 +1,10 @@
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import {
+  getAppBarOptions,
+  TopAppBarLargeTitle,
+  TopAppBarPinned,
+  useTopAppBarAnimatedScroll,
+  useTopAppBarPinnedRow,
+} from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { IosTransparentHeaderOverlapFix } from '@packrat/ui/src/ios-transparent-header-overlap-fix';
 import { SearchOverlay } from '@packrat/ui/src/search-overlay';
@@ -16,7 +22,8 @@ import { decodeHtmlEntities } from 'expo-app/lib/utils/decodeHtmlEntities';
 import { Stack, useRouter } from 'expo-router';
 import { useAtom, useSetAtom } from 'jotai';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Platform, RefreshControl, ScrollView, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useDebounce } from 'use-debounce';
 import { CatalogItemsAuthWall } from '../components';
 import { CatalogItemCard } from '../components/CatalogItemCard';
@@ -30,6 +37,8 @@ function CatalogItemsScreen() {
   const router = useRouter();
   const { colors } = useColorScheme();
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarAnimatedScroll();
+  const pinnedRow = useTopAppBarPinnedRow();
   const [searchValue, setSearchValue] = useAtom(searchValueAtom);
   const [activeFilter, setActiveFilter] = useState<'All' | string>('All');
   const [isManualRefresh, setIsManualRefresh] = useState(false);
@@ -95,38 +104,40 @@ function CatalogItemsScreen() {
     }
   };
 
-  const listHeader = useMemo(() => {
-    if (isSearching) return undefined;
+  const filters = categoriesError ? (
+    <CategoriesFilter
+      data={categories}
+      onFilter={setActiveFilter}
+      activeFilter={activeFilter}
+      error={categoriesError}
+      retry={refetchCategories}
+      className="py-4"
+    />
+  ) : (
+    <View className="pt-2 pb-2">
+      <FilterChipRow
+        options={(categories ?? []).map((category) => ({
+          key: category,
+          label: decodeHtmlEntities(category),
+          selected: activeFilter === category,
+          testID: `catalog:filter-${category}`,
+        }))}
+        onToggle={(key) => setActiveFilter(activeFilter === key ? 'All' : key)}
+      />
+    </View>
+  );
 
-    return (
+  // On Android the filters are pinned over the list under the large title; iOS keeps them in the
+  // (non-sticky) header.
+  const listHeader =
+    Platform.OS === 'android' ? (
+      <TopAppBarLargeTitle title={t('catalog.title')} spaceBelow={pinnedRow.height} />
+    ) : isSearching ? undefined : (
       <>
         <IosTransparentHeaderOverlapFix />
-        {categoriesError ? (
-          <CategoriesFilter
-            data={categories}
-            onFilter={setActiveFilter}
-            activeFilter={activeFilter}
-            error={categoriesError}
-            retry={refetchCategories}
-            className="py-4"
-            contentPaddingX={16}
-          />
-        ) : (
-          <View className="pt-2 pb-2">
-            <FilterChipRow
-              options={(categories ?? []).map((category) => ({
-                key: category,
-                label: decodeHtmlEntities(category),
-                selected: activeFilter === category,
-                testID: `catalog:filter-${category}`,
-              }))}
-              onToggle={(key) => setActiveFilter(activeFilter === key ? 'All' : key)}
-            />
-          </View>
-        )}
+        {filters}
       </>
     );
-  }, [isSearching, categories, activeFilter, categoriesError, refetchCategories]);
 
   return (
     <>
@@ -185,52 +196,67 @@ function CatalogItemsScreen() {
         )}
       </SearchOverlay>
 
-      <FlatList
-        data={groupedItems}
-        keyExtractor={(group) => group.key}
-        renderItem={({ item: group }) => (
-          <View className="px-4">
-            <CatalogItemCard item={group.representative} onPress={() => handleGroupPress(group)} />
-          </View>
-        )}
-        ListHeaderComponent={listHeader}
-        refreshControl={<RefreshControl refreshing={isManualRefresh} onRefresh={handleRefresh} />}
-        onEndReached={loadMore}
-        onEndReachedThreshold={0.5}
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: 16 }}
-        contentInsetAdjustmentBehavior="automatic"
-        ListFooterComponent={
-          <>
-            <View className="py-4">
-              {isFetchingNextPage ? <ActivityIndicator className="text-primary" /> : null}
+      <View className="flex-1">
+        <Animated.FlatList
+          data={groupedItems}
+          keyExtractor={(group) => group.key}
+          renderItem={({ item: group }) => (
+            <View className="px-4">
+              <CatalogItemCard
+                item={group.representative}
+                onPress={() => handleGroupPress(group)}
+              />
             </View>
-            <AndroidTabBarInsetFix />
-          </>
-        }
-        ListEmptyComponent={
-          isPaginatedLoading ? (
-            <View className="flex-1 items-center justify-center p-8">
-              <ActivityIndicator color={colors.primary} size="large" />
-            </View>
-          ) : paginatedError ? (
-            <EmptyState
-              tone="error"
-              icon="cloud-off-outline"
-              title={t('catalog.errorLoadingItems')}
-              body={t('packs.loadFailedBody')}
-              action={
-                <Button variant="tonal" onPress={() => refetch()} label={t('catalog.retry')} />
-              }
+          )}
+          ListHeaderComponent={listHeader}
+          {...appBarScroll}
+          refreshControl={
+            <RefreshControl
+              refreshing={isManualRefresh}
+              onRefresh={handleRefresh}
+              progressViewOffset={pinnedRow.progressViewOffset}
             />
-          ) : (
-            <EmptyState
-              icon="magnify"
-              title={t('catalog.noItemsFound')}
-              body={t('catalog.tryDifferentCategory')}
-            />
-          )
-        }
-      />
+          }
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.5}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: 16 }}
+          contentInsetAdjustmentBehavior="automatic"
+          ListFooterComponent={
+            <>
+              <View className="py-4">
+                {isFetchingNextPage ? <ActivityIndicator className="text-primary" /> : null}
+              </View>
+              <AndroidTabBarInsetFix />
+            </>
+          }
+          ListEmptyComponent={
+            isPaginatedLoading ? (
+              <View className="flex-1 items-center justify-center p-8">
+                <ActivityIndicator color={colors.primary} size="large" />
+              </View>
+            ) : paginatedError ? (
+              <EmptyState
+                tone="error"
+                icon="cloud-off-outline"
+                title={t('catalog.errorLoadingItems')}
+                body={t('packs.loadFailedBody')}
+                action={
+                  <Button variant="tonal" onPress={() => refetch()} label={t('catalog.retry')} />
+                }
+              />
+            ) : (
+              <EmptyState
+                icon="magnify"
+                title={t('catalog.noItemsFound')}
+                body={t('catalog.tryDifferentCategory')}
+              />
+            )
+          }
+        />
+        <TopAppBarPinned onHeightChange={pinnedRow.onHeightChange}>
+          {isSearching ? null : filters}
+        </TopAppBarPinned>
+      </View>
     </>
   );
 }

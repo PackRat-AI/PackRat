@@ -1,3 +1,4 @@
+import { TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
 import { buildPostImageUrl } from 'expo-app/features/feed/utils';
@@ -61,12 +62,20 @@ export function TrailConditionDetail({
   const { colors } = useColorScheme();
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
+  const appBarScroll = useTopAppBarScroll();
   const writtenAt = report.localCreatedAt ?? report.createdAt;
   const pinned = isPinnedReport(report);
   const photoWidth = width - 32;
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 py-4 pb-10">
+    <ScrollView
+      className="flex-1 bg-background"
+      contentContainerClassName="gap-6 py-4 pb-10"
+      {...appBarScroll}
+    >
+      <View className="-mt-4">
+        <TopAppBarLargeTitle title={report.trailName} />
+      </View>
       <View className="gap-3 px-4">
         <View className="flex-row items-center justify-between gap-3">
           <ConditionBadge condition={report.overallCondition} size="lg" />

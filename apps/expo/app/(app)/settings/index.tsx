@@ -1,5 +1,6 @@
 import { use$ } from '@legendapp/state/react';
 import { showAlert } from '@packrat/ui/src/alert-host';
+import { TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
@@ -70,13 +71,17 @@ export default function SettingsScreen() {
   const snackbarRef = useRef<SnackbarHandle>(null);
   const insets = useSafeAreaInsets();
   const notify: Notify = (message) => void snackbarRef.current?.show({ message });
+  const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
 
   return (
     <>
       <ScrollView
+        {...appBarScroll}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
+        <TopAppBarLargeTitle title={t('profile.settings')} />
         <SubscriptionSection notify={notify} />
         <SyncSection notify={notify} />
         <UnitsSection />

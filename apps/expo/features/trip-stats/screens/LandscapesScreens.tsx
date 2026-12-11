@@ -1,5 +1,5 @@
 import type { TripLandscape } from '@packrat/schemas/trips';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
@@ -32,6 +32,7 @@ export function LandscapeTripsScreen() {
   const buckets = useTripLandscapes(record);
   const allTrips = useTrips();
   const updateTrip = useUpdateTrip();
+  const appBarScroll = useTopAppBarScroll();
   if (!landscape) return null;
   const name = t(`tripStats.landscapes.names.${landscape}`);
   const trips = buckets.find((bucket) => bucket.landscape === landscape)?.trips ?? [];
@@ -46,14 +47,18 @@ export function LandscapeTripsScreen() {
     <SafeAreaView className="flex-1" edges={['bottom']}>
       <Stack.Screen options={{ ...getAppBarOptions(), title: name }} />
       {trips.length === 0 ? (
-        <View className="flex-1 items-center justify-center gap-3 px-8">
-          <Icon name={LANDSCAPE_ICONS[landscape]} size={48} color={colors.grey} />
-          <Text variant="title3" className="text-center font-medium">
-            {t('tripStats.landscapes.emptyTitle', { landscape: name })}
-          </Text>
-        </View>
+        <>
+          <TopAppBarLargeTitle title={name} />
+          <View className="flex-1 items-center justify-center gap-3 px-8">
+            <Icon name={LANDSCAPE_ICONS[landscape]} size={48} color={colors.grey} />
+            <Text variant="title3" className="text-center font-medium">
+              {t('tripStats.landscapes.emptyTitle', { landscape: name })}
+            </Text>
+          </View>
+        </>
       ) : (
-        <ScrollView contentContainerClassName="pb-8">
+        <ScrollView contentContainerClassName="pb-8" {...appBarScroll}>
+          <TopAppBarLargeTitle title={name} />
           {trips.map(({ trip, start }) => {
             const chosen = trip.log?.landscape ?? null;
             return (

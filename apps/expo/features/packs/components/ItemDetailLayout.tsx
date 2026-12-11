@@ -1,3 +1,4 @@
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Text } from '@packrat/ui/src/text';
 import { SectionHeader, StatGrid, TonalChip } from 'expo-app/components/md3';
 import { useFormatGrams } from 'expo-app/features/gear/lib/format';
@@ -41,12 +42,13 @@ export function ItemDetailLayout({
 }) {
   const { t } = useTranslation();
   const formatGrams = useFormatGrams();
+  const appBarScroll = useTopAppBarScroll();
   const each = convertToGrams({ weight: Number(weight) || 0, unit: weightUnit });
   const qty = Math.max(1, quantity || 1);
 
   return (
     <SafeAreaView edges={['bottom']} className="flex-1">
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+      <ScrollView {...appBarScroll} contentContainerStyle={{ paddingBottom: 32 }}>
         {/* No fill on the clipping frame: on Android it shows as a thin arc at each corner. */}
         <View className="mx-4 mt-2 overflow-hidden rounded-3xl">{image}</View>
 

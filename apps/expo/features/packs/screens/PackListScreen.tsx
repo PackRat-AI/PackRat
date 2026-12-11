@@ -1,5 +1,11 @@
 import { makeEnumGuard } from '@packrat/guards';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import {
+  getAppBarOptions,
+  TopAppBarLargeTitle,
+  TopAppBarPinned,
+  useTopAppBarAnimatedScroll,
+  useTopAppBarPinnedRow,
+} from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { IosTransparentHeaderOverlapFix } from '@packrat/ui/src/ios-transparent-header-overlap-fix';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -21,7 +27,8 @@ import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useAtom } from 'jotai';
 import { useCallback, useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { Platform, RefreshControl, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDuplicatePackAction } from '../hooks/useDuplicatePackAction';
 import { type ExplorePack, useExplorePacks } from '../hooks/useExplorePacks';
@@ -75,6 +82,8 @@ export function PackListScreen() {
   });
   const [duplicatingPackId, setDuplicatingPackId] = useState<string | null>(null);
   const { colors } = useColorScheme();
+  const appBarScroll = useTopAppBarAnimatedScroll();
+  const pinnedRow = useTopAppBarPinnedRow();
 
   // Explore is searched, filtered and paged on the server; My Packs is local, so it filters here.
   const filteredPacks: (ExplorePack | PackInStore)[] | undefined = isExplore
@@ -127,6 +136,44 @@ export function PackListScreen() {
     },
     [duplicateExplorePack, isDuplicateBusy],
   );
+
+  const filters = (
+    // iOS keeps these in the list header; on Android TopAppBarPinned owns the (animated) fill, so
+    // nothing here may paint a background.
+    <View className="pb-2">
+      {!isAuthenticated && <SyncBanner title={t('packs.syncBanner')} />}
+      {isAuthenticated && (
+        <View className="px-4 pt-2 pb-1">
+          <SegmentedControl
+            testID={testIds.packs.segmentedControl}
+            enabled={isAuthenticated}
+            values={[t('packs.segmentMyPacks'), t('packs.segmentExplore')]}
+            selectedIndex={selectedTypeIndex}
+            onIndexChange={setSelectedTypeIndex}
+          />
+        </View>
+      )}
+      <FilterChipRow
+        options={CATEGORIES.map((category) => ({
+          key: category,
+          label: t(`packs.categories.${category}`),
+          selected: activeFilter === category,
+          testID: `packs:filter-${category}`,
+        }))}
+        onToggle={(key) => {
+          if (activeFilter === key) setActiveFilter('all');
+          else if (isListedCategory(key)) setActiveFilter(key);
+        }}
+      />
+    </View>
+  );
+
+  const packCount =
+    !isExplore && filteredPacks && filteredPacks.length > 0 ? (
+      <Text variant="footnote" className="px-4 pb-2 text-muted-foreground">
+        {t('packs.packCount', { count: filteredPacks.length })}
+      </Text>
+    ) : null;
 
   const emptyState = () => {
     if (isExplore && explorePacksQuery.isLoading) {
@@ -215,82 +262,71 @@ export function PackListScreen() {
         )}
       </SearchOverlay>
       <IosTransparentHeaderOverlapFix>
-        <FlatList
-          data={filteredPacks}
-          keyExtractor={(pack) => pack.id}
-          contentInsetAdjustmentBehavior="automatic"
-          renderItem={({ item: pack }) => (
-            <View className="px-4">
-              <PackCard
-                // biome-ignore lint/suspicious/noExplicitAny: Treaty type divergence
-                pack={pack as any}
-                onPress={handlePackPress}
-                onDuplicate={isExplore && canDuplicate ? handleDuplicatePack : undefined}
-                isDuplicating={isDuplicating && duplicatingPackId === pack.id}
-              />
-            </View>
-          )}
-          refreshControl={
-            isExplore ? (
+        <View className="flex-1">
+          <Animated.FlatList
+            data={filteredPacks}
+            keyExtractor={(pack) => pack.id}
+            contentInsetAdjustmentBehavior="automatic"
+            renderItem={({ item: pack }) => (
+              <View className="px-4">
+                <PackCard
+                  // biome-ignore lint/suspicious/noExplicitAny: Treaty type divergence
+                  pack={pack as any}
+                  onPress={handlePackPress}
+                  onDuplicate={isExplore && canDuplicate ? handleDuplicatePack : undefined}
+                  isDuplicating={isDuplicating && duplicatingPackId === pack.id}
+                />
+              </View>
+            )}
+            {...appBarScroll}
+            // Always mounted and only enabled for Explore: adding or removing a refresh control
+            // rebuilds the native scroller on Android, which jumps to the top unreported.
+            refreshControl={
               <RefreshControl
-                refreshing={explorePacksQuery.isRefetching && !isFetchingNextPage}
+                enabled={isExplore}
+                refreshing={isExplore && explorePacksQuery.isRefetching && !isFetchingNextPage}
                 onRefresh={() => {
                   explorePacksQuery.refetch();
                 }}
                 tintColor={colors.primary}
                 colors={[colors.primary]}
+                progressViewOffset={pinnedRow.progressViewOffset}
               />
-            ) : undefined
-          }
-          ListHeaderComponent={
-            <View className="pb-2">
-              {!isAuthenticated && <SyncBanner title={t('packs.syncBanner')} />}
-              {isAuthenticated && (
-                <View className="px-4 pt-2 pb-1">
-                  <SegmentedControl
-                    testID={testIds.packs.segmentedControl}
-                    enabled={isAuthenticated}
-                    values={[t('packs.segmentMyPacks'), t('packs.segmentExplore')]}
-                    selectedIndex={selectedTypeIndex}
-                    onIndexChange={setSelectedTypeIndex}
+            }
+            ListHeaderComponent={
+              Platform.OS === 'android' ? (
+                <>
+                  <TopAppBarLargeTitle
+                    title={t('navigation.packs')}
+                    spaceBelow={pinnedRow.height}
                   />
-                </View>
-              )}
-              <FilterChipRow
-                options={CATEGORIES.map((category) => ({
-                  key: category,
-                  label: t(`packs.categories.${category}`),
-                  selected: activeFilter === category,
-                  testID: `packs:filter-${category}`,
-                }))}
-                onToggle={(key) => {
-                  if (activeFilter === key) setActiveFilter('all');
-                  else if (isListedCategory(key)) setActiveFilter(key);
-                }}
-              />
-              {!isExplore && filteredPacks && filteredPacks.length > 0 ? (
-                <Text variant="footnote" className="px-4 text-muted-foreground">
-                  {t('packs.packCount', { count: filteredPacks.length })}
-                </Text>
-              ) : null}
-            </View>
-          }
-          ListEmptyComponent={emptyState()}
-          onEndReached={handleEndReached}
-          onEndReachedThreshold={0.5}
-          ListFooterComponent={
-            <>
-              {isExplore && isFetchingNextPage ? (
-                <View className="items-center py-4">
-                  <ActivityIndicator />
-                </View>
-              ) : null}
-              <View style={{ height: FAB_CLEARANCE }} />
-              <AndroidTabBarInsetFix />
-            </>
-          }
-          contentContainerStyle={{ flexGrow: 1 }}
-        />
+                  {packCount}
+                </>
+              ) : (
+                <>
+                  {filters}
+                  {packCount}
+                </>
+              )
+            }
+            ListEmptyComponent={emptyState()}
+            onEndReached={handleEndReached}
+            onEndReachedThreshold={0.5}
+            ListFooterComponent={
+              <>
+                {isExplore && isFetchingNextPage ? (
+                  <View className="items-center py-4">
+                    <ActivityIndicator />
+                  </View>
+                ) : null}
+                <View style={{ height: FAB_CLEARANCE }} />
+                <AndroidTabBarInsetFix />
+              </>
+            }
+            contentContainerStyle={{ flexGrow: 1 }}
+          />
+          <TopAppBarPinned onHeightChange={pinnedRow.onHeightChange}>{filters}</TopAppBarPinned>
+        </View>
       </IosTransparentHeaderOverlapFix>
       <ExtendedFab
         icon="plus"

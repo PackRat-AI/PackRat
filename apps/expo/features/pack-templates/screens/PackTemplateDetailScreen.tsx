@@ -1,3 +1,4 @@
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { useSheetRef } from '@packrat/ui/src/bottom-sheet';
 import { Button } from '@packrat/ui/src/button';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
@@ -26,6 +27,7 @@ export function PackTemplateDetailScreen() {
   const [activeTab, setActiveTab] = useState('all');
   const addPackTemplateItemActionsRef = useSheetRef();
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
 
   const packTemplate = usePackTemplateDetails(id as string);
 
@@ -81,7 +83,7 @@ export function PackTemplateDetailScreen() {
 
   return (
     <SafeAreaView className="flex-1" edges={['bottom']}>
-      <ScrollView contentContainerStyle={{ paddingBottom: FAB_CLEARANCE + 24 }}>
+      <ScrollView {...appBarScroll} contentContainerStyle={{ paddingBottom: FAB_CLEARANCE + 24 }}>
         {packTemplate.image ? (
           <Image
             source={{ uri: packTemplate.image }}

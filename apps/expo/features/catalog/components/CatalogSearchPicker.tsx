@@ -1,3 +1,4 @@
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
 import { normalize } from '@packrat/units';
@@ -49,6 +50,7 @@ export function CatalogSearchPicker({
   resultTestID: (id: number) => string;
   manualTestID: string;
 }) {
+  const appBarScroll = useTopAppBarScroll();
   const { t } = useTranslation();
   const { colors } = useColorScheme();
   const formatGrams = useFormatGrams();
@@ -136,6 +138,7 @@ export function CatalogSearchPicker({
       />
       <View className="flex-1">
         <FlatList
+          {...appBarScroll}
           data={results}
           keyExtractor={(item) => String(item.id)}
           keyboardShouldPersistTaps="handled"

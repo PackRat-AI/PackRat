@@ -1,4 +1,5 @@
 import { isString } from '@packrat/guards';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { Form, FormItem, FormSection } from '@packrat/ui/src/form';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -69,6 +70,7 @@ export const TripForm = ({
   trip?: Trip;
   startingTrail?: StartingTrail;
 }) => {
+  const appBarScroll = useTopAppBarScroll();
   const router = useRouter();
   const { colors } = useColorScheme();
   const { t } = useTranslation();
@@ -257,6 +259,7 @@ export const TripForm = ({
       />
 
       <KeyboardAwareScrollView
+        {...appBarScroll}
         bottomOffset={8}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"

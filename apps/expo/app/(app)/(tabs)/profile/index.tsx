@@ -2,7 +2,7 @@ import { use$ } from '@legendapp/state/react';
 import { clientEnvs } from '@packrat/env/expo-client';
 import { isRemoteUrl } from '@packrat/guards';
 import { showAlert } from '@packrat/ui/src/alert-host';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Avatar, AvatarFallback } from '@packrat/ui/src/avatar';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -78,6 +78,7 @@ function Profile() {
     }, [notice, setNotice, t]),
   );
 
+  const appBarScroll = useTopAppBarScroll();
   const memberSince = formatMemberSince({ createdAt: user?.createdAt });
 
   return (
@@ -96,7 +97,8 @@ function Profile() {
         }}
       />
 
-      <ScrollView contentContainerClassName="pb-6">
+      <ScrollView {...appBarScroll} contentContainerClassName="pb-6">
+        <TopAppBarLargeTitle title={t('profile.profile')} />
         <ProfileHeader />
 
         {needsSignIn ? <SignInAgainCard /> : null}

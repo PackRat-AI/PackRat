@@ -1,4 +1,5 @@
 import type { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Snackbar, type SnackbarHandle } from '@packrat/ui/src/snackbar';
@@ -32,6 +33,7 @@ import { gearRowGrams } from '../utils/gearInventory';
 import { MessageState } from './GearInventoryScreen';
 
 export function GearItemDetailScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
   const router = useRouter();
@@ -218,7 +220,7 @@ export function GearItemDetailScreen() {
           ),
         }}
       />
-      <ScrollView contentContainerClassName="pb-28">
+      <ScrollView {...appBarScroll} contentContainerClassName="pb-28">
         {item.image ? (
           <GearImage
             image={item.image}
