@@ -1,37 +1,29 @@
-import type { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
 import { assertDefined } from '@packrat/guards';
 import { showAlert } from '@packrat/ui/src/alert-host';
 import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
-import { Button } from '@packrat/ui/src/button';
 import { Text } from '@packrat/ui/src/text';
 import * as Sentry from '@sentry/react-native';
-import { Icon } from 'expo-app/components/Icon';
-import { LocationSearchSheet } from 'expo-app/features/packs/components/LocationSearchSheet';
-import { LocationSourceSheet } from 'expo-app/features/packs/components/LocationSourceSheet';
-import { useBottomSheetAction } from 'expo-app/lib/hooks/useBottomSheetAction';
-import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
+import {
+  DestinationSearchBar,
+  DestinationSearchView,
+} from 'expo-app/features/packs/components/DestinationSearchView';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import * as Location from 'expo-location';
 import { Stack, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, ScrollView, View } from 'react-native';
+import { useState } from 'react';
+import { Linking, Platform, ScrollView, View } from 'react-native';
 
 export default function SeasonSuggestionsScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const appBarScroll = useTopAppBarScroll();
-  const { colors } = useColorScheme();
-  const [isGettingLocation, setIsGettingLocation] = useState(false);
-  const locationSourceSheetRef = useRef<BottomSheetModal>(null);
-  const locationSearchSheetRef = useRef<BottomSheetModal>(null);
-  const { run: runSourceAction, handleDismiss: handleSourceDismiss } =
-    useBottomSheetAction(locationSourceSheetRef);
-  const { run: runSearchAction, handleDismiss: handleSearchDismiss } =
-    useBottomSheetAction(locationSearchSheetRef);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
 
   const navigateWithLocation = (locationName: string) => {
     const currentDate = new Date().toISOString().split('T')[0];
     assertDefined(currentDate);
+    setIsSearchOpen(false);
     router.push({
       pathname: '/season-suggestions-results',
       params: { location: locationName, date: currentDate },
@@ -39,8 +31,9 @@ export default function SeasonSuggestionsScreen() {
   };
 
   const fetchLocationAndNavigate = async () => {
-    setIsGettingLocation(true);
+    setIsLocating(true);
     try {
+      Sentry.addBreadcrumb({ category: 'seasons', message: 'Locating device', level: 'info' });
       const pos = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
@@ -63,60 +56,32 @@ export default function SeasonSuggestionsScreen() {
       });
       showAlert({ title: t('weather.locationError'), message: t('weather.locationErrorMessage') });
     } finally {
-      setIsGettingLocation(false);
+      setIsLocating(false);
     }
   };
 
-  const requestLocationAndFetch = async () => {
+  const handleCurrentLocationPress = async () => {
     const { status } = await Location.requestForegroundPermissionsAsync();
     if (status === 'granted') {
       await fetchLocationAndNavigate();
-    } else {
-      showAlert({
-        title: t('weather.permissionDenied'),
-        message: t('weather.permissionDeniedMessage'),
-        buttons: [
-          { text: t('common.cancel'), style: 'cancel' },
-          {
-            text: t('weather.openSettings'),
-            onPress: () => {
-              if (Platform.OS === 'ios') {
-                Linking.openURL('app-settings:');
-              } else {
-                Linking.openSettings();
-              }
-            },
-          },
-        ],
-      });
+      return;
     }
-  };
-
-  const handleGeneratePress = () => {
-    locationSourceSheetRef.current?.present();
-  };
-
-  const handleSourceSearchPress = () => {
-    runSourceAction(() => {
-      locationSearchSheetRef.current?.present();
-    });
-  };
-
-  const handleSourceCurrentLocationPress = () => {
-    runSourceAction(() => {
-      requestLocationAndFetch();
-    });
-  };
-
-  const handleSearchBack = () => {
-    runSearchAction(() => {
-      locationSourceSheetRef.current?.present();
-    });
-  };
-
-  const handleLocationSelected = (location: string) => {
-    runSearchAction(() => {
-      navigateWithLocation(location);
+    showAlert({
+      title: t('weather.permissionDenied'),
+      message: t('weather.permissionDeniedMessage'),
+      buttons: [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('weather.openSettings'),
+          onPress: () => {
+            if (Platform.OS === 'ios') {
+              Linking.openURL('app-settings:');
+            } else {
+              Linking.openSettings();
+            }
+          },
+        },
+      ],
     });
   };
 
@@ -133,46 +98,20 @@ export default function SeasonSuggestionsScreen() {
         <View className="-mx-4">
           <TopAppBarLargeTitle title={t('seasons.seasonSuggestions')} />
         </View>
-        <View className="py-6">
-          <View className="mb-6">
-            <Text variant="body" className="text-muted-foreground" wrap>
-              {t('seasons.personalizedRecommendations')}
-            </Text>
-          </View>
-
-          <Button onPress={handleGeneratePress} disabled={isGettingLocation} className="w-full">
-            {isGettingLocation ? (
-              <View className="flex-row items-center">
-                <ActivityIndicator size="small" color={colors.primaryForeground} />
-                <Text className="ml-2">{t('weather.gettingLocation')}</Text>
-              </View>
-            ) : (
-              <View className="flex-row items-center">
-                <Icon
-                  namingScheme="sfSymbol"
-                  name="sparkles"
-                  materialIcon={{ type: 'MaterialIcons', name: 'auto-awesome' }}
-                  size={18}
-                />
-                <Text className="ml-2">{t('seasons.generateSuggestions')}</Text>
-              </View>
-            )}
-          </Button>
+        <View className="gap-6 py-6">
+          <Text variant="body" className="text-muted-foreground" wrap>
+            {t('seasons.personalizedRecommendations')}
+          </Text>
+          <DestinationSearchBar onPress={() => setIsSearchOpen(true)} />
         </View>
       </ScrollView>
 
-      <LocationSourceSheet
-        ref={locationSourceSheetRef}
-        onSearchPress={handleSourceSearchPress}
-        onCurrentLocationPress={handleSourceCurrentLocationPress}
-        onDismiss={handleSourceDismiss}
-      />
-
-      <LocationSearchSheet
-        ref={locationSearchSheetRef}
-        onBack={handleSearchBack}
-        onLocationSelected={handleLocationSelected}
-        onDismiss={handleSearchDismiss}
+      <DestinationSearchView
+        visible={isSearchOpen}
+        isLocating={isLocating}
+        onClose={() => setIsSearchOpen(false)}
+        onPlaceSelected={navigateWithLocation}
+        onCurrentLocationPress={handleCurrentLocationPress}
       />
     </>
   );

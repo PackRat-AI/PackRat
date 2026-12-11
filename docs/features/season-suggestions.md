@@ -8,7 +8,9 @@ A user names a destination and gets back a short set of suggested packs, each sh
 
 ## Choosing a destination
 
-The screen opens on a single question: where are you going. The user types a trail, park, city or region and asks for suggestions. While suggestions load, the screen says so; if the request fails, the error appears on the same screen with a way to try again, and the destination stays filled in.
+The screen opens on a single question: where are you going. Tapping it opens a full-screen search, the way a maps app picks a place. The first row is always the user's current location; below it, matching parks, trails, cities and regions appear as the user types, each with its name and the region it sits in. Choosing either one asks for suggestions straight away.
+
+Using the current location asks for location permission the first time. If permission is refused, the app says so and offers a way to the phone's settings; if the location cannot be found, it says so and the user stays in the search to type a place instead. While suggestions load, the screen says so; if the request fails, the error appears with a way to try again.
 
 ## The suggestions list
 
@@ -28,7 +30,7 @@ Season Suggestions needs an account. A guest who opens it sees what it does and 
 
 ## User controls
 
-- The destination, and starting a new search at any time.
+- The destination, typed or taken from their current location, and starting a new search at any time.
 - Which suggestions to open, and which to turn into packs.
 - Everything about a created pack afterwards, since it is an ordinary pack.
 
@@ -36,5 +38,5 @@ Season Suggestions needs an account. A guest who opens it sees what it does and 
 
 - It does not let a user edit a suggestion before creating it; editing happens on the created pack.
 - It does not save past searches or suggestions between sessions.
-- It does not pick a destination from the user's location or trips.
+- It does not pick a destination from the user's trips.
 - It does not let a user choose a different season or date than the current one.
