@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OSLog
 
 /// Shared packs state: the two lists on the Shared Packs screen, the invites
 /// addressed to the user, and each pack's members. Member changes show at once
@@ -17,6 +18,7 @@ final class SharedPacksStore {
 
     private let service: SharedPacksService
     private var loadedOwner: String?
+    private let log = Logger(subsystem: "world.packrat", category: "sharedPacks")
 
     init(service: SharedPacksService = .shared) { self.service = service }
 
@@ -53,8 +55,18 @@ final class SharedPacksStore {
             lists[scope] = try await service.list(scope: scope)
             listErrors[scope] = nil
         } catch {
+            // Leaving the screen mid-load cancels it; that is not a failure to show.
+            if Self.isCancellation(error) { return }
+            log.error("load \(scope.rawValue, privacy: .public) failed: \(String(describing: error), privacy: .public)")
             if lists[scope] == nil { listErrors[scope] = error.localizedDescription }
         }
+    }
+
+    static func isCancellation(_ error: Error) -> Bool {
+        if error is CancellationError { return true }
+        if let urlError = error as? URLError, urlError.code == .cancelled { return true }
+        if case .networkError(let inner) = error as? PackRatError { return isCancellation(inner) }
+        return false
     }
 
     func loadInvites() async {
