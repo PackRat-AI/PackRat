@@ -62,9 +62,6 @@ export default function IntegrationSection() {
           })}
         </div>
 
-        <div className="mt-12 md:mt-16 text-center text-base md:text-lg font-medium text-muted-foreground">
-          More integrations on the way — stay tuned!
-        </div>
       </div>
     </section>
   );
