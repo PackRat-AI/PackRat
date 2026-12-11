@@ -1,5 +1,5 @@
 import type { TripSummit } from '@packrat/schemas/trips';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
@@ -42,6 +42,7 @@ export function PeaksScreen() {
   const unit = useDistanceUnit();
   const record = useTripStatsRecord();
   const { ascents } = useParksAndPeaks(record);
+  const appBarScroll = useTopAppBarScroll();
 
   const remove = (id: string) =>
     obs({ store: tripStatsEntriesStore, id }).assign({
@@ -56,6 +57,8 @@ export function PeaksScreen() {
         data={ascents}
         keyExtractor={(ascent) => ascent.id}
         contentContainerClassName="pb-24"
+        {...appBarScroll}
+        ListHeaderComponent={<TopAppBarLargeTitle title={t('tripStats.peaks.title')} />}
         ListEmptyComponent={
           <View className="items-center gap-2 px-8 py-16">
             <Icon name="image-filter-hdr" size={48} color={colors.grey} />
@@ -245,6 +248,7 @@ export function PeakPickerScreen() {
   const [byHand, setByHand] = useState(!box);
   const [handName, setHandName] = useState('');
   const [handElevation, setHandElevation] = useState('');
+  const appBarScroll = useTopAppBarScroll();
 
   const sections = useMemo(() => {
     if (!data || !center) return [];
@@ -274,8 +278,10 @@ export function PeakPickerScreen() {
         keyExtractor={(item) => String(item.peak.osmId)}
         keyboardShouldPersistTaps="handled"
         stickySectionHeadersEnabled={false}
+        {...appBarScroll}
         ListHeaderComponent={
           <View>
+            <TopAppBarLargeTitle title={t('tripStats.peaks.choosePeak')} />
             {box ? (
               <SearchField
                 value={query}

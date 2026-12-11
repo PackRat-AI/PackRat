@@ -1,4 +1,5 @@
 import { use$ } from '@legendapp/state/react';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -27,6 +28,7 @@ import { useShoppingItem, useShoppingListMutations } from '../hooks/useShoppingL
 import { rowCost } from '../utils/shoppingList';
 
 export function ShoppingItemDetailScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
   const router = useRouter();
@@ -167,7 +169,7 @@ export function ShoppingItemDetailScreen() {
           ),
         }}
       />
-      <ScrollView contentContainerClassName="pb-8">
+      <ScrollView {...appBarScroll} contentContainerClassName="pb-8">
         {item.image ? (
           <CatalogItemImage imageUrl={item.image} resizeMode="contain" className="h-56 w-full" />
         ) : null}

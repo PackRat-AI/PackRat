@@ -1,5 +1,11 @@
 import type { ShoppingListItem } from '@packrat/schemas/shoppingList';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import {
+  getAppBarOptions,
+  TopAppBarLargeTitle,
+  TopAppBarPinned,
+  useTopAppBarAnimatedScroll,
+  useTopAppBarPinnedRow,
+} from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -23,7 +29,8 @@ import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useRouter } from 'expo-router';
 import { useAtom } from 'jotai';
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, SectionList, View } from 'react-native';
+import { Platform, Pressable, SectionList, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ShoppingRow } from '../components/ShoppingRow';
 import { useShoppingList, useShoppingListMutations } from '../hooks/useShoppingList';
@@ -37,6 +44,10 @@ import {
 } from '../utils/shoppingList';
 
 const PURCHASED = '__purchased__';
+const IS_ANDROID = Platform.OS === 'android';
+const AnimatedSectionList = Animated.createAnimatedComponent(
+  SectionList<ShoppingListItem, Section>,
+);
 
 type Section = { key: string; title: string; data: ShoppingListItem[] };
 
@@ -49,6 +60,8 @@ export function ShoppingListScreen() {
   const mutations = useShoppingListMutations();
   const snackbarRef = useRef<SnackbarHandle>(null);
   usePendingSnackbar({ scope: 'shoppingList', ref: snackbarRef });
+  const appBarScroll = useTopAppBarAnimatedScroll();
+  const pinnedRow = useTopAppBarPinnedRow();
 
   const [query, setQuery] = useState('');
   const [sort, setSort] = useAtom(shoppingSortAtom);
@@ -154,7 +167,28 @@ export function ShoppingListScreen() {
     </DropdownMenu>
   );
 
+  const searchField = (
+    <SearchField
+      value={query}
+      onChangeText={setQuery}
+      placeholder={t('shoppingList.searchPlaceholder')}
+      testID={testIds.shoppingList.search}
+    />
+  );
+
+  const totalLine = (
+    <Text variant="title3" className="px-4 pb-2 font-semibold" testID={testIds.shoppingList.total}>
+      {total > 0
+        ? t('shoppingList.toBuyWithTotal', {
+            count: toBuy.length,
+            total: formatPrice({ value: total }),
+          })
+        : t('shoppingList.toBuy', { count: toBuy.length })}
+    </Text>
+  );
+
   const empty = !isLoading && !isError && (data ?? []).filter((i) => !i.deleted).length === 0;
+  const showList = !isLoading && !empty && !(isError && !data);
 
   return (
     <SafeAreaView
@@ -169,6 +203,9 @@ export function ShoppingListScreen() {
           headerRight: empty ? undefined : () => sortMenu,
         }}
       />
+      {/* With no list to scroll, the large title stays put above the loading, empty or error
+          state. */}
+      {showList ? null : <TopAppBarLargeTitle title={t('shoppingList.title')} />}
       {isLoading ? (
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator />
@@ -207,32 +244,29 @@ export function ShoppingListScreen() {
           action={{ label: t('common.retry'), onPress: () => void refetch() }}
         />
       ) : (
-        <>
-          <SearchField
-            value={query}
-            onChangeText={setQuery}
-            placeholder={t('shoppingList.searchPlaceholder')}
-            testID={testIds.shoppingList.search}
-          />
-          <Text
-            variant="title3"
-            className="px-4 pb-2 font-semibold"
-            testID={testIds.shoppingList.total}
-          >
-            {total > 0
-              ? t('shoppingList.toBuyWithTotal', {
-                  count: toBuy.length,
-                  total: formatPrice({ value: total }),
-                })
-              : t('shoppingList.toBuy', { count: toBuy.length })}
-          </Text>
-          <SectionList
+        <View className="flex-1">
+          {/* iOS keeps the search field above the list. On Android it scrolls up under the large
+              title, then pins under the top app bar. */}
+          {IS_ANDROID ? null : searchField}
+          <AnimatedSectionList
             sections={sections}
             keyExtractor={(item) => item.id}
-            stickySectionHeadersEnabled
+            // Headers stuck to the list top would sit under the pinned search field on Android.
+            stickySectionHeadersEnabled={!IS_ANDROID}
             refreshing={isRefetching}
             onRefresh={() => void refetch()}
+            progressViewOffset={pinnedRow.progressViewOffset}
+            {...appBarScroll}
             contentContainerClassName="pb-28"
+            ListHeaderComponent={
+              <>
+                <TopAppBarLargeTitle
+                  title={t('shoppingList.title')}
+                  spaceBelow={pinnedRow.height}
+                />
+                {totalLine}
+              </>
+            }
             renderSectionHeader={({ section }) =>
               section.key === PURCHASED ? (
                 <View className="min-h-12 flex-row items-center bg-background pl-4 pr-2">
@@ -293,7 +327,8 @@ export function ShoppingListScreen() {
               />
             }
           />
-        </>
+          <TopAppBarPinned onHeightChange={pinnedRow.onHeightChange}>{searchField}</TopAppBarPinned>
+        </View>
       )}
       {!empty && !isLoading ? (
         <ExtendedFab

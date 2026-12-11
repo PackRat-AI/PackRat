@@ -1,5 +1,5 @@
 import { makeEnumGuard } from '@packrat/guards';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { SearchOverlay } from '@packrat/ui/src/search-overlay';
@@ -114,6 +114,7 @@ function TripsHeaderActions({
 export function TripsListScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const trips = useTrips();
   const unreadTripIds = useUnreadTripIds();
   const unreadWeatherTripIds = useUnreadTripWeatherAlerts();
@@ -258,6 +259,8 @@ export function TripsListScreen() {
       <FlatList
         data={visibleTrips}
         keyExtractor={(trip) => trip.id}
+        {...appBarScroll}
+        ListHeaderComponent={<TopAppBarLargeTitle title={t('trips.trips')} />}
         contentInsetAdjustmentBehavior="automatic"
         renderItem={({ item: trip }) => (
           <View className="px-4 pt-4">

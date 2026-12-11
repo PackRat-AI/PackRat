@@ -1,5 +1,5 @@
 import { useActionSheet } from '@packrat/ui/src/action-sheet';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { createDropdownItem } from '@packrat/ui/src/dropdown-menu/utils';
@@ -14,7 +14,14 @@ import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { router, Stack } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Platform,
+  Pressable,
+  RefreshControl,
+  View,
+} from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LocationCard } from '../components/LocationCard';
@@ -45,6 +52,7 @@ function LocationsScreen() {
   const { colors, colorScheme } = useColorScheme();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const snackbar = useRef<SnackbarHandle>(null);
   const { showActionSheetWithOptions } = useActionSheet();
   const { locationsState, removeLocation, restoreLocation } = useLocations();
@@ -171,9 +179,12 @@ function LocationsScreen() {
     <View className="flex-1 bg-background">
       <Stack.Screen options={{ ...getAppBarOptions(), title: t('weather.weather'), headerRight }} />
       {isLoading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
+        <>
+          <TopAppBarLargeTitle title={t('weather.weather')} />
+          <View className="flex-1 items-center justify-center">
+            <ActivityIndicator size="large" color={colors.primary} />
+          </View>
+        </>
       ) : (
         <FlatList
           data={locations}
@@ -187,18 +198,26 @@ function LocationsScreen() {
             flexGrow: 1,
           }}
           refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
+          {...appBarScroll}
           ListHeaderComponent={
-            <Pressable
-              onPress={openSearch}
-              accessibilityRole="search"
-              className="mb-4 h-14 flex-row items-center gap-4 rounded-full px-4"
-              style={{ backgroundColor: colors.grey5 }}
-              android_ripple={{ color: colors.grey5 }}
-              testID={testIds.weather.searchInput}
-            >
-              <Icon name="magnify" size={24} color={colors.grey} />
-              <Text className="text-muted-foreground">{t('weather.searchForPlace')}</Text>
-            </Pressable>
+            <>
+              {Platform.OS === 'android' ? (
+                <View className="-mx-4 -mt-2">
+                  <TopAppBarLargeTitle title={t('weather.weather')} />
+                </View>
+              ) : null}
+              <Pressable
+                onPress={openSearch}
+                accessibilityRole="search"
+                className="mb-4 h-14 flex-row items-center gap-4 rounded-full px-4"
+                style={{ backgroundColor: colors.grey5 }}
+                android_ripple={{ color: colors.grey5 }}
+                testID={testIds.weather.searchInput}
+              >
+                <Icon name="magnify" size={24} color={colors.grey} />
+                <Text className="text-muted-foreground">{t('weather.searchForPlace')}</Text>
+              </Pressable>
+            </>
           }
           ListEmptyComponent={
             <View className="flex-1 items-center justify-center gap-3 px-8 pb-24">

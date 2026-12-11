@@ -1,5 +1,6 @@
 import type { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
 import { use$ } from '@legendapp/state/react';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { Snackbar, type SnackbarHandle } from '@packrat/ui/src/snackbar';
 import { Text } from '@packrat/ui/src/text';
@@ -96,6 +97,7 @@ export function CatalogItemDetailScreen() {
   const { data: item, isLoading, isError, refetch } = useCatalogItemDetails(id as string);
   const { colors } = useColorScheme();
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const { unit, convertWeight } = useWeightUnit();
   const MATERIAL_LENGTH_THRESHOLD = 60;
 
@@ -311,7 +313,7 @@ export function CatalogItemDetailScreen() {
         initialIndex={viewerIndex ?? 0}
         onClose={() => setViewerIndex(null)}
       />
-      <ScrollView contentContainerClassName="pb-24">
+      <ScrollView {...appBarScroll} contentContainerClassName="pb-24">
         {/* Product stage: a large photo on white, as in Google Shopping and the App Store */}
         <Pressable
           onPress={() => (item.images?.length ?? 0) > 0 && setViewerIndex(0)}

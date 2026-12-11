@@ -1,6 +1,7 @@
 import { FilterChip, FlowRow, Text as JCText } from '@expo/ui/jetpack-compose';
 import { testID as testIDModifier } from '@expo/ui/jetpack-compose/modifiers';
 import { PackCategorySchema } from '@packrat/schemas/constants';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { Text } from '@packrat/ui/src/text';
 import { TextField } from '@packrat/ui/src/text-field';
@@ -53,6 +54,7 @@ function Heading({ title }: { title: string }) {
  * chips, and visibility as a switch row. Saving is in the top app bar.
  */
 export const PackForm = ({ pack }: { pack?: Pack }) => {
+  const appBarScroll = useTopAppBarScroll();
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -102,6 +104,7 @@ export const PackForm = ({ pack }: { pack?: Pack }) => {
         }}
       />
       <KeyboardAwareScrollView
+        {...appBarScroll}
         className="flex-1 bg-background"
         bottomOffset={8}
         keyboardShouldPersistTaps="handled"

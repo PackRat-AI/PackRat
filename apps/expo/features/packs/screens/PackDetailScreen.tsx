@@ -1,6 +1,7 @@
 import { use$ } from '@legendapp/state/react';
 import { isDefined } from '@packrat/guards';
 import { showAlert } from '@packrat/ui/src/alert-host';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { useSheetRef } from '@packrat/ui/src/bottom-sheet';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -65,6 +66,7 @@ import { computeWeightAnalysis } from '../utils/weightAnalysis';
 
 export function PackDetailScreen() {
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const router = useRouter();
   const params = useLocalSearchParams();
   const id = (Array.isArray(params.id) ? params.id[0] : params.id) as string;
@@ -526,6 +528,7 @@ export function PackDetailScreen() {
     <SafeAreaView className="flex-1" edges={['bottom']}>
       {header}
       <ScrollView
+        {...appBarScroll}
         contentContainerStyle={{ paddingBottom: FAB_CLEARANCE + 24 }}
         refreshControl={
           isOwnedByUser ? undefined : (

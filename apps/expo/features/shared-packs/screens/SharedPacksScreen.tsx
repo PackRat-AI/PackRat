@@ -1,5 +1,6 @@
 import type { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
 import { showAlert } from '@packrat/ui/src/alert-host';
+import { TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { useSheetRef } from '@packrat/ui/src/bottom-sheet';
 import { Button } from '@packrat/ui/src/button';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
@@ -37,6 +38,7 @@ const SCOPES = Object.freeze(['with-me', 'by-me'] as const satisfies readonly Sh
  */
 export function SharedPacksScreen() {
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const { colors } = useColorScheme();
   const router = useRouter();
   const [scope, setScope] = useState<SharedPacksScope>('with-me');
@@ -94,6 +96,7 @@ export function SharedPacksScreen() {
 
   const header = (
     <View>
+      <TopAppBarLargeTitle title={t('sharedPacks.title')} />
       <View className="px-4 pb-2 pt-2">
         <SegmentedControl
           values={[t('sharedPacks.withMe'), t('sharedPacks.byMe')]}
@@ -222,6 +225,7 @@ export function SharedPacksScreen() {
             <SharedPackCard pack={item} onPress={openPack} />
           </View>
         )}
+        {...appBarScroll}
         ListHeaderComponent={header}
         ListEmptyComponent={renderEmpty}
         contentContainerStyle={{ flexGrow: 1, paddingBottom: 32 }}

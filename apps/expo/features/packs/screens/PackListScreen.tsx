@@ -1,5 +1,11 @@
 import { makeEnumGuard } from '@packrat/guards';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import {
+  getAppBarOptions,
+  TopAppBarLargeTitle,
+  TopAppBarPinned,
+  useTopAppBarAnimatedScroll,
+  useTopAppBarPinnedRow,
+} from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { IosTransparentHeaderOverlapFix } from '@packrat/ui/src/ios-transparent-header-overlap-fix';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -21,7 +27,8 @@ import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAtom } from 'jotai';
 import { useCallback, useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { Platform, RefreshControl, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAllPacks } from '../hooks/useAllPacks';
 import { usePacks } from '../hooks/usePacks';
@@ -66,6 +73,8 @@ export function PackListScreen() {
   const isCommunity = selectedTypeIndex === ALL_PACKS_INDEX;
   const allPacksQuery = useAllPacks(isCommunity);
   const { colors } = useColorScheme();
+  const appBarScroll = useTopAppBarAnimatedScroll();
+  const pinnedRow = useTopAppBarPinnedRow();
 
   const packs = isCommunity ? allPacksQuery.data : userPacks;
   const filteredPacks = packs?.filter((pack: PackListRow) => {
@@ -79,6 +88,43 @@ export function PackListScreen() {
     [router],
   );
   const handleCreatePack = () => router.push({ pathname: '/pack/new' });
+
+  const filters = (
+    // iOS keeps these in the list header; on Android TopAppBarPinned owns the (animated) fill, so
+    // nothing here may paint a background.
+    <View className="pb-2">
+      {!isAuthenticated && <SyncBanner title={t('packs.syncBanner')} />}
+      {isAuthenticated && (
+        <View className="px-4 pt-2 pb-1">
+          <SegmentedControl
+            enabled={isAuthenticated}
+            values={[t('packs.mine'), t('packs.community')]}
+            selectedIndex={selectedTypeIndex}
+            onIndexChange={setSelectedTypeIndex}
+          />
+        </View>
+      )}
+      <FilterChipRow
+        options={CATEGORIES.map((category) => ({
+          key: category,
+          label: t(`packs.categories.${category}`),
+          selected: activeFilter === category,
+          testID: `packs:filter-${category}`,
+        }))}
+        onToggle={(key) => {
+          if (activeFilter === key) setActiveFilter('all');
+          else if (isListedCategory(key)) setActiveFilter(key);
+        }}
+      />
+    </View>
+  );
+
+  const packCount =
+    filteredPacks && filteredPacks.length > 0 ? (
+      <Text variant="footnote" className="px-4 pb-2 text-muted-foreground">
+        {t('packs.packCount', { count: filteredPacks.length })}
+      </Text>
+    ) : null;
 
   const emptyState = () => {
     if (isCommunity && allPacksQuery.isLoading) {
@@ -155,73 +201,63 @@ export function PackListScreen() {
         )}
       </SearchOverlay>
       <IosTransparentHeaderOverlapFix>
-        <FlatList
-          data={filteredPacks}
-          keyExtractor={(pack) => pack.id}
-          contentInsetAdjustmentBehavior="automatic"
-          renderItem={({ item: pack }) => (
-            <View className="px-4">
-              <PackCard
-                // biome-ignore lint/suspicious/noExplicitAny: Treaty type divergence
-                pack={pack as any}
-                onPress={handlePackPress}
-                showDuplicateButton={isCommunity}
-              />
-            </View>
-          )}
-          refreshControl={
-            isCommunity ? (
+        <View className="flex-1">
+          <Animated.FlatList
+            data={filteredPacks}
+            keyExtractor={(pack) => pack.id}
+            contentInsetAdjustmentBehavior="automatic"
+            renderItem={({ item: pack }) => (
+              <View className="px-4">
+                <PackCard
+                  // biome-ignore lint/suspicious/noExplicitAny: Treaty type divergence
+                  pack={pack as any}
+                  onPress={handlePackPress}
+                  showDuplicateButton={isCommunity}
+                />
+              </View>
+            )}
+            {...appBarScroll}
+            // Always mounted and only enabled for Community: adding or removing a refresh control
+            // rebuilds the native scroller on Android, which jumps to the top unreported.
+            refreshControl={
               <RefreshControl
-                refreshing={allPacksQuery.isRefetching}
+                enabled={isCommunity}
+                refreshing={isCommunity && allPacksQuery.isRefetching}
                 onRefresh={() => {
                   allPacksQuery.refetch();
                 }}
                 tintColor={colors.primary}
                 colors={[colors.primary]}
+                progressViewOffset={pinnedRow.progressViewOffset}
               />
-            ) : undefined
-          }
-          ListHeaderComponent={
-            <View className="pb-2">
-              {!isAuthenticated && <SyncBanner title={t('packs.syncBanner')} />}
-              {isAuthenticated && (
-                <View className="px-4 pt-2 pb-1">
-                  <SegmentedControl
-                    enabled={isAuthenticated}
-                    values={[t('packs.mine'), t('packs.community')]}
-                    selectedIndex={selectedTypeIndex}
-                    onIndexChange={setSelectedTypeIndex}
+            }
+            ListHeaderComponent={
+              Platform.OS === 'android' ? (
+                <>
+                  <TopAppBarLargeTitle
+                    title={t('navigation.packs')}
+                    spaceBelow={pinnedRow.height}
                   />
-                </View>
-              )}
-              <FilterChipRow
-                options={CATEGORIES.map((category) => ({
-                  key: category,
-                  label: t(`packs.categories.${category}`),
-                  selected: activeFilter === category,
-                  testID: `packs:filter-${category}`,
-                }))}
-                onToggle={(key) => {
-                  if (activeFilter === key) setActiveFilter('all');
-                  else if (isListedCategory(key)) setActiveFilter(key);
-                }}
-              />
-              {filteredPacks && filteredPacks.length > 0 ? (
-                <Text variant="footnote" className="px-4 text-muted-foreground">
-                  {t('packs.packCount', { count: filteredPacks.length })}
-                </Text>
-              ) : null}
-            </View>
-          }
-          ListEmptyComponent={emptyState()}
-          ListFooterComponent={
-            <>
-              <View style={{ height: FAB_CLEARANCE }} />
-              <AndroidTabBarInsetFix />
-            </>
-          }
-          contentContainerStyle={{ flexGrow: 1 }}
-        />
+                  {packCount}
+                </>
+              ) : (
+                <>
+                  {filters}
+                  {packCount}
+                </>
+              )
+            }
+            ListEmptyComponent={emptyState()}
+            ListFooterComponent={
+              <>
+                <View style={{ height: FAB_CLEARANCE }} />
+                <AndroidTabBarInsetFix />
+              </>
+            }
+            contentContainerStyle={{ flexGrow: 1 }}
+          />
+          <TopAppBarPinned onHeightChange={pinnedRow.onHeightChange}>{filters}</TopAppBarPinned>
+        </View>
       </IosTransparentHeaderOverlapFix>
       <ExtendedFab
         icon="plus"

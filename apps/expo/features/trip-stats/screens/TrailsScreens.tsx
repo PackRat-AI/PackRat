@@ -1,5 +1,5 @@
 import type { TripTrail } from '@packrat/schemas/trips';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
@@ -10,7 +10,7 @@ import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { FlatList, ScrollView, SectionList, View } from 'react-native';
+import { FlatList, Platform, ScrollView, SectionList, View } from 'react-native';
 import MapView, { Polyline } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { OutdoorsStatsMap } from '../components/OutdoorsStatsMap';
@@ -62,6 +62,7 @@ export function TrailsScreen() {
   const unit = useDistanceUnit();
   const record = useTripTrails(useTripStatsRecord());
   const count = record.trails.length;
+  const appBarScroll = useTopAppBarScroll();
 
   return (
     <SafeAreaView className="flex-1" edges={['bottom']}>
@@ -70,24 +71,30 @@ export function TrailsScreen() {
         data={record.trails}
         keyExtractor={(item) => item.trail.id}
         contentContainerClassName="pb-8"
+        {...appBarScroll}
         ListHeaderComponent={
-          count > 0 ? (
-            <View className="flex-row flex-wrap gap-x-4 px-4 py-3">
-              <StatTile
-                value={String(count)}
-                label={t('tripStats.trails.figureTrails', { count })}
-              />
-              <StatTile
-                value={String(record.walkCount)}
-                label={t('tripStats.trails.figureWalks', { count: record.walkCount })}
-              />
-              {record.totalLengthMeters > 0 ? (
-                <StatTile
-                  value={formatDistance({ metres: record.totalLengthMeters, unit })}
-                  label={t('tripStats.trails.ofTrail')}
-                />
+          Platform.OS === 'android' || count > 0 ? (
+            <>
+              <TopAppBarLargeTitle title={t('tripStats.trails.title')} />
+              {count > 0 ? (
+                <View className="flex-row flex-wrap gap-x-4 px-4 py-3">
+                  <StatTile
+                    value={String(count)}
+                    label={t('tripStats.trails.figureTrails', { count })}
+                  />
+                  <StatTile
+                    value={String(record.walkCount)}
+                    label={t('tripStats.trails.figureWalks', { count: record.walkCount })}
+                  />
+                  {record.totalLengthMeters > 0 ? (
+                    <StatTile
+                      value={formatDistance({ metres: record.totalLengthMeters, unit })}
+                      label={t('tripStats.trails.ofTrail')}
+                    />
+                  ) : null}
+                </View>
               ) : null}
-            </View>
+            </>
           ) : undefined
         }
         ListEmptyComponent={
@@ -159,6 +166,7 @@ export function WalkedTrailScreen() {
   const isSignedIn = useIsSignedIn();
   const { data: detail, isError, error } = useRegistryTrail(id);
   const enableOfflineMaps = useFeatureFlag('enableOfflineMaps');
+  const appBarScroll = useTopAppBarScroll();
   const parts = useMemo(
     () => (detail?.lines ?? []).map(decodePolyline).filter((part) => part.length >= 2),
     [detail],
@@ -219,7 +227,8 @@ export function WalkedTrailScreen() {
   return (
     <SafeAreaView className="flex-1" edges={['bottom']}>
       <Stack.Screen options={{ ...getAppBarOptions(), title }} />
-      <ScrollView contentContainerClassName="pb-8">
+      <ScrollView contentContainerClassName="pb-8" {...appBarScroll}>
+        <TopAppBarLargeTitle title={title} />
         {/* Pinch to zoom; dragging still scrolls the page. */}
         <View
           style={{ height: MAP_HEIGHT, backgroundColor: colors.grey6 }}
@@ -302,6 +311,7 @@ export function TrailPickerScreen() {
   }, [route, params.lat, params.lng]);
   const excluded = useMemo(() => new Set(params.exclude?.split(',') ?? []), [params.exclude]);
   const isSignedIn = useIsSignedIn();
+  const appBarScroll = useTopAppBarScroll();
 
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
@@ -417,8 +427,10 @@ export function TrailPickerScreen() {
         keyExtractor={(item) => item.trail.id}
         keyboardShouldPersistTaps="handled"
         stickySectionHeadersEnabled={false}
+        {...appBarScroll}
         ListHeaderComponent={
           <View>
+            <TopAppBarLargeTitle title={t('tripStats.trails.addTrail')} />
             <SearchField
               value={query}
               onChangeText={setQuery}

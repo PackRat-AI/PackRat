@@ -1,3 +1,4 @@
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { Stack, useRouter } from 'expo-router';
 import { useCallback, useMemo } from 'react';
@@ -9,6 +10,7 @@ import { usePackTemplateSummaries } from '../hooks/usePackTemplateSummary';
 
 /** Every official template, opened from the shelf header. */
 export function OfficialTemplatesScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const router = useRouter();
   const { t } = useTranslation();
   const templates = usePackTemplates();
@@ -24,6 +26,7 @@ export function OfficialTemplatesScreen() {
     <SafeAreaView className="flex-1 bg-background" edges={['bottom']}>
       <Stack.Screen options={{ title: t('packTemplates.official') }} />
       <FlatList
+        {...appBarScroll}
         data={official}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8 }}

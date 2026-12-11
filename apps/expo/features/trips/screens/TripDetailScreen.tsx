@@ -1,4 +1,5 @@
 import { use$ } from '@legendapp/state/react';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { Card } from '@packrat/ui/src/card';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -38,6 +39,7 @@ import type { Trip } from '../types';
 import { isDepartureNear, packedIdsFrom, packState } from '../utils/tripReminderPlanner';
 
 export function TripDetailScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const { colors } = useColorScheme();
@@ -85,6 +87,7 @@ export function TripDetailScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['bottom']}>
       <ScrollView
+        {...appBarScroll}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40 }}
       >

@@ -1,3 +1,4 @@
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -46,6 +47,7 @@ const Separator = () => <View className="h-3" />;
  * Pull down to refresh; scrolling to the end loads more.
  */
 export function PostListScreen({ scope }: { scope: FeedScope }) {
+  const appBarScroll = useTopAppBarScroll();
   const { t } = useTranslation();
   const { colors } = useColorScheme();
   const router = useRouter();
@@ -163,6 +165,7 @@ export function PostListScreen({ scope }: { scope: FeedScope }) {
         </View>
       ) : (
         <FlatList
+          {...appBarScroll}
           data={posts}
           keyExtractor={(post) => String(post.id)}
           renderItem={({ item }) => (

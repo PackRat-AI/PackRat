@@ -1,4 +1,5 @@
 import { use$ } from '@legendapp/state/react';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
 import { usePacks } from 'expo-app/features/packs/hooks/usePacks';
@@ -30,6 +31,7 @@ function usePackItemCounts(): Record<string, number> {
 
 /** Apply to Pack: New Pack first, then the user's packs. */
 export function ApplyTemplateScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useTranslation();
@@ -121,6 +123,7 @@ export function ApplyTemplateScreen() {
         }}
       />
       <FlatList
+        {...appBarScroll}
         data={packs}
         keyExtractor={(pack) => pack.id}
         ListHeaderComponent={header}

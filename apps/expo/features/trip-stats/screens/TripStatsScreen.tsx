@@ -1,5 +1,5 @@
 import { use$ } from '@legendapp/state/react';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { Text } from '@packrat/ui/src/text';
@@ -9,7 +9,7 @@ import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useRouter } from 'expo-router';
 import { Fragment, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, type ScrollViewInstance, View } from 'react-native';
+import { Platform, Pressable, ScrollView, type ScrollViewInstance, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CollectionCards } from '../components/CollectionCards';
 import { ComebackCard, GoalsCard } from '../components/GoalCards';
@@ -55,6 +55,7 @@ export function TripStatsScreen() {
   const unit = useDistanceUnit();
   const [scope, setScopeState] = useState<Scope>(ALL_SCOPE);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const appBarScroll = useTopAppBarScroll();
   // Back to the top on every change: the cards above the reader change with the filter, so the
   // top of the narrowed record is the only stable place to land.
   const setScope = (next: Scope) => {
@@ -167,6 +168,11 @@ export function TripStatsScreen() {
             : undefined,
         }}
       />
+      {/* With the filters pinned above the record, the large title sits fixed above them on
+          Android; without them it scrolls up under the top app bar with the record. */}
+      {!record.hasTrips || showScopeBar ? (
+        <TopAppBarLargeTitle title={t('tripStats.title')} />
+      ) : null}
       {record.hasTrips ? (
         <>
           {/* The filters stay pinned under the app bar, so the active filter is in view wherever
@@ -187,7 +193,13 @@ export function TripStatsScreen() {
             ref={scrollRef}
             contentContainerClassName={showScopeBar ? 'gap-4 px-4 pt-2 pb-4' : 'gap-4 p-4'}
             contentInsetAdjustmentBehavior="automatic"
+            {...(showScopeBar ? {} : appBarScroll)}
           >
+            {!showScopeBar && Platform.OS === 'android' ? (
+              <View className="-mx-4 -mt-4">
+                <TopAppBarLargeTitle title={t('tripStats.title')} />
+              </View>
+            ) : null}
             {record.finished.length === 0 ? (
               <View className="items-center gap-3 px-4 py-12" testID={testIds.tripStats.scopeEmpty}>
                 <Icon name="filter-variant-remove" size={48} color={colors.grey} />

@@ -1,6 +1,7 @@
 import { assertNonNull } from '@packrat/guards';
 import { useActionSheet } from '@packrat/ui/src/action-sheet';
 import { showAlert } from '@packrat/ui/src/alert-host';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
@@ -24,6 +25,7 @@ import { useImageDetection } from '../hooks/useImageDetection';
 
 export function ItemsScanScreen() {
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const router = useRouter();
   const { colors } = useColorScheme();
   const { packId, remote, ...fileInfo } = useLocalSearchParams();
@@ -195,7 +197,7 @@ export function ItemsScanScreen() {
         </Button>
       </View>
 
-      <ScrollView className="flex-1 bg-background">
+      <ScrollView {...appBarScroll} className="flex-1 bg-background">
         {isScanning ? (
           <View className="items-center mt-32 justify-center py-4">
             <ActivityIndicator size="large" color={colors.primary} />

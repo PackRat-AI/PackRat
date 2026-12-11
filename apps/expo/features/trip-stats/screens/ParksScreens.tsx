@@ -1,5 +1,5 @@
 import { use$ } from '@legendapp/state/react';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
@@ -37,6 +37,7 @@ export function ParksScreen() {
   const record = useTripStatsRecord();
   const parksAndPeaks = useParksAndPeaks(record);
   const shareCard = useShareCard();
+  const appBarScroll = useTopAppBarScroll();
   const [query, setQuery] = useState('');
   const visited = visitedParks(parksAndPeaks).length;
   const parks = useMemo(() => {
@@ -72,8 +73,10 @@ export function ParksScreen() {
         data={parks}
         keyExtractor={(status) => status.park.code}
         keyboardShouldPersistTaps="handled"
+        {...appBarScroll}
         ListHeaderComponent={
           <View>
+            <TopAppBarLargeTitle title={t('tripStats.parks.title')} />
             <View className="gap-2 px-4 pb-2">
               <Text variant="title3" className="font-semibold">
                 {t('tripStats.parks.progress', { count: visited, total: NATIONAL_PARK_COUNT })}
@@ -136,6 +139,7 @@ export function ParkDetailScreen() {
   const parksAndPeaks = useParksAndPeaks(record);
   const status = parksAndPeaks.parks.find((item) => item.park.code === code);
   const [picking, setPicking] = useState(false);
+  const appBarScroll = useTopAppBarScroll();
   if (!status) return null;
 
   const addVisit = (date: Date) => {
@@ -161,7 +165,8 @@ export function ParkDetailScreen() {
   return (
     <SafeAreaView className="flex-1" edges={['bottom']}>
       <Stack.Screen options={{ ...getAppBarOptions(), title: status.park.name }} />
-      <ScrollView contentContainerClassName="pb-8">
+      <ScrollView contentContainerClassName="pb-8" {...appBarScroll}>
+        <TopAppBarLargeTitle title={status.park.name} />
         <Text variant="subhead" className="px-4 pb-2 text-muted-foreground">
           {status.park.states.join(', ')}
         </Text>
@@ -244,6 +249,7 @@ export function ChooseParksScreen() {
   const selection = use$(goalParkSelection$);
   const [query, setQuery] = useState('');
   const chosen = useMemo(() => new Set(selection), [selection]);
+  const appBarScroll = useTopAppBarScroll();
   const parks = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return parksAndPeaks.parks;
@@ -258,15 +264,17 @@ export function ChooseParksScreen() {
       chosen.has(code) ? selection.filter((item) => item !== code) : [...selection, code],
     );
 
+  const chooseParksTitle =
+    selection.length > 0
+      ? t('tripStats.goals.parksSelected', { count: selection.length })
+      : t('tripStats.goals.chooseParks');
+
   return (
     <SafeAreaView className="flex-1" edges={['bottom']}>
       <Stack.Screen
         options={{
           ...getAppBarOptions(),
-          title:
-            selection.length > 0
-              ? t('tripStats.goals.parksSelected', { count: selection.length })
-              : t('tripStats.goals.chooseParks'),
+          title: chooseParksTitle,
           headerRight:
             selection.length > 0
               ? () => (
@@ -285,13 +293,17 @@ export function ChooseParksScreen() {
         data={parks}
         keyExtractor={(status) => status.park.code}
         keyboardShouldPersistTaps="handled"
+        {...appBarScroll}
         ListHeaderComponent={
-          <SearchField
-            value={query}
-            onChangeText={setQuery}
-            placeholder={t('tripStats.parks.search')}
-            testID={testIds.tripStats.parkSearchInput}
-          />
+          <>
+            <TopAppBarLargeTitle title={chooseParksTitle} />
+            <SearchField
+              value={query}
+              onChangeText={setQuery}
+              placeholder={t('tripStats.parks.search')}
+              testID={testIds.tripStats.parkSearchInput}
+            />
+          </>
         }
         renderItem={({ item: status }) => (
           <StatsRow

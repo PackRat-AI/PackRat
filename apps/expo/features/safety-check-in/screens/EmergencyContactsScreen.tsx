@@ -1,5 +1,6 @@
 import { use$ } from '@legendapp/state/react';
 import { Alert, type AlertMethods } from '@packrat/ui/src/alert';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { Text } from '@packrat/ui/src/text';
@@ -19,6 +20,7 @@ import { waitingContactIds } from '../utils/safetyQueue';
 
 /** Settings › Emergency contacts: the people told when a trip starts and alerted if it runs late. */
 export function EmergencyContactsScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const { t } = useTranslation();
   const router = useRouter();
   const { colors } = useColorScheme();
@@ -74,6 +76,7 @@ export function EmergencyContactsScreen() {
         }}
       />
       <ScrollView
+        {...appBarScroll}
         contentContainerClassName="p-4 pb-10 gap-3"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
       >

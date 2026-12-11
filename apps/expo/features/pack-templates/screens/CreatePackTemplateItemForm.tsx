@@ -1,4 +1,5 @@
 import { showAlert } from '@packrat/ui/src/alert-host';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 
 // CreatePackTemplateItemForm.tsx
@@ -50,6 +51,7 @@ export const CreatePackTemplateItemForm = ({
   packTemplateId: string;
   existingItem?: PackTemplateItem;
 }) => {
+  const appBarScroll = useTopAppBarScroll();
   const router = useRouter();
   const { t } = useTranslation();
   const { colorScheme, colors } = useColorScheme();
@@ -204,6 +206,7 @@ export const CreatePackTemplateItemForm = ({
 
   return (
     <KeyboardAwareScrollView
+      {...appBarScroll}
       bottomOffset={8}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"

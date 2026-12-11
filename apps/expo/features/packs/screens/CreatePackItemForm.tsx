@@ -1,6 +1,7 @@
 import type { WeightUnit } from '@packrat/constants';
 import { isRemoteUrl, safeIndexOf } from '@packrat/guards';
 import { showAlert } from '@packrat/ui/src/alert-host';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
 import { Text } from '@packrat/ui/src/text';
@@ -107,6 +108,7 @@ export const CreatePackItemForm = ({
   existingItem?: PackItem;
   remote?: boolean;
 }) => {
+  const appBarScroll = useTopAppBarScroll();
   const { t } = useTranslation();
   const router = useRouter();
   const { unit: preferredWeightUnit } = useWeightUnit();
@@ -300,6 +302,7 @@ export const CreatePackItemForm = ({
         }}
       />
       <KeyboardAwareScrollView
+        {...appBarScroll}
         className="flex-1 bg-background"
         bottomOffset={8}
         keyboardShouldPersistTaps="handled"
