@@ -1,0 +1,30 @@
+appId: ${APP_ID}
+---
+# Skip the first-launch intro if it is showing. The intro appears once per install,
+# so it shows again after clearState. Waits for either the intro or the sign-in
+# screen first, so a slow first render cannot slip past the check. A cold CI
+# emulator can raise an ANR dialog over the app mid-wait, so each attempt clears
+# it before waiting again.
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            visible:
+              text: ".*isn't responding.*"
+          commands:
+            - tapOn:
+                text: "Wait"
+            - waitForAnimationToEnd
+      - extendedWaitUntil:
+          visible:
+            id: "intro:skip|sign-in-email-button"
+          timeout: 45000
+- runFlow:
+    when:
+      visible:
+        id: "intro:skip"
+    commands:
+      - tapOn:
+          id: "intro:skip"
+      - waitForAnimationToEnd

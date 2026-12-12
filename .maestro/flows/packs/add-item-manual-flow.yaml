@@ -100,7 +100,7 @@ appId: ${APP_ID}
 # Verify form fields are present
 - scrollUntilVisible:
     element:
-      text: ".*Unit.*"
+      id: "items:weight-unit"
     direction: DOWN
 
 # BUG-1: Submit fails with "Failed to save item" — don't submit, just verify form works
