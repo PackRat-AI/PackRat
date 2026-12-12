@@ -84,7 +84,9 @@ struct PackLinkPresenter: ViewModifier {
     /// pack, or one they are already in, simply opens.
     private func join() async {
         guard let token = appState.pendingJoinToken else { return }
-        defer { appState.pendingJoinToken = nil }
+        // A newer invite may replace this one while it is in flight; only
+        // clear state this join still owns.
+        defer { if appState.pendingJoinToken == token { appState.pendingJoinToken = nil } }
 
         guard authManager.isAuthenticated else {
             failure = FeedAlert(
@@ -97,8 +99,10 @@ struct PackLinkPresenter: ViewModifier {
         isOpening = true
         isJoining = true
         defer {
-            isOpening = false
-            isJoining = false
+            if appState.pendingJoinToken == token {
+                isOpening = false
+                isJoining = false
+            }
         }
         do {
             let joined = try await SharedPacksStore.shared.join(token: token)

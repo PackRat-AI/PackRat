@@ -284,12 +284,21 @@ struct SharedPacksView: View {
         answeringInviteId = invite.id
         Task {
             defer { answeringInviteId = nil }
+            let packId: String
             do {
-                let packId = try await store.accept(invite)
+                packId = try await store.accept(invite)
+            } catch {
+                alert = FeedAlert(title: "Couldn't Accept the Invite", message: error.localizedDescription)
+                return
+            }
+            do {
                 let pack = try await appState.packsVM.loadSharedPack(packId)
                 openedPack = OpenedPack(pack: pack)
             } catch {
-                alert = FeedAlert(title: "Couldn't Accept the Invite", message: error.localizedDescription)
+                alert = FeedAlert(
+                    title: "Couldn't Open Pack",
+                    message: "You joined the pack. Try opening it from Shared Packs."
+                )
             }
         }
     }

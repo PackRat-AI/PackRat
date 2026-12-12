@@ -106,11 +106,14 @@ actor APIClient {
 
     /// Sends and hands back the status and body even when the server refuses,
     /// for routes whose error bodies carry a machine code the caller acts on.
-    /// A rejected sign-in still goes through the usual 401 handling.
+    /// A rejected sign-in still goes through the usual 401 handling. Only
+    /// reads retry: replaying a change the server already made would report
+    /// it as refused.
     func sendReturningStatus(_ endpoint: some APIEndpoint) async throws -> (status: Int, data: Data) {
         let token = KeychainService.shared.sessionToken
         let request = try buildRequest(endpoint, sessionToken: token)
-        let (data, response) = try await dataWithTransientRetry(for: request)
+        let isRead = (request.httpMethod ?? "GET").uppercased() == "GET"
+        let (data, response) = try await dataWithTransientRetry(for: request, attempts: isRead ? 2 : 1)
         captureSessionTokenIfPresent(response)
         guard let http = response as? HTTPURLResponse else { throw PackRatError.unknown }
         if http.statusCode == 401 {
@@ -265,16 +268,19 @@ actor APIClient {
         return try decode(data, as: T.self)
     }
 
-    private func dataWithTransientRetry(for request: URLRequest) async throws -> (Data, URLResponse) {
+    private func dataWithTransientRetry(
+        for request: URLRequest,
+        attempts: Int = 2
+    ) async throws -> (Data, URLResponse) {
         let startedAt = Date()
         var lastError: Error?
 
-        for attempt in 0..<2 {
+        for attempt in 0..<attempts {
             do {
                 let (data, response) = try await session.data(for: request)
                 if let http = response as? HTTPURLResponse,
                    (500...599).contains(http.statusCode),
-                   attempt == 0 {
+                   attempt < attempts - 1 {
                     captureSessionTokenIfPresent(response)
                     try? await Task.sleep(for: .milliseconds(300))
                     continue
@@ -282,7 +288,7 @@ actor APIClient {
                 return (data, response)
             } catch {
                 lastError = error
-                if attempt == 0 {
+                if attempt < attempts - 1 {
                     try? await Task.sleep(for: .milliseconds(300))
                     continue
                 }

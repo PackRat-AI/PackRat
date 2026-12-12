@@ -103,7 +103,11 @@ struct PackDetailView: View {
     private var isMember: Bool { sharedRole != nil }
 
     /// The owner and Editors change items; Viewers and strangers only read.
-    private var canEditItems: Bool { isOwnPack || sharedRole == .editor }
+    /// An Editor waits until the shared pack itself is loaded, since edits
+    /// write through that copy.
+    private var canEditItems: Bool {
+        isOwnPack || (sharedRole == .editor && viewModel.sharedPacks.contains { $0.id == pack.id })
+    }
 
     /// "Added by …" once the pack has other people in it.
     private func addedByLabel(for item: PackItem) -> String? {
