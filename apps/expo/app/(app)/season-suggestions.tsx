@@ -1,24 +1,22 @@
 import { assertDefined } from '@packrat/guards';
-import { showAlert } from '@packrat/ui/src/alert-host';
 import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Text } from '@packrat/ui/src/text';
-import * as Sentry from '@sentry/react-native';
 import {
   DestinationSearchBar,
   DestinationSearchView,
 } from 'expo-app/features/packs/components/DestinationSearchView';
+import { useCurrentPlaceName } from 'expo-app/lib/hooks/useCurrentPlaceName';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
-import * as Location from 'expo-location';
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Platform, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 export default function SeasonSuggestionsScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const appBarScroll = useTopAppBarScroll();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [isLocating, setIsLocating] = useState(false);
+  const { isLocating, locateCurrentPlace } = useCurrentPlaceName({ feature: 'seasons' });
 
   const navigateWithLocation = (locationName: string) => {
     const currentDate = new Date().toISOString().split('T')[0];
@@ -30,59 +28,9 @@ export default function SeasonSuggestionsScreen() {
     });
   };
 
-  const fetchLocationAndNavigate = async () => {
-    setIsLocating(true);
-    try {
-      Sentry.addBreadcrumb({ category: 'seasons', message: 'Locating device', level: 'info' });
-      const pos = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
-
-      const [geocode] = await Location.reverseGeocodeAsync({
-        latitude: pos.coords.latitude,
-        longitude: pos.coords.longitude,
-      });
-
-      const locationName =
-        geocode?.city ??
-        geocode?.region ??
-        geocode?.country ??
-        `${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)}`;
-
-      navigateWithLocation(locationName);
-    } catch (err) {
-      Sentry.captureException(err, {
-        tags: { feature: 'seasons', action: 'fetchLocationAndNavigate' },
-      });
-      showAlert({ title: t('weather.locationError'), message: t('weather.locationErrorMessage') });
-    } finally {
-      setIsLocating(false);
-    }
-  };
-
   const handleCurrentLocationPress = async () => {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status === 'granted') {
-      await fetchLocationAndNavigate();
-      return;
-    }
-    showAlert({
-      title: t('weather.permissionDenied'),
-      message: t('weather.permissionDeniedMessage'),
-      buttons: [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('weather.openSettings'),
-          onPress: () => {
-            if (Platform.OS === 'ios') {
-              Linking.openURL('app-settings:');
-            } else {
-              Linking.openSettings();
-            }
-          },
-        },
-      ],
-    });
+    const placeName = await locateCurrentPlace();
+    if (placeName) navigateWithLocation(placeName);
   };
 
   return (
