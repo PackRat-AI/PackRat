@@ -4,21 +4,21 @@ Finds the gear a pack is missing for a specific trip and lets the user add the r
 
 ## The model in one paragraph
 
-A user opens gap analysis from a pack. One screen holds the whole job: the trip it is for at the top, already filled in from what the app knows, and a single action to check the pack against it. The results read like a shopping list someone knowledgeable wrote for you: a one-line verdict, then the missing gear grouped by how much it matters, each suggestion paired with a real item from the gear catalog. The essentials arrive already ticked, everything else is one tap away, and a single button adds the selection to the pack. The user never walks through a chain of pickers to get an answer, and never leaves the screen to change the question.
+A user opens gap analysis from a pack and it works in two steps, the way trip-planning apps do. First comes the trip: activity, place and length on one short screen, already filled in from the pack, so the check is one tap away. Then come the results, which read like a shopping list someone knowledgeable wrote for you: a short verdict, then the missing gear grouped by how much it matters, each suggestion paired with a real item from the gear catalog. The essentials arrive already ticked, everything else is one tap away, and a single button adds the selection to the pack. The trip stays summarised at the top of the results, with Edit to go back and change it.
 
 ## Describing the trip
 
-The trip context sits at the top of the screen as a row of chips, so it is visible and editable at every moment rather than asked for up front.
+The trip screen asks three things, all answered in advance:
 
-- **Activity** starts as the pack's own category. Tapping it offers the full list of activities.
-- **Location** starts empty. Tapping it opens a place search with the user's current location at the top, the same search used everywhere else a place is picked. A location adds local weather to the analysis; it is never required, and the chip's ✕ removes it.
-- **Trip length** starts at an overnight. Tapping it offers day trip, overnight, a few nights or a week or more.
+- **Activity** starts as the pack's own category and is picked from a set of chips.
+- **Location** starts empty. Tapping it opens a place search with the user's current location at the top, the same search used everywhere else a place is picked. A place lets the check account for local weather; it is never required, and the ✕ in the field removes it.
+- **Trip length** starts at one night and is picked from day, 1 night, 2–3 nights or 4+ nights.
 
-Changing any chip after results are showing runs the analysis again for the new trip.
+A button at the bottom checks the pack against the trip. A pack with no items cannot be checked; the screen says so and suggests adding gear first.
 
 ## Running the analysis
 
-The primary button checks the pack against the trip. While it works, the screen shows the shape of the results it is about to fill, with a short line saying what it is doing, rather than a bare spinner. A pack with no items cannot be analysed; the button is replaced by a prompt to add gear first.
+While the check runs, the results screen shows the shape of the list it is about to fill, with a short line saying what it is doing, rather than a bare spinner. The trip is summarised in one line at the top, such as "Backpacking · Yosemite · 2–3 nights", with Edit beside it; Edit, or the back button, returns to the trip screen with everything as it was, and checking again replaces the results.
 
 ## Reading the results
 
@@ -37,9 +37,9 @@ When nothing is missing, the screen says the pack is ready for this trip and off
 
 ## Choosing the gear
 
-Essential items start ticked; Recommended and Optional start unticked. Tapping a row's checkbox toggles it.
+Essential items start ticked; Recommended and Optional start unticked. Tapping anywhere on a row ticks or unticks it. A ticked row looks like any other row apart from its checkbox.
 
-Tapping the rest of a row opens a sheet of other catalog matches for that gap, best match first, with photo, brand, weight and price where known. Picking one replaces the row's item and ticks it.
+When the catalog has more than one match for a gap, the row has a **Choose another** button. It opens a sheet of the other matches, best first, with photo, brand, weight and price where known. Picking one replaces the row's item and ticks it.
 
 ## Adding to the pack
 
@@ -51,7 +51,7 @@ If the analysis cannot be completed, the screen says so in a full sentence and o
 
 ## User controls
 
-- Edit activity, location and trip length at any time; results refresh for the new trip.
+- Set activity, location and trip length before checking, and go back to change them after.
 - Tick or untick any suggestion.
 - Swap any suggestion's catalog item for another match.
 - Add the selection in one action, or close without changing the pack.
@@ -59,7 +59,7 @@ If the analysis cannot be completed, the screen says so in a full sentence and o
 
 ## What this feature does not do
 
-- It does not walk the user through separate activity and location pickers before showing anything.
+- It does not ask for the trip one question at a time; all three answers sit on one screen.
 - It does not set quantities; every added item is added once and can be adjusted in the pack.
 - It does not add gear that has no catalog match as a free-text item.
 - It does not save past analyses or compare them over time.

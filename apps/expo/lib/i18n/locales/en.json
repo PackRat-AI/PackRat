@@ -3280,17 +3280,15 @@
     "title": "Find missing gear",
     "activity": "Activity",
     "location": "Location",
-    "addLocation": "Add location",
+    "addLocation": "Add a location",
     "removeLocation": "Remove location",
     "tripLength": "Trip length",
     "tripLengths": {
-      "day": "Day trip",
-      "overnight": "Overnight",
-      "fewNights": "A few nights",
-      "week": "A week or more"
+      "day": "Day",
+      "overnight": "1 night",
+      "fewNights": "2–3 nights",
+      "week": "4+ nights"
     },
-    "introTitle": "Check this pack against your trip",
-    "introBody": "Set the activity, place and trip length above, and you'll see which gear this pack is missing.",
     "run": "Find missing gear",
     "checking": "Checking your pack against this trip…",
     "emptyPackTitle": "This pack has no gear yet",
@@ -3320,6 +3318,9 @@
     "undoFailed": "Couldn't undo. Remove the items from the pack instead.",
     "addFailed": "Couldn't add {{names}}. Try again.",
     "matchSheetBody": "Choose the one you want to add.",
-    "cancel": "Cancel"
+    "setupBody": "Tell us about the trip, and we'll check {{pack}} for anything it's missing.",
+    "locationHint": "Adding a place lets the check account for its weather.",
+    "editTrip": "Edit",
+    "chooseAnother": "Choose another"
   }
 }

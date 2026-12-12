@@ -15,40 +15,26 @@ import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useCurrentPlaceName } from 'expo-app/lib/hooks/useCurrentPlaceName';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { type ReactNode, useCallback, useState } from 'react';
+import { BackHandler, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChoiceDialog } from '../components/gap-analysis/ChoiceDialog';
 import { GapAnalysisSkeleton } from '../components/gap-analysis/GapAnalysisSkeleton';
 import { GapMatchSheet } from '../components/gap-analysis/GapMatchSheet';
 import { GapRow } from '../components/gap-analysis/GapRow';
-import { TripContextChips } from '../components/gap-analysis/TripContextChips';
+import { ACTIVITY_LABEL_KEYS } from '../components/gap-analysis/labels';
+import { TripDetailsForm } from '../components/gap-analysis/TripDetailsForm';
 import { useGapCatalogMatches, usePackDetailsFromStore, usePackGapAnalysis } from '../hooks';
 import {
   activityForPack,
   DEFAULT_TRIP_LENGTH,
-  GAP_ACTIVITIES,
   type GapActivity,
   groupGapsByPriority,
   initiallySelected,
   TRIP_LENGTH_DAYS,
-  TRIP_LENGTHS,
   type TripLength,
   todayIsoDate,
 } from '../utils/gapAnalysis';
-
-/** i18n key of each activity's label under `packs.categories`. */
-const ACTIVITY_LABEL_KEYS = Object.freeze({
-  hiking: 'packs.categories.hiking',
-  backpacking: 'packs.categories.backpacking',
-  camping: 'packs.categories.camping',
-  climbing: 'packs.categories.climbing',
-  winter: 'packs.categories.winter',
-  skiing: 'packs.categories.skiing',
-  'water sports': 'packs.categories.waterSports',
-  desert: 'packs.categories.desert',
-} as const satisfies Record<GapActivity, string>);
 
 interface TripContext {
   activity: GapActivity;
@@ -57,9 +43,10 @@ interface TripContext {
 }
 
 /**
- * Gap analysis as an MD3 full-screen dialog: the trip as chips under the top app bar, the pack
- * checked against it, and the missing gear grouped by priority with catalog products ready to
- * tick and add in one action.
+ * Gap analysis as an MD3 full-screen dialog in two steps, the shape PackPoint and travel search
+ * apps use: first the trip (prefilled, one tap to run), then the missing gear with the trip
+ * summarised at the top and an Edit that goes back to it. Rows are ticked as a whole and added in
+ * one action.
  */
 export function GapAnalysisScreen() {
   const { t } = useTranslation();
@@ -70,13 +57,12 @@ export function GapAnalysisScreen() {
   const packId = params.id;
   const pack = usePackDetailsFromStore(packId);
 
-  const defaultActivity = activityForPack(pack?.category);
-  const [trip, setTrip] = useState<TripContext>({
-    activity: defaultActivity,
+  const [step, setStep] = useState<'trip' | 'results'>('trip');
+  const [trip, setTrip] = useState<TripContext>(() => ({
+    activity: activityForPack(pack?.category),
     destination: null,
     tripLength: DEFAULT_TRIP_LENGTH,
-  });
-  const [dialog, setDialog] = useState<'activity' | 'tripLength' | null>(null);
+  }));
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const { isLocating, locateCurrentPlace } = useCurrentPlaceName({ feature: 'gapAnalysis' });
 
@@ -93,7 +79,18 @@ export function GapAnalysisScreen() {
   const [addError, setAddError] = useState<string | null>(null);
 
   const hasItems = (pack?.items?.length ?? 0) > 0;
-  const hasRun = !analysis.isIdle;
+
+  // Back from the results returns to the trip, as the Edit button does.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (step !== 'results') return false;
+        setStep('trip');
+        return true;
+      });
+      return () => sub.remove();
+    }, [step]),
+  );
 
   const matchesFor = (index: number): CatalogItem[] => matchResults[index]?.data?.items ?? [];
   const matchFor = (index: number): CatalogItem | undefined =>
@@ -101,7 +98,8 @@ export function GapAnalysisScreen() {
 
   const toAdd = [...selected].filter((index) => matchFor(index)).sort((a, b) => a - b);
 
-  const run = (next: TripContext) => {
+  const run = () => {
+    setStep('results');
     setSelected(new Set());
     setChosen({});
     setAddError(null);
@@ -109,27 +107,20 @@ export function GapAnalysisScreen() {
       category: 'gapAnalysis',
       message: 'Check pack against trip',
       level: 'info',
-      data: { packId, activity: next.activity, tripLength: next.tripLength },
+      data: { packId, activity: trip.activity, tripLength: trip.tripLength },
     });
     analysis.mutate(
       {
         packId,
         context: {
-          destination: next.destination ?? undefined,
-          tripType: next.activity,
-          duration: TRIP_LENGTH_DAYS[next.tripLength],
+          destination: trip.destination ?? undefined,
+          tripType: trip.activity,
+          duration: TRIP_LENGTH_DAYS[trip.tripLength],
           startDate: todayIsoDate(),
         },
       },
       { onSuccess: (data) => setSelected(initiallySelected(data.gaps)) },
     );
-  };
-
-  /** Changing the trip after a check runs it again for the new trip. */
-  const updateTrip = (patch: Partial<TripContext>) => {
-    const next = { ...trip, ...patch };
-    setTrip(next);
-    if (hasRun) run(next);
   };
 
   const toggle = (index: number) => {
@@ -156,7 +147,7 @@ export function GapAnalysisScreen() {
 
   const selectPlace = (place: string) => {
     setIsSearchOpen(false);
-    updateTrip({ destination: place });
+    setTrip((prev) => ({ ...prev, destination: place }));
   };
 
   const pickCurrentPlace = async () => {
@@ -225,21 +216,17 @@ export function GapAnalysisScreen() {
   };
 
   const sections = groupGapsByPriority(gaps);
-  const showResults = analysis.isSuccess && gaps.length > 0;
+  const showList = step === 'results' && analysis.isSuccess && gaps.length > 0;
   const sheetGap = sheetIndex !== null ? gaps[sheetIndex] : undefined;
+  const tripSummary = [
+    t(ACTIVITY_LABEL_KEYS[trip.activity]),
+    trip.destination,
+    t(`gapAnalysis.tripLengths.${trip.tripLength}`),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
-  const body = () => {
-    if (!hasItems) {
-      return (
-        <View testID={testIds.gapAnalysis.emptyPackState} className="flex-1">
-          <EmptyState
-            icon="bag-personal-outline"
-            title={t('gapAnalysis.emptyPackTitle')}
-            body={t('gapAnalysis.emptyPackBody')}
-          />
-        </View>
-      );
-    }
+  const results = () => {
     if (analysis.isPending) return <GapAnalysisSkeleton />;
     if (analysis.isError) {
       return (
@@ -250,11 +237,7 @@ export function GapAnalysisScreen() {
             title={t('gapAnalysis.errorTitle')}
             body={t('gapAnalysis.errorBody')}
             action={
-              <Button
-                variant="filled"
-                onPress={() => run(trip)}
-                testID={testIds.gapAnalysis.retryBtn}
-              >
+              <Button variant="filled" onPress={run} testID={testIds.gapAnalysis.retryBtn}>
                 <Icon name="refresh" size={18} color={colors.primaryForeground} />
                 <Text>{t('gapAnalysis.tryAgain')}</Text>
               </Button>
@@ -283,58 +266,51 @@ export function GapAnalysisScreen() {
         </View>
       );
     }
-    if (showResults) {
-      return (
-        <View className="px-4 pt-2">
-          {analysis.data.summary ? (
-            <View
-              testID={testIds.gapAnalysis.summary}
-              className="flex-row gap-3 rounded-xl p-4"
-              style={{ backgroundColor: colors.secondary }}
-            >
-              <Icon name="creation" size={24} color={colors.secondaryForeground} />
-              <Text variant="body" className="flex-1" style={{ color: colors.secondaryForeground }}>
-                {analysis.data.summary}
-              </Text>
-            </View>
-          ) : null}
-          {sections.map((section) => (
-            <View key={section.priority} testID={testIds.gapAnalysis.section(section.priority)}>
-              <SectionHeader
-                title={t(`gapAnalysis.sections.${section.priority}`)}
-                className="px-0"
-              />
-              {section.gaps.map(({ gap, index }) => (
-                <GapRow
-                  key={`${index}-${gap.suggestion}`}
-                  index={index}
-                  gap={gap}
-                  match={matchFor(index)}
-                  isLoadingMatch={matchResults[index]?.isLoading ?? false}
-                  selected={selected.has(index) && Boolean(matchFor(index))}
-                  onToggle={() => toggle(index)}
-                  onPress={() => openMatches(index)}
-                />
-              ))}
-            </View>
-          ))}
-        </View>
-      );
-    }
+    if (!analysis.isSuccess) return null;
     return (
-      <EmptyState
-        icon="clipboard-search-outline"
-        title={t('gapAnalysis.introTitle')}
-        body={t('gapAnalysis.introBody')}
-        action={
-          <Button variant="filled" onPress={() => run(trip)} testID={testIds.gapAnalysis.runBtn}>
-            <Icon name="creation" size={18} color={colors.primaryForeground} />
-            <Text>{t('gapAnalysis.run')}</Text>
-          </Button>
-        }
-      />
+      <View>
+        {analysis.data.summary ? (
+          <View
+            testID={testIds.gapAnalysis.summary}
+            className="mx-4 mt-2 flex-row gap-3 rounded-xl p-4"
+            style={{ backgroundColor: colors.card }}
+          >
+            <Icon name="creation" size={24} color={colors.primary} />
+            <Text variant="body" className="flex-1">
+              {analysis.data.summary}
+            </Text>
+          </View>
+        ) : null}
+        {sections.map((section) => (
+          <View key={section.priority} testID={testIds.gapAnalysis.section(section.priority)}>
+            <SectionHeader title={t(`gapAnalysis.sections.${section.priority}`)} />
+            {section.gaps.map(({ gap, index }) => (
+              <GapRow
+                key={`${index}-${gap.suggestion}`}
+                index={index}
+                gap={gap}
+                match={matchFor(index)}
+                isLoadingMatch={matchResults[index]?.isLoading ?? false}
+                hasAlternatives={matchesFor(index).length > 1}
+                selected={selected.has(index) && Boolean(matchFor(index))}
+                onToggle={() => toggle(index)}
+                onChooseAnother={() => openMatches(index)}
+              />
+            ))}
+          </View>
+        ))}
+      </View>
     );
   };
+
+  const bottomBar = (children: ReactNode) => (
+    <View
+      className="gap-2 px-4 pt-3"
+      style={{ paddingBottom: insets.bottom + 12, backgroundColor: colors.popover }}
+    >
+      {children}
+    </View>
+  );
 
   return (
     <View className="flex-1 bg-background" testID={testIds.gapAnalysis.screen}>
@@ -344,82 +320,95 @@ export function GapAnalysisScreen() {
         onClose={() => router.back()}
         closeTestID={testIds.gapAnalysis.close}
       />
-      {hasItems ? (
-        <View>
-          <TripContextChips
-            activityLabel={t(ACTIVITY_LABEL_KEYS[trip.activity])}
-            activityIsDefault={trip.activity === defaultActivity}
-            location={trip.destination}
-            tripLengthLabel={t(`gapAnalysis.tripLengths.${trip.tripLength}`)}
-            tripLengthIsDefault={trip.tripLength === DEFAULT_TRIP_LENGTH}
-            disabled={analysis.isPending || isAdding}
-            onActivityPress={() => setDialog('activity')}
-            onLocationPress={() => setIsSearchOpen(true)}
-            onLocationClear={() => updateTrip({ destination: null })}
-            onTripLengthPress={() => setDialog('tripLength')}
+
+      {!hasItems ? (
+        <View testID={testIds.gapAnalysis.emptyPackState} className="flex-1">
+          <EmptyState
+            icon="bag-personal-outline"
+            title={t('gapAnalysis.emptyPackTitle')}
+            body={t('gapAnalysis.emptyPackBody')}
           />
         </View>
-      ) : null}
-
-      <ScrollView
-        className="flex-1"
-        contentContainerClassName="flex-grow"
-        contentContainerStyle={{ paddingBottom: showResults ? 24 : insets.bottom + 24 }}
-      >
-        {body()}
-      </ScrollView>
-
-      {showResults ? (
-        <View
-          className="gap-2 px-4 pt-3"
-          style={{ paddingBottom: insets.bottom + 12, backgroundColor: colors.popover }}
-        >
-          {addError ? (
-            <Text variant="subhead" className="text-destructive" accessibilityLiveRegion="polite">
-              {addError}
-            </Text>
-          ) : null}
-          <Button
-            variant="filled"
-            onPress={() => void addSelected()}
-            disabled={toAdd.length === 0 || isAdding}
-            testID={testIds.gapAnalysis.addBtn}
+      ) : step === 'trip' ? (
+        <>
+          <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 24 }}>
+            <TripDetailsForm
+              packName={pack?.name ?? ''}
+              activity={trip.activity}
+              destination={trip.destination}
+              tripLength={trip.tripLength}
+              onActivityChange={(activity) => setTrip((prev) => ({ ...prev, activity }))}
+              onLocationPress={() => setIsSearchOpen(true)}
+              onLocationClear={() => setTrip((prev) => ({ ...prev, destination: null }))}
+              onTripLengthChange={(tripLength) => setTrip((prev) => ({ ...prev, tripLength }))}
+            />
+          </ScrollView>
+          {bottomBar(
+            <Button variant="filled" onPress={run} testID={testIds.gapAnalysis.runBtn}>
+              <Icon name="creation" size={18} color={colors.primaryForeground} />
+              <Text>{t('gapAnalysis.run')}</Text>
+            </Button>,
+          )}
+        </>
+      ) : (
+        <>
+          <View
+            className="min-h-14 flex-row items-center gap-3 pl-4 pr-2"
+            testID={testIds.gapAnalysis.tripSummary}
           >
-            {isAdding ? <ActivityIndicator size="small" color={colors.primaryForeground} /> : null}
-            <Text>
-              {toAdd.length === 0
-                ? t('gapAnalysis.addNone')
-                : t('gapAnalysis.add', { count: toAdd.length })}
+            <Icon name="map-marker-path" size={24} color={colors.grey2} />
+            <Text variant="body" className="flex-1" numberOfLines={1}>
+              {tripSummary}
             </Text>
-          </Button>
-        </View>
-      ) : null}
+            <Button
+              variant="text"
+              onPress={() => setStep('trip')}
+              disabled={analysis.isPending || isAdding}
+              testID={testIds.gapAnalysis.editTripBtn}
+            >
+              <Text>{t('gapAnalysis.editTrip')}</Text>
+            </Button>
+          </View>
+          <ScrollView
+            className="flex-1"
+            contentContainerClassName="flex-grow"
+            contentContainerStyle={{ paddingBottom: showList ? 24 : insets.bottom + 24 }}
+          >
+            {results()}
+          </ScrollView>
+          {showList
+            ? bottomBar(
+                <>
+                  {addError ? (
+                    <Text
+                      variant="subhead"
+                      className="text-destructive"
+                      accessibilityLiveRegion="polite"
+                    >
+                      {addError}
+                    </Text>
+                  ) : null}
+                  <Button
+                    variant="filled"
+                    onPress={() => void addSelected()}
+                    disabled={toAdd.length === 0 || isAdding}
+                    testID={testIds.gapAnalysis.addBtn}
+                  >
+                    {isAdding ? (
+                      <ActivityIndicator size="small" color={colors.primaryForeground} />
+                    ) : null}
+                    <Text>
+                      {toAdd.length === 0
+                        ? t('gapAnalysis.addNone')
+                        : t('gapAnalysis.add', { count: toAdd.length })}
+                    </Text>
+                  </Button>
+                </>,
+              )
+            : null}
+        </>
+      )}
 
-      <ChoiceDialog
-        visible={dialog === 'activity'}
-        title={t('gapAnalysis.activity')}
-        options={GAP_ACTIVITIES.map((value) => ({ value, label: t(ACTIVITY_LABEL_KEYS[value]) }))}
-        value={trip.activity}
-        onSelect={(activity) => {
-          setDialog(null);
-          if (activity !== trip.activity) updateTrip({ activity });
-        }}
-        onDismiss={() => setDialog(null)}
-      />
-      <ChoiceDialog
-        visible={dialog === 'tripLength'}
-        title={t('gapAnalysis.tripLength')}
-        options={TRIP_LENGTHS.map((value) => ({
-          value,
-          label: t(`gapAnalysis.tripLengths.${value}`),
-        }))}
-        value={trip.tripLength}
-        onSelect={(tripLength) => {
-          setDialog(null);
-          if (tripLength !== trip.tripLength) updateTrip({ tripLength });
-        }}
-        onDismiss={() => setDialog(null)}
-      />
       <DestinationSearchView
         visible={isSearchOpen}
         isLocating={isLocating}
