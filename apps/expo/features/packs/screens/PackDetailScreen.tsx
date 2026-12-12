@@ -8,6 +8,7 @@ import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
 import { showSnackbar } from '@packrat/ui/src/snackbar-host';
 import { Text } from '@packrat/ui/src/text';
+import { useQueryClient } from '@tanstack/react-query';
 import { appAlert } from 'expo-app/app/_layout';
 import { devSkipAutoAnalyzeAtom } from 'expo-app/atoms/devAtoms';
 import { Icon } from 'expo-app/components/Icon';
@@ -40,9 +41,9 @@ import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { obs } from 'expo-app/lib/store';
 import { testIds } from 'expo-app/lib/testIds';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useAtomValue } from 'jotai';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Image, RefreshControl, ScrollView, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AddPackItemActions from '../components/AddPackItemActions';
@@ -52,16 +53,17 @@ import { WeightSummary } from '../components/WeightSummary';
 import {
   PackUnavailableError,
   useDeletePack,
-  useDuplicatePack,
   usePackDetailsFromApi,
   usePackDetailsFromStore,
   usePackGapAnalysis,
 } from '../hooks';
+import { useDuplicatePackAction } from '../hooks/useDuplicatePackAction';
 import { usePackOwnershipCheck } from '../hooks/usePackOwnershipCheck';
 import { packsStore } from '../store';
 import { packingModeStore } from '../store/packingMode';
 import type { Pack, PackCategory, PackItem } from '../types';
 import { packLinkUrl } from '../utils/packLinkUrl';
+import { isOwnSeededPack, storeHasSeededItems } from '../utils/seededOwnCopy';
 import { computeWeightAnalysis } from '../utils/weightAnalysis';
 
 export function PackDetailScreen() {
@@ -73,7 +75,7 @@ export function PackDetailScreen() {
 
   const isOwnedByUser = usePackOwnershipCheck(id);
   const deletePack = useDeletePack();
-  const { duplicatePack, isLoading: isDuplicating } = useDuplicatePack();
+  const navigation = useNavigation();
   const user = useUser();
 
   // Sharing: my role comes from the members endpoint, which 404s for anyone not in the pack.
@@ -124,9 +126,24 @@ export function PackDetailScreen() {
     enabled: !isOwnedByUser,
   });
 
+  // A fresh copy from Duplicate is seeded into the query before the store has all its items. Show
+  // the seeded copy until the store catches up, then drop the seed so a later visit (after items
+  // were edited or removed) never falls back to the stale copy.
+  const storeReady =
+    isOwnedByUser &&
+    storeHasSeededItems({
+      storeItemCount: packFromStore.items.length,
+      seededItemCount: packFromApi ? (packFromApi.items?.length ?? 0) : undefined,
+    });
+  const queryClient = useQueryClient();
+  const hasStaleSeed = storeReady && isDefined(packFromApi);
+  useEffect(() => {
+    if (hasStaleSeed) queryClient.removeQueries({ queryKey: ['pack', id], exact: true });
+  }, [hasStaleSeed, queryClient, id]);
+
   // safe-cast: pack is guaranteed non-undefined by the early-return guard below;
   // TypeScript cannot track narrowing across the closure boundary.
-  const pack = (isOwnedByUser ? packFromStore : packFromApi) as Pack;
+  const pack = (storeReady ? packFromStore : packFromApi) as Pack;
 
   const { colors } = useColorScheme();
   const addItemActionsRef = useSheetRef();
@@ -270,25 +287,22 @@ export function PackDetailScreen() {
     membersSheetRef.current?.present();
   };
 
-  const copyToMyPacks = async () => {
-    if (isDuplicating) return;
-    try {
-      const newPackId = await duplicatePack(id);
-      showAlert({
-        title: t('sharedPacks.detail.copyToMyPacks'),
-        message: t('sharedPacks.detail.copied', { name: pack.name }),
-        buttons: [
-          { text: t('common.close'), style: 'cancel' },
-          {
-            text: t('common.view'),
-            onPress: () => router.push({ pathname: '/pack/[id]', params: { id: newPackId } }),
-          },
-        ],
-      });
-    } catch {
-      showAlert({ title: t('sharedPacks.errors.title'), message: t('sharedPacks.errors.generic') });
-    }
-  };
+  // Copy into My Packs, then show the copy in place of the original. If the user left this pack
+  // while the copy was made, replacing would swap out whatever screen they are on now; the copy
+  // still appears in My Packs.
+  const {
+    canDuplicate,
+    isDuplicating,
+    duplicate: copyToMyPacks,
+  } = useDuplicatePackAction({
+    onDuplicated: (newPackId) => {
+      if (!navigation.isFocused()) return;
+      router.replace({ pathname: '/pack/[id]', params: { id: newPackId } });
+    },
+  });
+  // A fresh copy is seeded into the pack query before the store pulls it down: it is already the
+  // viewer's, so it must not offer to copy itself.
+  const isOwnCopy = isOwnedByUser || isOwnSeededPack({ pack: packFromApi, userId: user?.id });
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -350,7 +364,7 @@ export function PackDetailScreen() {
           },
         ]
       : []),
-    ...(!isOwnedByUser && isAuthed.peek()
+    ...(!isOwnCopy && canDuplicate
       ? [
           {
             key: 'copy',
@@ -358,7 +372,9 @@ export function PackDetailScreen() {
             title: isDuplicating
               ? t('sharedPacks.detail.copying')
               : t('sharedPacks.detail.copyToMyPacks'),
-            onPress: () => void copyToMyPacks(),
+            onPress: () => {
+              if (!isDuplicating) void copyToMyPacks(id);
+            },
           },
         ]
       : []),

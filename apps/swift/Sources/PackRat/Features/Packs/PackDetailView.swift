@@ -42,6 +42,12 @@ struct PackDetailView: View {
     @State private var closesAfterAlert = false
     private var sharedStore = SharedPacksStore.shared
     @Environment(\.dismiss) private var dismiss
+    /// Absent in a standalone Mac pack window, which has no Packs list.
+    @Environment(AppState.self) private var appState: AppState?
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
+    @State private var duplicateRequest: Pack?
     @Environment(\.modelContext) private var modelContext
     @Environment(\.weightUnit) private var weightUnit
     @State private var statusMessage: String?
@@ -315,6 +321,13 @@ struct PackDetailView: View {
             } else if !isOwnPack {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Menu {
+                        Button("Duplicate", systemImage: "plus.square.on.square") {
+                            duplicateRequest = currentPack
+                        }
+                        .accessibilityIdentifier("pack_detail_duplicate")
+
+                        Divider()
+
                         Button("Weight Analysis", systemImage: "chart.bar.fill") {
                             showingWeightAnalysis = true
                         }
@@ -414,6 +427,11 @@ struct PackDetailView: View {
         }
         .sheet(isPresented: $showingShareSheet) {
             SharePackSheet(pack: currentPack, viewModel: viewModel)
+        }
+        // The main window's list owns My Packs, so the copy goes there even when
+        // this screen was opened with a view model of its own.
+        .duplicatesPacks(request: $duplicateRequest, viewModel: appState?.packsVM ?? viewModel) { copy in
+            openDuplicatedPack(copy)
         }
         .sheet(isPresented: $showingMembers) {
             PackMembersSheet(packId: currentPack.id, packName: currentPack.name) {
@@ -728,6 +746,20 @@ struct PackDetailView: View {
     }
 
     /// Shown at the top of the list while packing: how far along you are.
+    /// Leaves someone else's pack for the copy in My Packs. A standalone Mac
+    /// pack window has no list to switch to, so the copy opens in its own window.
+    private func openDuplicatedPack(_ copy: Pack) {
+        guard let appState else {
+            #if os(macOS)
+            openWindow(id: "pack", value: copy.id)
+            #endif
+            return
+        }
+        appState.navItem = .packs
+        appState.duplicatedPackId = copy.id
+        dismiss()
+    }
+
     private var packingHeader: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {

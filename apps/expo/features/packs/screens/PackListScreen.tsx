@@ -24,13 +24,14 @@ import { ExtendedFab, FAB_CLEARANCE } from 'expo-app/features/trip-stats/compone
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useAtom } from 'jotai';
 import { useCallback, useState } from 'react';
 import { Platform, RefreshControl, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAllPacks } from '../hooks/useAllPacks';
+import { useDuplicatePackAction } from '../hooks/useDuplicatePackAction';
+import { type ExplorePack, useExplorePacks } from '../hooks/useExplorePacks';
 import { usePacks } from '../hooks/usePacks';
 import type { Pack, PackCategory, PackInStore } from '../types';
 
@@ -41,7 +42,7 @@ type PackListRow = {
 };
 
 const USER_PACKS_INDEX = 0;
-const ALL_PACKS_INDEX = 1;
+const EXPLORE_INDEX = 1;
 
 const CATEGORIES = Object.freeze([
   'hiking',
@@ -55,39 +56,86 @@ const CATEGORIES = Object.freeze([
 const isListedCategory = makeEnumGuard(CATEGORIES);
 
 /**
- * Packs, laid out like Gmail and Google Keep: search in the top app bar, a Mine / Community
+ * Packs, laid out like Gmail and Google Keep: search in the top app bar, a My Packs / Explore
  * segmented button, category filter chips, a list of pack cards, and the extended FAB for the
  * one primary action, starting a new pack.
  */
 export function PackListScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const navigation = useNavigation();
   const userPacks = usePacks();
   const [searchValue, setSearchValue] = useAtom(searchValueAtom);
   const [activeFilter, setActiveFilter] = useAtom(activeFilterAtom);
   const { isAuthenticated } = useAuth();
   const { view } = useLocalSearchParams();
+  // `all` is the segment's old name, kept so existing links still land on it.
+  const isExploreView = view === 'explore' || view === 'all';
   const [selectedTypeIndex, setSelectedTypeIndex] = useState(
-    view === 'all' ? ALL_PACKS_INDEX : USER_PACKS_INDEX,
+    isExploreView ? EXPLORE_INDEX : USER_PACKS_INDEX,
   );
-  const isCommunity = selectedTypeIndex === ALL_PACKS_INDEX;
-  const allPacksQuery = useAllPacks(isCommunity);
+  const isExplore = selectedTypeIndex === EXPLORE_INDEX;
+  const explorePacksQuery = useExplorePacks({
+    enabled: isExplore,
+    search: searchValue,
+    category: activeFilter,
+  });
+  const [duplicatingPackId, setDuplicatingPackId] = useState<string | null>(null);
   const { colors } = useColorScheme();
   const appBarScroll = useTopAppBarAnimatedScroll();
   const pinnedRow = useTopAppBarPinnedRow();
 
-  const packs = isCommunity ? allPacksQuery.data : userPacks;
-  const filteredPacks = packs?.filter((pack: PackListRow) => {
-    const matchesSearch = pack.name.toLowerCase().includes(searchValue.toLowerCase());
-    const matchesCategory = activeFilter === 'all' || pack.category === activeFilter;
-    return matchesSearch && matchesCategory;
-  });
+  // Explore is searched, filtered and paged on the server; My Packs is local, so it filters here.
+  const filteredPacks: (ExplorePack | PackInStore)[] | undefined = isExplore
+    ? explorePacksQuery.data?.pages.flat()
+    : userPacks.filter((pack: PackListRow) => {
+        const matchesSearch = pack.name.toLowerCase().includes(searchValue.toLowerCase());
+        const matchesCategory = activeFilter === 'all' || pack.category === activeFilter;
+        return matchesSearch && matchesCategory;
+      });
+
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = explorePacksQuery;
+  const handleEndReached = useCallback(() => {
+    if (!isExplore || !hasNextPage || isFetchingNextPage) return;
+    fetchNextPage();
+  }, [isExplore, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const handlePackPress = useCallback(
     (pack: Pack | PackInStore) => router.push({ pathname: '/pack/[id]', params: { id: pack.id } }),
     [router],
   );
   const handleCreatePack = () => router.push({ pathname: '/pack/new' });
+
+  // The copy is the viewer's own pack now, so it lives in My Packs: switch there and open it. If the
+  // user left this list while the copy was made, stay out of their way; the copy is in My Packs.
+  const openDuplicatedPack = useCallback(
+    (newPackId: string) => {
+      if (!navigation.isFocused()) return;
+      setSelectedTypeIndex(USER_PACKS_INDEX);
+      router.push({ pathname: '/pack/[id]', params: { id: newPackId } });
+    },
+    [navigation, router],
+  );
+  const {
+    canDuplicate,
+    isDuplicating,
+    isBusy: isDuplicateBusy,
+    duplicate: duplicateExplorePack,
+  } = useDuplicatePackAction({ onDuplicated: openDuplicatedPack });
+
+  const handleDuplicatePack = useCallback(
+    async (pack: Pack) => {
+      // One copy at a time: a second request must not take over the first card's spinner.
+      if (isDuplicateBusy()) return;
+      setDuplicatingPackId(pack.id);
+      try {
+        await duplicateExplorePack(pack.id);
+      } finally {
+        setDuplicatingPackId(null);
+      }
+    },
+    [duplicateExplorePack, isDuplicateBusy],
+  );
 
   const filters = (
     // iOS keeps these in the list header; on Android TopAppBarPinned owns the (animated) fill, so
@@ -97,8 +145,9 @@ export function PackListScreen() {
       {isAuthenticated && (
         <View className="px-4 pt-2 pb-1">
           <SegmentedControl
+            testID={testIds.packs.segmentedControl}
             enabled={isAuthenticated}
-            values={[t('packs.mine'), t('packs.community')]}
+            values={[t('packs.segmentMyPacks'), t('packs.segmentExplore')]}
             selectedIndex={selectedTypeIndex}
             onIndexChange={setSelectedTypeIndex}
           />
@@ -120,21 +169,21 @@ export function PackListScreen() {
   );
 
   const packCount =
-    filteredPacks && filteredPacks.length > 0 ? (
+    !isExplore && filteredPacks && filteredPacks.length > 0 ? (
       <Text variant="footnote" className="px-4 pb-2 text-muted-foreground">
         {t('packs.packCount', { count: filteredPacks.length })}
       </Text>
     ) : null;
 
   const emptyState = () => {
-    if (isCommunity && allPacksQuery.isLoading) {
+    if (isExplore && explorePacksQuery.isLoading) {
       return (
         <View className="flex-1 items-center justify-center p-8">
           <ActivityIndicator />
         </View>
       );
     }
-    if (isCommunity && allPacksQuery.isError) {
+    if (isExplore && explorePacksQuery.isError) {
       return (
         <EmptyState
           tone="error"
@@ -142,20 +191,32 @@ export function PackListScreen() {
           title={t('packs.failedToLoadPacks')}
           body={t('packs.loadFailedBody')}
           action={
-            <Button variant="tonal" onPress={() => allPacksQuery.refetch()}>
+            <Button variant="tonal" onPress={() => explorePacksQuery.refetch()}>
               <Text>{t('packs.tryAgain')}</Text>
             </Button>
           }
         />
       );
     }
-    if (isCommunity) {
+    if (isExplore) {
+      const isFiltered = activeFilter !== 'all';
       return (
-        <EmptyState
-          icon="account-group-outline"
-          title={t('packs.emptyCommunityTitle')}
-          body={t('packs.emptyCommunityBody')}
-        />
+        <View className="flex-1" testID={testIds.packs.exploreEmptyState}>
+          <EmptyState
+            icon="compass-outline"
+            title={
+              isFiltered
+                ? t('packs.exploreEmptyFilteredTitle', {
+                    category: (isListedCategory(activeFilter)
+                      ? t(`packs.categories.${activeFilter}`)
+                      : activeFilter
+                    ).toLowerCase(),
+                  })
+                : t('packs.exploreEmptyTitle')
+            }
+            body={isFiltered ? t('packs.exploreEmptyFilteredBody') : t('packs.exploreEmptyBody')}
+          />
+        </View>
       );
     }
     return (
@@ -167,7 +228,7 @@ export function PackListScreen() {
           activeFilter === 'all' ? (
             <Button
               testID={testIds.packs.emptyCreateBtn}
-              accessibilityLabel={testIds.packs.emptyCreateBtn}
+              accessibilityLabel={t('packs.newPack')}
               onPress={handleCreatePack}
               label={t('packs.newPack')}
             />
@@ -212,19 +273,20 @@ export function PackListScreen() {
                   // biome-ignore lint/suspicious/noExplicitAny: Treaty type divergence
                   pack={pack as any}
                   onPress={handlePackPress}
-                  showDuplicateButton={isCommunity}
+                  onDuplicate={isExplore && canDuplicate ? handleDuplicatePack : undefined}
+                  isDuplicating={isDuplicating && duplicatingPackId === pack.id}
                 />
               </View>
             )}
             {...appBarScroll}
-            // Always mounted and only enabled for Community: adding or removing a refresh control
+            // Always mounted and only enabled for Explore: adding or removing a refresh control
             // rebuilds the native scroller on Android, which jumps to the top unreported.
             refreshControl={
               <RefreshControl
-                enabled={isCommunity}
-                refreshing={isCommunity && allPacksQuery.isRefetching}
+                enabled={isExplore}
+                refreshing={isExplore && explorePacksQuery.isRefetching && !isFetchingNextPage}
                 onRefresh={() => {
-                  allPacksQuery.refetch();
+                  explorePacksQuery.refetch();
                 }}
                 tintColor={colors.primary}
                 colors={[colors.primary]}
@@ -248,8 +310,15 @@ export function PackListScreen() {
               )
             }
             ListEmptyComponent={emptyState()}
+            onEndReached={handleEndReached}
+            onEndReachedThreshold={0.5}
             ListFooterComponent={
               <>
+                {isExplore && isFetchingNextPage ? (
+                  <View className="items-center py-4">
+                    <ActivityIndicator />
+                  </View>
+                ) : null}
                 <View style={{ height: FAB_CLEARANCE }} />
                 <AndroidTabBarInsetFix />
               </>

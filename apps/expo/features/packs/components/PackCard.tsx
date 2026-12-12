@@ -3,10 +3,11 @@ import { showAlert } from '@packrat/ui/src/alert-host';
 import { Text } from '@packrat/ui/src/text';
 import { ListCard, MetaRow, type OverflowAction, OverflowMenu } from 'expo-app/components/md3';
 import { useFormatGrams } from 'expo-app/features/gear/lib/format';
+import { t } from 'expo-app/lib/i18n';
 import { testIds } from 'expo-app/lib/testIds';
 import { router } from 'expo-router';
-import { View } from 'react-native';
-import { useDeletePack, useDuplicatePack, usePackDetailsFromStore } from '../hooks';
+import { ActivityIndicator, View } from 'react-native';
+import { useDeletePack, usePackDetailsFromStore } from '../hooks';
 import { usePackOwnershipCheck } from '../hooks/usePackOwnershipCheck';
 import type { Pack, PackInStore } from '../types';
 
@@ -14,7 +15,10 @@ type PackCardProps = {
   pack: Pack | PackInStore;
   onPress?: (pack: Pack) => void;
   isGenUI?: boolean; // Used to tweak styling & layout when card is being used in a generative UI context.
-  showDuplicateButton?: boolean;
+  /** Offers Duplicate in the ⋮ menu for a pack the viewer doesn't own. Omit to hide it. */
+  onDuplicate?: (pack: Pack) => void;
+  /** This card's pack is being duplicated right now. */
+  isDuplicating?: boolean;
 };
 
 /**
@@ -25,10 +29,10 @@ export function PackCard({
   pack: packArg,
   onPress,
   isGenUI = false,
-  showDuplicateButton = false,
+  onDuplicate,
+  isDuplicating = false,
 }: PackCardProps) {
   const deletePack = useDeletePack();
-  const { duplicatePack, isLoading: isDuplicating } = useDuplicatePack();
   const formatGrams = useFormatGrams();
   const isOwnedByUser = usePackOwnershipCheck(packArg.id);
   const packFromStore = usePackDetailsFromStore(packArg.id); // Use pack from store if it's owned by the current user so that component observe changes to it and thus update properly.
@@ -64,14 +68,14 @@ export function PackCard({
           },
         ]
       : []),
-    ...(!isOwnedByUser && showDuplicateButton
+    ...(!isOwnedByUser && !isGenUI && onDuplicate
       ? [
           {
             key: 'duplicate',
             icon: 'content-copy' as const,
-            title: isDuplicating ? 'Copying…' : 'Copy to my packs',
+            title: t('sharedPacks.detail.copyToMyPacks'),
             onPress: () => {
-              if (!isDuplicating) duplicatePack(pack.id);
+              if (!isDuplicating) onDuplicate(pack);
             },
           },
         ]
@@ -89,7 +93,17 @@ export function PackCard({
           <Text variant="callout" className="flex-1 font-medium" numberOfLines={2}>
             {pack.name}
           </Text>
-          <OverflowMenu actions={actions} accessibilityLabel={`More actions for ${pack.name}`} />
+          {isDuplicating ? (
+            <View className="-my-3 -mr-3 h-12 w-12 items-center justify-center">
+              <ActivityIndicator size="small" />
+            </View>
+          ) : (
+            <OverflowMenu
+              actions={actions}
+              accessibilityLabel={`More actions for ${pack.name}`}
+              testID={testIds.packs.cardMenuBtn(pack.id)}
+            />
+          )}
         </View>
         <MetaRow
           items={[

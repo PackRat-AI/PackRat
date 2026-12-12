@@ -57,6 +57,9 @@ final class AppState {
     /// so a "Start Pack" call to action starts a pack instead of only landing on
     /// the list. `PacksListView` consumes and clears it.
     var isPackCreationRequested = false
+    /// A pack just duplicated from someone else's pack detail. `PacksListView`
+    /// switches to My Packs, opens it, and clears it.
+    var duplicatedPackId: String?
 
     init() {
         // Back the assistant's pack tools with the local store, so it can find

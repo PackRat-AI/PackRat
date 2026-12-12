@@ -349,6 +349,10 @@ actor APIClient {
 
         if let items = endpoint.queryItems, !items.isEmpty {
             components.queryItems = items
+            // `URLComponents` leaves a literal "+" alone, and the server's form
+            // decoding reads it as a space, so a search for "a+b" became "a b".
+            components.percentEncodedQuery = components.percentEncodedQuery?
+                .replacingOccurrences(of: "+", with: "%2B")
         }
 
         guard let url = components.url else { throw PackRatError.unknown }

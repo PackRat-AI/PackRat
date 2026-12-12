@@ -38,8 +38,10 @@ struct PackWindowView: View {
             // Opened from Explore with the list already fetched: nothing to load.
             if viewModel.publicPacks.contains(where: { $0.id == packId }) { return }
             await viewModel.load(context: modelContext)
+            // Explore is paged, so the pack may sit past any page fetched
+            // here; ask for it by id instead.
             if viewModel.pack(withId: packId) == nil {
-                await viewModel.loadPublicPacks()
+                await viewModel.lookUpPack(packId)
             }
         }
     }

@@ -9,9 +9,11 @@ struct PacksListView: View {
     @State private var needsRefresh = false
     @State private var isExplore = false
     @State private var selectedCategory: PackCategory? = nil
-    @State private var isLoadingPublic = false
     @State private var packPendingDeletion: Pack?
     @State private var showingDeleteConfirmation = false
+    @State private var duplicateRequest: Pack?
+    /// Compact iOS: a duplicated pack pushed onto this stack.
+    @State private var openedCopyId: String?
     @Environment(\.modelContext) private var modelContext
     @Environment(AppState.self) private var appState
     #if os(iOS)
@@ -21,14 +23,32 @@ struct PacksListView: View {
     private var isCompact: Bool { false }
     #endif
 
+    /// Explore arrives already filtered by the server, across every public
+    /// pack; My Packs is filtered here, on the packs already on device.
     private var displayedPacks: [Pack] {
-        let base = isExplore ? viewModel.publicPacks : viewModel.filteredPacks
+        if isExplore { return viewModel.publicPacks }
+        let base = viewModel.filteredPacks
         guard let cat = selectedCategory else { return base }
         return base.filter { $0.category == cat }
     }
 
+    private var isLoadingPublic: Bool { viewModel.isLoadingPublic }
+
     private var isRefreshingShownList: Bool {
         isExplore ? isLoadingPublic && !viewModel.publicPacks.isEmpty : viewModel.isLoading && !viewModel.packs.isEmpty
+    }
+
+    /// Everything that decides which Explore results to show.
+    private struct ExploreTaskKey: Equatable {
+        let isExplore: Bool
+        let query: PacksViewModel.ExploreQuery
+    }
+
+    private var exploreTaskKey: ExploreTaskKey {
+        ExploreTaskKey(
+            isExplore: isExplore,
+            query: .init(search: viewModel.searchText, category: selectedCategory)
+        )
     }
 
     private var recentButton: some View {
@@ -106,9 +126,20 @@ struct PacksListView: View {
             if isExplore { await loadPublic() }
             else { await viewModel.load(context: modelContext) }
         }
-        .onChange(of: isExplore) { _, explore in
+        .onChange(of: isExplore) { _, _ in
             selectedCategory = nil
-            if explore && viewModel.publicPacks.isEmpty { UserAction.start { await loadPublic() } }
+        }
+        // Explore's search and category run on the server. Typing is debounced;
+        // a new keystroke or filter cancels the pending load.
+        .task(id: exploreTaskKey) {
+            guard isExplore else { return }
+            let query = exploreTaskKey.query.normalized
+            guard query != viewModel.loadedExploreQuery else { return }
+            if let loaded = viewModel.loadedExploreQuery, loaded.search != query.search {
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { return }
+            }
+            await loadPublic()
         }
         .sheet(isPresented: $showingCreateSheet) {
             PackFormView(viewModel: viewModel)
@@ -122,6 +153,19 @@ struct PacksListView: View {
         }
         .navigationDestination(isPresented: $showingRecentPacks) {
             RecentPacksView(packs: viewModel.packs)
+        }
+        .navigationDestination(item: $openedCopyId) { id in
+            if let pack = viewModel.pack(withId: id) {
+                PackDetailView(pack: pack, viewModel: viewModel)
+            }
+        }
+        .duplicatesPacks(request: $duplicateRequest, viewModel: viewModel) { copy in
+            openDuplicatedPack(copy.id, afterPop: false)
+        }
+        // A duplicate made from a pack's own screen hands the copy over here.
+        .onAppear { consumeDuplicatedPack() }
+        .onChange(of: appState.duplicatedPackId) { _, id in
+            if id != nil { consumeDuplicatedPack() }
         }
         .focusedSceneValue(\.newPackAction, $showingCreateSheet)
         .focusedSceneValue(\.refreshAction, $needsRefresh)
@@ -202,32 +246,54 @@ struct PacksListView: View {
     }
 
     private var packList: some View {
-        List(displayedPacks, selection: listSelection) { pack in
-            packRow(pack)
-                .contextMenu {
-                    #if os(macOS)
-                    OpenWindowButton(id: "pack", value: pack.id, label: "Open in New Window")
-                    Divider()
-                    #endif
-                    if !isExplore {
-                        Button("Delete", systemImage: "trash", role: .destructive) {
-                            requestDelete(pack)
+        List(selection: listSelection) {
+            ForEach(displayedPacks) { pack in
+                packRow(pack)
+                    .contextMenu {
+                        #if os(macOS)
+                        OpenWindowButton(id: "pack", value: pack.id, label: "Open in New Window")
+                        Divider()
+                        #endif
+                        if isExplore {
+                            duplicateButton(pack)
+                        }
+                        if !isExplore {
+                            Button("Delete", systemImage: "trash", role: .destructive) {
+                                requestDelete(pack)
+                            }
                         }
                     }
-                }
-                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    if !isExplore {
-                        Button("Delete", systemImage: "trash", role: .destructive) {
-                            requestDelete(pack)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        if !isExplore {
+                            Button("Delete", systemImage: "trash", role: .destructive) {
+                                requestDelete(pack)
+                            }
+                            .accessibilityIdentifier("pack_delete_button_\(pack.id)")
                         }
-                        .accessibilityIdentifier("pack_delete_button_\(pack.id)")
+                        if isExplore {
+                            duplicateButton(pack)
+                                .tint(.accentColor)
+                        }
                     }
-                }
-                .task {
-                    if pack.id == displayedPacks.last?.id, !isExplore {
-                        await viewModel.loadMore()
+                    .task {
+                        if pack.id == displayedPacks.last?.id, !isExplore {
+                            await viewModel.loadMore()
+                        }
                     }
-                }
+                    .onAppear {
+                        // Not `.task`: scrolling the row away would cancel the
+                        // page request it started.
+                        guard isExplore else { return }
+                        Task { await viewModel.loadMorePublicPacksIfNeeded(current: pack) }
+                    }
+            }
+            if isExplore && viewModel.isLoadingMorePublic {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .listRowSeparator(.hidden)
+                    .selectionDisabled()
+                    .accessibilityIdentifier("packs_public_loading_more")
+            }
         }
         .accessibilityIdentifier(isExplore ? "packs_public_list" : "packs_list")
         // Buttons must be bare `Button`s: applying a modifier such as
@@ -272,6 +338,40 @@ struct PacksListView: View {
         showingCreateSheet = true
     }
 
+    // MARK: - Duplicate
+
+    private func duplicateButton(_ pack: Pack) -> some View {
+        Button("Duplicate", systemImage: "plus.square.on.square") {
+            duplicateRequest = pack
+        }
+        .accessibilityIdentifier("pack_duplicate_button_\(pack.id)")
+    }
+
+    private func consumeDuplicatedPack() {
+        guard let id = appState.duplicatedPackId else { return }
+        appState.duplicatedPackId = nil
+        openDuplicatedPack(id, afterPop: true)
+    }
+
+    /// Lands on My Packs with the copy open. On compact iOS the copy is pushed;
+    /// `afterPop` waits out the pop of the pack it was copied from first, since
+    /// a push started mid-pop is dropped.
+    private func openDuplicatedPack(_ id: String, afterPop: Bool) {
+        isExplore = false
+        if isCompact {
+            if afterPop {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(450))
+                    openedCopyId = id
+                }
+            } else {
+                openedCopyId = id
+            }
+        } else {
+            selectedId = id
+        }
+    }
+
     // MARK: - Delete
 
     private func deletePack(_ pack: Pack) {
@@ -286,9 +386,9 @@ struct PacksListView: View {
 
     // MARK: - Public Packs
 
+    /// Loads Explore's first page for the search and category on screen.
     private func loadPublic() async {
-        isLoadingPublic = true
-        defer { isLoadingPublic = false }
+        viewModel.exploreQuery = exploreTaskKey.query
         await viewModel.loadPublicPacks()
     }
 }

@@ -173,6 +173,9 @@ export const testIds = Object.freeze({
     startPackingBtn: 'packs:start-packing',
     resetPackingBtn: 'packs:reset-packing',
     moreActionsBtn: 'pack-more-actions', // keep Maestro value
+    segmentedControl: 'packs:segmented-control',
+    exploreEmptyState: 'packs:explore-empty',
+    cardMenuBtn: (id: string | number) => `packs:card-menu-${id}`,
     packingOpenPackBtn: 'packs:packing-open-pack',
     listItem: (id: string | number) => `packs:list-item-${id}`,
     categoryChip: (category: string) => `packs:category-chip-${category}`,

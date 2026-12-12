@@ -34,7 +34,44 @@ final class PacksViewModel {
         self.service = service
         self.outbox = outbox ?? .shared
         self.publicPacks = Self.lastPublicPacks
+        self.fetchExplorePage = { [service] query, limit, offset in
+            try await service.explorePacks(
+                limit: limit, offset: offset, search: query.search, category: query.category
+            )
+        }
     }
+
+    // MARK: - Explore paging
+
+    /// What Explore is filtered by. Applied by the server across every public
+    /// pack, not just the pages already loaded.
+    struct ExploreQuery: Equatable, Sendable {
+        var search: String = ""
+        var category: PackCategory?
+
+        /// The query as the server sees it: surrounding whitespace is ignored.
+        var normalized: ExploreQuery {
+            ExploreQuery(search: search.trimmingCharacters(in: .whitespacesAndNewlines), category: category)
+        }
+    }
+
+    static let explorePageSize = 30
+
+    /// The filter Explore should show. `loadPublicPacks()` loads page one of it.
+    var exploreQuery = ExploreQuery()
+    /// The filter `publicPacks` was loaded with, or `nil` before any page has
+    /// arrived — lets a view tell whether a reload is needed.
+    private(set) var loadedExploreQuery: ExploreQuery?
+    private(set) var isLoadingPublic = false
+    private(set) var isLoadingMorePublic = false
+    private(set) var hasMorePublic = true
+    /// Server offset of the next page: rows received so far, tombstones included.
+    private var publicOffset = 0
+    /// Bumped by every first-page load, so a response for an older filter, or
+    /// a next page requested before the reset, is dropped rather than shown.
+    private var exploreGeneration = 0
+    /// One Explore page. Injectable so paging can be tested without a server.
+    var fetchExplorePage: @Sendable (ExploreQuery, Int, Int) async throws -> [Pack]
 
     var currentPage = 1
     var hasMore = true
@@ -62,6 +99,7 @@ final class PacksViewModel {
         packs.first { $0.id == id }
             ?? sharedPacks.first { $0.id == id }
             ?? publicPacks.first { $0.id == id }
+            ?? lookedUpPacks[id]
     }
 
     /// Fetches a pack someone shares with the user and keeps it for this
@@ -126,13 +164,120 @@ final class PacksViewModel {
         packs.first { $0.id == packId } ?? sharedPacks.first { $0.id == packId }
     }
 
-    /// Loads Explore's public packs. Keeps the last good list when offline.
+    /// Loads the first page of Explore for `exploreQuery`, replacing what is
+    /// shown. Keeps the last good list when offline.
     func loadPublicPacks() async {
+        exploreGeneration += 1
+        let generation = exploreGeneration
+        let query = exploreQuery.normalized
+        isLoadingPublic = true
+        isLoadingMorePublic = false
+        defer { if generation == exploreGeneration { isLoadingPublic = false } }
         do {
-            publicPacks = try await service.listPacks(page: 1, limit: 30, includePublic: true)
-                .activePacks
+            let page = try await fetchExplorePage(query, Self.explorePageSize, 0)
+            guard generation == exploreGeneration else { return }
+            publicPacks = Self.dedupedById(page.activePacks)
+            publicOffset = page.count
+            // Raw count, not the filtered one: a page holding tombstones is
+            // still a full page.
+            hasMorePublic = page.count == Self.explorePageSize
+            loadedExploreQuery = query
             Self.lastPublicPacks = publicPacks
         } catch {}
+    }
+
+    /// Appends the next Explore page once `current` — the row just shown — is
+    /// among the last few. Does nothing while another Explore load is running.
+    func loadMorePublicPacksIfNeeded(current pack: Pack) async {
+        let tail = publicPacks.suffix(5).map(\.id)
+        guard tail.contains(pack.id) else { return }
+        await loadMorePublicPacks()
+    }
+
+    func loadMorePublicPacks() async {
+        guard hasMorePublic, !isLoadingPublic, !isLoadingMorePublic,
+              let query = loadedExploreQuery else { return }
+        let generation = exploreGeneration
+        isLoadingMorePublic = true
+        defer { if generation == exploreGeneration { isLoadingMorePublic = false } }
+        do {
+            let page = try await fetchExplorePage(query, Self.explorePageSize, publicOffset)
+            guard generation == exploreGeneration else { return }
+            // Packs edited while paging move up the order, so a later page can
+            // repeat one already shown; ids must stay unique for `List`.
+            let known = Set(publicPacks.map(\.id))
+            publicPacks.append(contentsOf: Self.dedupedById(page.activePacks).filter { !known.contains($0.id) })
+            publicOffset += page.count
+            hasMorePublic = page.count == Self.explorePageSize
+            Self.lastPublicPacks = publicPacks
+        } catch {}
+    }
+
+    /// A pack opened by id that is neither the user's nor on a loaded Explore
+    /// page, e.g. a pack window restored for a pack deep in Explore.
+    private var lookedUpPacks: [String: Pack] = [:]
+
+    /// Fetches one pack by id so it can be shown without paging Explore to it.
+    func lookUpPack(_ id: String) async {
+        guard pack(withId: id) == nil,
+              let found = try? await service.getPack(id),
+              !found.deleted else { return }
+        lookedUpPacks[id] = found
+    }
+
+    private static func dedupedById(_ packs: [Pack]) -> [Pack] {
+        var seen = Set<String>()
+        return packs.filter { seen.insert($0.id).inserted }
+    }
+
+    /// Copies someone else's pack into My Packs and returns the copy, or `nil`
+    /// when the account changed while the request was in flight — the copy
+    /// belongs to the account that asked for it, not the one signed in now.
+    ///
+    /// Needs the server: the copy is made there, items included. `newId` is
+    /// reused across retries of the same tap so a request that landed but whose
+    /// response was lost replays the same copy rather than making another.
+    func duplicatePack(
+        _ sourceId: String,
+        newId: String,
+        context: ModelContext? = nil
+    ) async throws -> Pack? {
+        let owner = AccountScope.currentOwnerId
+        let copy = try await service.duplicatePack(sourceId, newId: newId)
+        return adoptDuplicatedPack(copy, requestedBy: owner, context: context) ? copy : nil
+    }
+
+    /// Ids of packs adopted by a duplicate, stamped with `adoptionGeneration`,
+    /// so a list refresh already in flight keeps copies made while it ran.
+    private var adoptedGenerations: [String: Int] = [:]
+    private var adoptionGeneration = 0
+
+    /// Puts a freshly duplicated pack at the top of My Packs. A replayed
+    /// duplicate returns a pack already in the list, so it replaces that entry
+    /// rather than appearing twice.
+    ///
+    /// Returns `false` and changes nothing when `owner` (the account that made
+    /// the request) is no longer the signed-in account.
+    @discardableResult
+    func adoptDuplicatedPack(
+        _ copy: Pack,
+        requestedBy owner: String?,
+        currentOwner: String? = AccountScope.currentOwnerId,
+        context: ModelContext? = nil
+    ) -> Bool {
+        guard owner == currentOwner else { return false }
+        packs.removeAll { $0.id == copy.id }
+        packs.insert(copy, at: 0)
+        adoptionGeneration += 1
+        adoptedGenerations[copy.id] = adoptionGeneration
+        upsertCachedPack(copy, context: context)
+        return true
+    }
+
+    /// Drops a pack from Explore, e.g. once it stops being public.
+    func removePublicPack(_ packId: String) {
+        publicPacks.removeAll { $0.id == packId }
+        Self.lastPublicPacks = publicPacks
     }
 
     func adoptExternalRevisions() {
@@ -195,8 +340,9 @@ final class PacksViewModel {
         }
 
         do {
+            let refreshStart = adoptionGeneration
             let fresh = try await service.listPacks(page: 1, limit: pageSize)
-            let active = fresh.activePacks
+            let active = mergingAdoptions(since: refreshStart, into: fresh.activePacks)
             packs = active
             PendingItemPhotos.prune(keeping: Set(active.flatMap { $0.items ?? [] }.compactMap(\.image)))
             currentPage = 1
@@ -217,6 +363,16 @@ final class PacksViewModel {
                 self.error = error.localizedDescription
             }
         }
+    }
+
+    /// Keeps duplicates adopted after a refresh started: the server's list was
+    /// read before they existed, so replacing `packs` outright would drop them.
+    func mergingAdoptions(since generation: Int, into fresh: [Pack]) -> [Pack] {
+        let freshIds = Set(fresh.map(\.id))
+        let late = packs.filter {
+            (adoptedGenerations[$0.id] ?? 0) > generation && !freshIds.contains($0.id)
+        }
+        return late + fresh
     }
 
     func loadMore() async {
@@ -246,12 +402,21 @@ final class PacksViewModel {
         publicPacks = []
         sharedPacks = []
         Self.lastPublicPacks = []
+        exploreGeneration += 1
+        exploreQuery = ExploreQuery()
+        loadedExploreQuery = nil
+        isLoadingPublic = false
+        isLoadingMorePublic = false
+        hasMorePublic = true
+        publicOffset = 0
+        lookedUpPacks = [:]
         isLoading = false
         isCacheLoaded = false
         error = nil
         searchText = ""
         currentPage = 1
         hasMore = true
+        adoptedGenerations = [:]
 
         if let context {
             // Only this account's rows; another account's stay dormant.
