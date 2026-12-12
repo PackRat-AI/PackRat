@@ -11,7 +11,7 @@ A user opens gap analysis from a pack. One screen holds the whole job: the trip 
 The trip context sits at the top of the screen as a row of chips, so it is visible and editable at every moment rather than asked for up front.
 
 - **Activity** starts as the pack's own category. Tapping it offers the full list of activities.
-- **Location** starts empty. Tapping it offers a place search or the user's current location, the same choice used everywhere else a place is picked. A location adds weather and terrain to the analysis; it is never required.
+- **Location** starts empty. Tapping it opens a place search with the user's current location at the top, the same search used everywhere else a place is picked. A location adds local weather to the analysis; it is never required, and the chip's ✕ removes it.
 - **Trip length** starts at an overnight. Tapping it offers day trip, overnight, a few nights or a week or more.
 
 Changing any chip after results are showing runs the analysis again for the new trip.
@@ -31,7 +31,7 @@ The missing gear follows in three sections, in order: **Essential**, **Recommend
 - a marker when the item is worn or consumable, so the pack's weights stay right once it is added
 - a checkbox
 
-When the catalog has no good match for a suggestion, the row still explains the gap, and offers a catalog search in place of a checkbox.
+When the catalog has no good match for a suggestion, the row still explains the gap, without a checkbox.
 
 When nothing is missing, the screen says the pack is ready for this trip and offers to close.
 
@@ -43,7 +43,7 @@ Tapping the rest of a row opens a sheet of other catalog matches for that gap, b
 
 ## Adding to the pack
 
-A button pinned to the bottom of the screen names exactly what it will do, such as "Add 3 items", and is disabled when nothing is ticked. Tapping it adds every ticked item to the pack in one go with its worn and consumable markings, closes gap analysis and returns to the pack, where a confirmation names how many items were added.
+A button pinned to the bottom of the screen names exactly what it will do, such as "Add 3 items", and is disabled when nothing is ticked. Tapping it adds every ticked item to the pack in one go with its worn and consumable markings, closes gap analysis and returns to the pack, where a confirmation names how many items were added and offers to undo the whole addition.
 
 ## When something goes wrong
 
@@ -55,6 +55,7 @@ If the analysis cannot be completed, the screen says so in a full sentence and o
 - Tick or untick any suggestion.
 - Swap any suggestion's catalog item for another match.
 - Add the selection in one action, or close without changing the pack.
+- Undo an addition from the confirmation.
 
 ## What this feature does not do
 

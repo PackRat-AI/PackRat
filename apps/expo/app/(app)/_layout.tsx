@@ -191,6 +191,7 @@ export default function AppLayout() {
           'gear-inventory/pick',
           'shopping-list/form',
           'catalog/add-to-pack/details',
+          'pack/[id]/gap-analysis',
         ].map((name) => (
           <Stack.Screen
             key={name}

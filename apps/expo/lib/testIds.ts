@@ -182,6 +182,30 @@ export const testIds = Object.freeze({
     publicToggle: 'packs:public-toggle',
   }),
 
+  // ── Gap analysis ──────────────────────────────────────────────────────────
+  gapAnalysis: Object.freeze({
+    screen: 'gap-analysis:screen',
+    close: 'gap-analysis:close',
+    activityChip: 'gap-analysis:activity-chip',
+    locationChip: 'gap-analysis:location-chip',
+    removeLocation: 'gap-analysis:remove-location',
+    tripLengthChip: 'gap-analysis:trip-length-chip',
+    option: (value: string) => `gap-analysis:option-${value}`,
+    runBtn: 'gap-analysis:run',
+    loading: 'gap-analysis:loading',
+    errorState: 'gap-analysis:error',
+    retryBtn: 'gap-analysis:retry',
+    emptyPackState: 'gap-analysis:empty-pack',
+    readyState: 'gap-analysis:ready',
+    doneBtn: 'gap-analysis:done',
+    summary: 'gap-analysis:summary',
+    section: (priority: string) => `gap-analysis:section-${priority}`,
+    row: (index: number) => `gap-analysis:row-${index}`,
+    rowCheckbox: (index: number) => `gap-analysis:row-checkbox-${index}`,
+    match: (id: number) => `gap-analysis:match-${id}`,
+    addBtn: 'gap-analysis:add',
+  }),
+
   // ── Shared packs ──────────────────────────────────────────────────────────
   app: Object.freeze({
     snackbar: 'app:snackbar',
