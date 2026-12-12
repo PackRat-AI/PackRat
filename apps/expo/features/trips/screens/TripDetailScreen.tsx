@@ -218,7 +218,7 @@ export function TripDetailScreen() {
                   >
                     <Text>{t('trips.viewPack')}</Text>
                   </Button>
-                  {pack.items.length > 0 && !tripIsFinished ? (
+                  {!tripIsFinished ? (
                     <Button
                       variant="secondary"
                       size="sm"

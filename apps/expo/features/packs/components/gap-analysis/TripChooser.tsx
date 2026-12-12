@@ -10,8 +10,8 @@ import { View } from 'react-native';
 
 /**
  * First step of gap analysis from a pack: the user's upcoming trips as an MD3 list, soonest first,
- * where tapping one runs the check against it straight away. Entering the details by hand is the
- * secondary row below the list, for a trip that isn't planned yet.
+ * where tapping one runs the check against it straight away. Entering the details by hand, for a
+ * trip that isn't planned yet, is the row above the list.
  */
 export function TripChooser({
   packName,
@@ -36,6 +36,17 @@ export function TripChooser({
         </Text>
       </View>
 
+      <View className="mt-2">
+        <ListRow
+          icon="pencil-outline"
+          title={t('gapAnalysis.enterDetails')}
+          supporting={t('gapAnalysis.enterDetailsBody')}
+          trailing={<Icon name="chevron-right" size={24} color={colors.grey2} />}
+          onPress={onEnterDetails}
+          testID={testIds.gapAnalysis.enterDetails}
+        />
+      </View>
+
       <SectionHeader title={t('gapAnalysis.yourTrips')} />
       {trips.map((trip) => (
         <ListRow
@@ -52,17 +63,6 @@ export function TripChooser({
           testID={testIds.gapAnalysis.tripOption(trip.id)}
         />
       ))}
-
-      <View className="mt-4">
-        <ListRow
-          icon="pencil-outline"
-          title={t('gapAnalysis.enterDetails')}
-          supporting={t('gapAnalysis.enterDetailsBody')}
-          trailing={<Icon name="chevron-right" size={24} color={colors.grey2} />}
-          onPress={onEnterDetails}
-          testID={testIds.gapAnalysis.enterDetails}
-        />
-      </View>
     </View>
   );
 }

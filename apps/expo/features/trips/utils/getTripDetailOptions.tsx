@@ -33,13 +33,13 @@ export function getTripDetailOptions(id: string) {
       const safetyActive = use$(() => Boolean(safetyStore.active.get()[id]));
       const packs = useDetailedPacks();
       const pack = trip?.packId ? packs.find((p) => p.id === trip.packId) : undefined;
-      const canFindMissingGear = Boolean(
-        trip && pack && pack.items.length > 0 && !isTripFinished(trip),
-      );
+      const canFindMissingGear = Boolean(trip && !isTripFinished(trip));
 
       const findMissingGear = () => {
-        if (!pack) return;
-        if (isAuthed.peek()) {
+        // Without a pack the dialog opens on an empty state that says so, as an empty pack's does.
+        if (!pack) {
+          router.push({ pathname: '/trip/[id]/gap-analysis', params: { id } });
+        } else if (isAuthed.peek()) {
           router.push({ pathname: '/pack/[id]/gap-analysis', params: { id: pack.id, tripId: id } });
         } else {
           router.push({

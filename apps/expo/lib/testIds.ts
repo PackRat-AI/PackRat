@@ -199,6 +199,7 @@ export const testIds = Object.freeze({
     errorState: 'gap-analysis:error',
     retryBtn: 'gap-analysis:retry',
     emptyPackState: 'gap-analysis:empty-pack',
+    noPackState: 'gap-analysis:no-pack',
     readyState: 'gap-analysis:ready',
     doneBtn: 'gap-analysis:done',
     summary: 'gap-analysis:summary',

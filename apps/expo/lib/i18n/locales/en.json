@@ -3295,6 +3295,8 @@
     "checking": "Checking your pack against this trip…",
     "emptyPackTitle": "This pack has no gear yet",
     "emptyPackBody": "Add a few items to the pack, then come back to see what's missing.",
+    "noPackTitle": "This trip has no pack yet",
+    "noPackBody": "Link a pack to the trip, then come back to see what's missing.",
     "errorTitle": "Couldn't check your pack",
     "errorBody": "Check your connection and try again.",
     "tryAgain": "Try again",

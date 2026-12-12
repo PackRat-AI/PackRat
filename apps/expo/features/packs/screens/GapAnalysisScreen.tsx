@@ -61,9 +61,9 @@ function contextFromTrip({ source, base }: { source: Trip; base: TripContext }):
 type Step = 'choose' | 'details' | 'results';
 
 /**
- * Gap analysis as an MD3 full-screen dialog, trip first. From a pack it opens on the user's
- * upcoming trips, where one tap runs the check, with entering the details by hand as the secondary
- * path. From a trip it skips straight to the results, since the trip already says everything the
+ * Gap analysis as an MD3 full-screen dialog, trip first. From a pack it opens on a choice: enter
+ * the trip's details by hand, or tap one of the user's upcoming trips to run the check straight
+ * away. From a trip it skips straight to the results, since the trip already says everything the
  * check needs. Results summarise the trip at the top with an Edit back to the trip step; rows are
  * ticked as a whole and added in one action.
  */
