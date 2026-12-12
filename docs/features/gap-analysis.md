@@ -4,11 +4,11 @@ Finds the gear a pack is missing for a specific trip and lets the user add the r
 
 ## The model in one paragraph
 
-A user opens gap analysis from a pack and it works in two steps, the way trip-planning apps do. First comes the trip: activity, place and length on one short screen, already filled in from the pack, so the check is one tap away. Then come the results, which read like a shopping list someone knowledgeable wrote for you: a short verdict, then the missing gear grouped by how much it matters, each suggestion paired with a real item from the gear catalog. The essentials arrive already ticked, everything else is one tap away, and a single button adds the selection to the pack. The trip stays summarised at the top of the results, with Edit to go back and change it.
+Gap analysis is trip first. Opened from a pack, it starts by asking which trip the pack is for: the user's upcoming trips are the main choice, and tapping one runs the check straight away, since a planned trip already knows its activity, place and dates. Entering the details by hand is the secondary path, for a trip that isn't planned yet: activity, place and length on one short screen, already filled in from the pack. Opened from a trip, it skips the question and goes straight to the results. Then come the results, which read like a shopping list someone knowledgeable wrote for you: a short verdict, then the missing gear grouped by how much it matters, each suggestion paired with a real item from the gear catalog. The essentials arrive already ticked, everything else is one tap away, and a single button adds the selection to the pack. The trip stays summarised at the top of the results, with Edit to go back and change it.
 
 ## Describing the trip
 
-The trip screen asks three things, all answered in advance. When the user has upcoming trips, it first offers to pick one: a planned trip already knows its activity, place and dates, so choosing it fills in the rest. Opening gap analysis from a trip's pack card starts with that trip chosen.
+The details screen asks three things, all answered in advance. With no upcoming trips, gap analysis opens on it directly. A trip offers Find missing gear in its ⋮ menu and on its pack card while the trip is still ahead.
 
 - **Activity** starts as the trip's activity, or else the one the pack's category implies, and is picked from a set of chips.
 - **Location** starts empty. Tapping it opens a place search with the user's current location at the top, the same search used everywhere else a place is picked. A place lets the check account for local weather; it is never required, and the ✕ in the field removes it.
@@ -40,7 +40,7 @@ When nothing is missing, the screen says the pack is ready for this trip and off
 
 Essential items start ticked; Recommended and Optional start unticked. Tapping anywhere on a row ticks or unticks it. A ticked row looks like any other row apart from its checkbox.
 
-When the catalog has more than one match for a gap, the row has a **Choose another** button. It opens a sheet of the other matches, best first, with photo, brand, weight and price where known. Picking one replaces the row's item and ticks it.
+When the catalog has more than one match for a gap, the row has a **Swap** button. It opens a sheet of the other matches, best first, with photo, brand, weight and price where known. Picking one replaces the row's item and ticks it.
 
 ## Adding to the pack
 

@@ -24,12 +24,6 @@ function Heading({ title }: { title: string }) {
   );
 }
 
-/**
- * Step one of gap analysis, the trip-setup screen PackPoint and similar packing apps open with: an
- * optional planned trip that fills in the rest, activity and trip length as MD3 filter chips (the
- * control the pack and trip forms use), and an optional place. Everything starts filled in, so the
- * check is one tap away.
- */
 /** A field-like row: an icon, a value or placeholder, and an ✕ that clears it once set. */
 function PickerField({
   icon,
@@ -123,12 +117,13 @@ function ChipGroup<T extends string>({
   );
 }
 
+/**
+ * Trip details entered by hand, for a trip the user hasn't planned: activity and trip length as MD3
+ * filter chips (the control the pack and trip forms use) and an optional place. Everything starts
+ * filled in, so the check is one tap away.
+ */
 export function TripDetailsForm({
   packName,
-  tripName,
-  canPickTrip,
-  onTripPress,
-  onTripClear,
   activity,
   destination,
   tripLength,
@@ -138,11 +133,6 @@ export function TripDetailsForm({
   onTripLengthChange,
 }: {
   packName: string;
-  /** The planned trip the details came from, if the user picked one. */
-  tripName: string | null;
-  canPickTrip: boolean;
-  onTripPress: () => void;
-  onTripClear: () => void;
   activity: GapActivity;
   destination: string | null;
   tripLength: TripLength;
@@ -158,25 +148,6 @@ export function TripDetailsForm({
       <Text variant="body" className="px-1 text-muted-foreground">
         {t('gapAnalysis.setupBody', { pack: packName })}
       </Text>
-
-      {canPickTrip ? (
-        <View className="gap-3">
-          <Heading title={t('gapAnalysis.trip')} />
-          <PickerField
-            icon="map-legend"
-            value={tripName}
-            placeholder={t('gapAnalysis.chooseTrip')}
-            onPress={onTripPress}
-            onClear={onTripClear}
-            clearLabel={t('gapAnalysis.clearTrip')}
-            testID={testIds.gapAnalysis.tripField}
-            clearTestID={testIds.gapAnalysis.clearTrip}
-          />
-          <Text variant="footnote" className="px-1 text-muted-foreground">
-            {t('gapAnalysis.tripHint')}
-          </Text>
-        </View>
-      ) : null}
 
       <View className="gap-3">
         <Heading title={t('gapAnalysis.activity')} />

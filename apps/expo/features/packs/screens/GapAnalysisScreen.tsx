@@ -19,7 +19,7 @@ import { useCurrentPlaceName } from 'expo-app/lib/hooks/useCurrentPlaceName';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { type ReactNode, useCallback, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GapAnalysisSkeleton } from '../components/gap-analysis/GapAnalysisSkeleton';
@@ -27,8 +27,8 @@ import { GapInfoSheet } from '../components/gap-analysis/GapInfoSheet';
 import { GapMatchSheet } from '../components/gap-analysis/GapMatchSheet';
 import { GapRow } from '../components/gap-analysis/GapRow';
 import { ACTIVITY_LABEL_KEYS } from '../components/gap-analysis/labels';
+import { TripChooser } from '../components/gap-analysis/TripChooser';
 import { TripDetailsForm } from '../components/gap-analysis/TripDetailsForm';
-import { TripPickerSheet } from '../components/gap-analysis/TripPickerSheet';
 import { useGapCatalogMatches, usePackDetailsFromStore, usePackGapAnalysis } from '../hooks';
 import {
   activityForPack,
@@ -58,11 +58,14 @@ function contextFromTrip({ source, base }: { source: Trip; base: TripContext }):
   };
 }
 
+type Step = 'choose' | 'details' | 'results';
+
 /**
- * Gap analysis as an MD3 full-screen dialog in two steps, the shape PackPoint and travel search
- * apps use: first the trip (prefilled, one tap to run), then the missing gear with the trip
- * summarised at the top and an Edit that goes back to it. Rows are ticked as a whole and added in
- * one action.
+ * Gap analysis as an MD3 full-screen dialog, trip first. From a pack it opens on the user's
+ * upcoming trips, where one tap runs the check, with entering the details by hand as the secondary
+ * path. From a trip it skips straight to the results, since the trip already says everything the
+ * check needs. Results summarise the trip at the top with an Edit back to the trip step; rows are
+ * ticked as a whole and added in one action.
  */
 export function GapAnalysisScreen() {
   const { t } = useTranslation();
@@ -76,19 +79,22 @@ export function GapAnalysisScreen() {
   const trips = useTrips();
   const upcomingTrips = useMemo(() => splitTripsByTiming({ trips }).upcoming, [trips]);
 
-  const [step, setStep] = useState<'trip' | 'results'>('trip');
-  const [plannedTrip, setPlannedTrip] = useState<Trip | null>(
+  const openedFromTrip = useMemo(
     () => trips.find((item) => item.id === params.tripId) ?? null,
+    [trips, params.tripId],
   );
+  /** Where Edit and back from the results return to. */
+  const inputStep: Exclude<Step, 'results'> = upcomingTrips.length > 0 ? 'choose' : 'details';
+  const [step, setStep] = useState<Step>(() => (openedFromTrip ? 'results' : inputStep));
+  const [plannedTrip, setPlannedTrip] = useState<Trip | null>(openedFromTrip);
   const [trip, setTrip] = useState<TripContext>(() => {
     const base: TripContext = {
       activity: activityForPack(pack?.category),
       destination: null,
       tripLength: DEFAULT_TRIP_LENGTH,
     };
-    return plannedTrip ? contextFromTrip({ source: plannedTrip, base }) : base;
+    return openedFromTrip ? contextFromTrip({ source: openedFromTrip, base }) : base;
   });
-  const tripSheetRef = useSheetRef();
   const infoSheetRef = useSheetRef();
   const [infoIndex, setInfoIndex] = useState<number | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -108,16 +114,23 @@ export function GapAnalysisScreen() {
 
   const hasItems = (pack?.items?.length ?? 0) > 0;
 
-  // Back from the results returns to the trip, as the Edit button does.
+  // Back steps through the dialog as Edit does: results to the trip step, details to the trip
+  // list. Opened from a trip, back from the results closes, since that is where it started.
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        if (step !== 'results') return false;
-        setStep('trip');
-        return true;
+        if (step === 'results' && !openedFromTrip) {
+          setStep(inputStep);
+          return true;
+        }
+        if (step === 'details' && upcomingTrips.length > 0) {
+          setStep('choose');
+          return true;
+        }
+        return false;
       });
       return () => sub.remove();
-    }, [step]),
+    }, [step, openedFromTrip, inputStep, upcomingTrips.length]),
   );
 
   const matchesFor = (index: number): CatalogItem[] => matchResults[index]?.data?.items ?? [];
@@ -126,7 +139,7 @@ export function GapAnalysisScreen() {
 
   const toAdd = [...selected].filter((index) => matchFor(index)).sort((a, b) => a - b);
 
-  const run = () => {
+  const run = (context: TripContext = trip, source: Trip | null = plannedTrip) => {
     setStep('results');
     setSelected(new Set());
     setChosen({});
@@ -135,17 +148,17 @@ export function GapAnalysisScreen() {
       category: 'gapAnalysis',
       message: 'Check pack against trip',
       level: 'info',
-      data: { packId, activity: trip.activity, tripLength: trip.tripLength },
+      data: { packId, activity: context.activity, tripLength: context.tripLength },
     });
     analysis.mutate(
       {
         packId,
         context: {
-          destination: trip.destination ?? undefined,
-          tripType: trip.activity,
-          duration: TRIP_LENGTH_DAYS[trip.tripLength],
-          startDate: plannedTrip?.startDate?.slice(0, 10) ?? todayIsoDate(),
-          endDate: plannedTrip?.endDate?.slice(0, 10),
+          destination: context.destination ?? undefined,
+          tripType: context.activity,
+          duration: TRIP_LENGTH_DAYS[context.tripLength],
+          startDate: source?.startDate?.slice(0, 10) ?? todayIsoDate(),
+          endDate: source?.endDate?.slice(0, 10),
         },
       },
       { onSuccess: (data) => setSelected(initiallySelected(data.gaps)) },
@@ -174,10 +187,24 @@ export function GapAnalysisScreen() {
     sheetRef.current?.dismiss();
   };
 
+  // Opened from a trip, the check runs as soon as the screen opens.
+  const hasAutoRun = useRef(false);
+  useEffect(() => {
+    if (hasAutoRun.current || !openedFromTrip || !hasItems) return;
+    hasAutoRun.current = true;
+    run();
+  });
+
   const pickTrip = (picked: Trip) => {
+    const context = contextFromTrip({ source: picked, base: trip });
     setPlannedTrip(picked);
-    setTrip((prev) => contextFromTrip({ source: picked, base: prev }));
-    tripSheetRef.current?.dismiss();
+    setTrip(context);
+    run(context, picked);
+  };
+
+  const enterDetails = () => {
+    setPlannedTrip(null);
+    setStep('details');
   };
 
   const openInfo = (index: number) => {
@@ -278,7 +305,7 @@ export function GapAnalysisScreen() {
             title={t('gapAnalysis.errorTitle')}
             body={t('gapAnalysis.errorBody')}
             action={
-              <Button variant="filled" onPress={run} testID={testIds.gapAnalysis.retryBtn}>
+              <Button variant="filled" onPress={() => run()} testID={testIds.gapAnalysis.retryBtn}>
                 <Icon name="refresh" size={18} color={colors.primaryForeground} />
                 <Text>{t('gapAnalysis.tryAgain')}</Text>
               </Button>
@@ -335,7 +362,7 @@ export function GapAnalysisScreen() {
                 hasAlternatives={matchesFor(index).length > 1}
                 selected={selected.has(index) && Boolean(matchFor(index))}
                 onToggle={() => toggle(index)}
-                onChooseAnother={() => openMatches(index)}
+                onSwap={() => openMatches(index)}
                 onInfo={() => openInfo(index)}
               />
             ))}
@@ -371,15 +398,23 @@ export function GapAnalysisScreen() {
             body={t('gapAnalysis.emptyPackBody')}
           />
         </View>
-      ) : step === 'trip' ? (
+      ) : step === 'choose' ? (
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+        >
+          <TripChooser
+            packName={pack?.name ?? ''}
+            trips={upcomingTrips}
+            onPick={pickTrip}
+            onEnterDetails={enterDetails}
+          />
+        </ScrollView>
+      ) : step === 'details' ? (
         <>
           <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 24 }}>
             <TripDetailsForm
               packName={pack?.name ?? ''}
-              tripName={plannedTrip?.name ?? null}
-              canPickTrip={upcomingTrips.length > 0}
-              onTripPress={() => tripSheetRef.current?.present()}
-              onTripClear={() => setPlannedTrip(null)}
               activity={trip.activity}
               destination={trip.destination}
               tripLength={trip.tripLength}
@@ -390,7 +425,7 @@ export function GapAnalysisScreen() {
             />
           </ScrollView>
           {bottomBar(
-            <Button variant="filled" onPress={run} testID={testIds.gapAnalysis.runBtn}>
+            <Button variant="filled" onPress={() => run()} testID={testIds.gapAnalysis.runBtn}>
               <Icon name="creation" size={18} color={colors.primaryForeground} />
               <Text>{t('gapAnalysis.run')}</Text>
             </Button>,
@@ -408,7 +443,7 @@ export function GapAnalysisScreen() {
             </Text>
             <Button
               variant="text"
-              onPress={() => setStep('trip')}
+              onPress={() => setStep(inputStep)}
               disabled={analysis.isPending || isAdding}
               testID={testIds.gapAnalysis.editTripBtn}
             >
@@ -462,7 +497,6 @@ export function GapAnalysisScreen() {
         onPlaceSelected={selectPlace}
         onCurrentLocationPress={() => void pickCurrentPlace()}
       />
-      <TripPickerSheet ref={tripSheetRef} trips={upcomingTrips} onPick={pickTrip} />
       <GapInfoSheet ref={infoSheetRef} gap={infoIndex !== null ? gaps[infoIndex] : undefined} />
       <GapMatchSheet
         ref={sheetRef}

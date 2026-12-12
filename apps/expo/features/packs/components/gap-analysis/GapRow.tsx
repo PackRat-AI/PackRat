@@ -10,6 +10,7 @@ import { convertToGrams } from 'expo-app/features/packs/utils/convertToGrams';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import type { GapAnalysisItem } from '../../hooks/usePackGapAnalysis';
 
@@ -27,15 +28,28 @@ export function useMatchDetails() {
       .join(' · ');
 }
 
+/**
+ * The product photo, or the gear icon tile when there is none or it fails to load, so a swapped-in
+ * product without a usable photo keeps the same rounded tile.
+ */
 export function MatchTile({ item, size = 56 }: { item: CatalogItem | undefined; size?: number }) {
-  const image = item?.images?.[0];
+  const image = item?.images?.find(Boolean);
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const showImage = Boolean(image) && image !== failedImage;
   return (
     <LeadingTile
       icon="bag-personal-outline"
       size={size}
       renderImage={
-        image
-          ? (style) => <CatalogItemImage imageUrl={image} style={style} resizeMode="cover" />
+        showImage && image
+          ? (style) => (
+              <CatalogItemImage
+                imageUrl={image}
+                style={style}
+                resizeMode="cover"
+                onError={() => setFailedImage(image)}
+              />
+            )
           : undefined
       }
     />
@@ -44,7 +58,7 @@ export function MatchTile({ item, size = 56 }: { item: CatalogItem | undefined; 
 
 /**
  * One missing-gear suggestion as an MD3 list item whose primary action is its checkbox: tapping
- * anywhere on the row ticks it. Why it matters sits behind an info button and picking a different
+ * anywhere on the row ticks it. Why it matters sits behind an info button and swapping in a different
  * product is a labelled text button, both separate targets; a ticked row keeps its surface and
  * only the checkbox shows the state.
  */
@@ -56,7 +70,7 @@ export function GapRow({
   hasAlternatives,
   selected,
   onToggle,
-  onChooseAnother,
+  onSwap,
   onInfo,
 }: {
   index: number;
@@ -66,7 +80,7 @@ export function GapRow({
   hasAlternatives: boolean;
   selected: boolean;
   onToggle: () => void;
-  onChooseAnother: () => void;
+  onSwap: () => void;
   onInfo: () => void;
 }) {
   const { t } = useTranslation();
@@ -117,12 +131,8 @@ export function GapRow({
         )}
         {match && hasAlternatives ? (
           <View className="-ml-3 mt-1 flex-row">
-            <Button
-              variant="text"
-              onPress={onChooseAnother}
-              testID={testIds.gapAnalysis.chooseAnother(index)}
-            >
-              <Text>{t('gapAnalysis.chooseAnother')}</Text>
+            <Button variant="text" onPress={onSwap} testID={testIds.gapAnalysis.swap(index)}>
+              <Text>{t('gapAnalysis.swap')}</Text>
             </Button>
           </View>
         ) : null}

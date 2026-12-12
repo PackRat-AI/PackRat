@@ -3323,12 +3323,12 @@
     "setupBody": "Tell us about the trip, and we'll check {{pack}} for anything it's missing.",
     "locationHint": "Adding a place lets the check account for its weather.",
     "editTrip": "Edit",
-    "chooseAnother": "Choose another",
-    "trip": "Trip",
-    "chooseTrip": "Choose one of your trips",
-    "clearTrip": "Clear trip",
-    "tripHint": "Picking a trip fills in its activity, place and length.",
-    "tripSheetBody": "Its activity, place and dates fill in the details.",
+    "swap": "Swap",
+    "tripStepTitle": "Which trip is this pack for?",
+    "tripStepBody": "We'll check {{pack}} against the trip's activity, place and dates.",
+    "yourTrips": "Your trips",
+    "enterDetails": "Enter trip details",
+    "enterDetailsBody": "Use this for a trip you haven't planned yet.",
     "whyItMatters": "Why it matters",
     "whyItMattersFor": "Why {{name}} matters"
   }
