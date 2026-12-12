@@ -18,6 +18,8 @@ struct PackItemRow: View {
     /// False for someone else's pack: the row opens the item's details but
     /// offers no edit, delete or drag.
     var isEditable = true
+    /// "Added by …" under the item in a shared pack; nil elsewhere.
+    var addedBy: String? = nil
 
     struct PackingRowState {
         let isPacked: Bool
@@ -148,6 +150,12 @@ struct PackItemRow: View {
                             .font(.caption)
                             .foregroundStyle(.purple)
                     }
+                }
+
+                if let addedBy {
+                    Text(addedBy)
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
                 }
             }
 

@@ -143,6 +143,9 @@ struct PackItemMutationPayload: Codable, Sendable {
     var clearsImage: Bool?
     /// Whose R2 namespace a photo still on the device uploads into.
     var photoOwnerId: String?
+    /// Store the uploaded photo as a full URL — set for items in a pack shared
+    /// with the user. See `PackItemPhotoUpload.resolve`.
+    var photoAsURL: Bool? = nil
 
     init(
         name: String,
