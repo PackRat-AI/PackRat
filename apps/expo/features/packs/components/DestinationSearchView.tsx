@@ -1,6 +1,6 @@
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
-import { EmptyState, ListRow } from 'expo-app/components/md3';
+import { EmptyState, ListRow, SectionHeader } from 'expo-app/components/md3';
 import { usePlaceSearch } from 'expo-app/features/packs/hooks/usePlaceSearch';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
@@ -17,12 +17,39 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+/** Selectors for the view's controls, so each screen that hosts it keeps its own. */
+export interface DestinationSearchTestIds {
+  searchInput: string;
+  searchClose: string;
+  searchClear: string;
+  currentLocation: string;
+  place: (id: string) => string;
+  savedPlace?: (id: string) => string;
+  remove?: string;
+}
+
+/** A place the user already keeps, offered for a one-tap pick before they type. */
+export interface SavedPlace {
+  id: string;
+  name: string;
+  supporting?: string | null;
+}
+
 interface DestinationSearchViewProps {
   visible: boolean;
   isLocating: boolean;
   onClose: () => void;
   onPlaceSelected: (address: string) => void;
   onCurrentLocationPress: () => void;
+  /** Listed under their own header while the query is empty; hidden when there are none. */
+  savedPlaces?: {
+    title: string;
+    places: readonly SavedPlace[];
+    onSelect: (place: SavedPlace) => void;
+  };
+  /** A destructive row that clears the current choice, shown while the query is empty. */
+  removeAction?: { label: string; onPress: () => void };
+  testIDs?: DestinationSearchTestIds;
 }
 
 /**
@@ -36,6 +63,9 @@ export function DestinationSearchView({
   onClose,
   onPlaceSelected,
   onCurrentLocationPress,
+  savedPlaces,
+  removeAction,
+  testIDs = testIds.seasonSuggestions,
 }: DestinationSearchViewProps) {
   const { colors } = useColorScheme();
   const { t } = useTranslation();
@@ -54,6 +84,7 @@ export function DestinationSearchView({
   };
 
   const showEmpty = isActive && !isSearching && results.length === 0;
+  const visibleSavedPlaces = !isActive && savedPlaces?.places.length ? savedPlaces : null;
 
   return (
     <Modal
@@ -72,7 +103,7 @@ export function DestinationSearchView({
               style={styles.iconButton}
               accessibilityRole="button"
               accessibilityLabel={t('seasons.closeSearch')}
-              testID={testIds.seasonSuggestions.searchClose}
+              testID={testIDs.searchClose}
               android_ripple={{ color: colors.grey5, borderless: true, radius: 20 }}
             >
               <Icon name="arrow-left" size={24} color={colors.foreground} />
@@ -86,7 +117,7 @@ export function DestinationSearchView({
               returnKeyType="search"
               autoCorrect={false}
               style={[styles.input, { color: colors.foreground }]}
-              testID={testIds.seasonSuggestions.searchInput}
+              testID={testIDs.searchInput}
             />
             {isSearching ? (
               <View style={styles.iconButton}>
@@ -99,7 +130,7 @@ export function DestinationSearchView({
                 style={styles.iconButton}
                 accessibilityRole="button"
                 accessibilityLabel={t('seasons.clearSearch')}
-                testID={testIds.seasonSuggestions.searchClear}
+                testID={testIDs.searchClear}
                 android_ripple={{ color: colors.grey5, borderless: true, radius: 20 }}
               >
                 <Icon name="close" size={24} color={colors.grey2} />
@@ -115,19 +146,51 @@ export function DestinationSearchView({
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
           ListHeaderComponent={
-            <ListRow
-              icon="crosshairs-gps"
-              tone="primary"
-              title={
-                isLocating ? t('seasons.findingYourLocation') : t('seasons.yourCurrentLocation')
-              }
-              trailing={
-                isLocating ? <ActivityIndicator size="small" color={colors.primary} /> : null
-              }
-              onPress={onCurrentLocationPress}
-              disabled={isLocating}
-              testID={testIds.seasonSuggestions.currentLocation}
-            />
+            <>
+              <ListRow
+                icon="crosshairs-gps"
+                tone="primary"
+                title={
+                  isLocating ? t('seasons.findingYourLocation') : t('seasons.yourCurrentLocation')
+                }
+                trailing={
+                  isLocating ? <ActivityIndicator size="small" color={colors.primary} /> : null
+                }
+                onPress={onCurrentLocationPress}
+                disabled={isLocating}
+                testID={testIDs.currentLocation}
+              />
+              {visibleSavedPlaces ? (
+                <>
+                  <SectionHeader title={visibleSavedPlaces.title} />
+                  {visibleSavedPlaces.places.map((place) => (
+                    <ListRow
+                      key={place.id}
+                      icon="map-marker-outline"
+                      title={place.name}
+                      supporting={place.supporting}
+                      onPress={() => {
+                        setQuery('');
+                        visibleSavedPlaces.onSelect(place);
+                      }}
+                      testID={testIDs.savedPlace?.(place.id)}
+                    />
+                  ))}
+                </>
+              ) : null}
+              {removeAction && !isActive ? (
+                <ListRow
+                  icon="map-marker-remove-outline"
+                  tone="error"
+                  title={removeAction.label}
+                  onPress={() => {
+                    setQuery('');
+                    removeAction.onPress();
+                  }}
+                  testID={testIDs.remove}
+                />
+              ) : null}
+            </>
           }
           renderItem={({ item }) => (
             <ListRow
@@ -135,7 +198,7 @@ export function DestinationSearchView({
               title={item.name}
               supporting={item.region || null}
               onPress={() => select(item.address)}
-              testID={testIds.seasonSuggestions.place(item.id)}
+              testID={testIDs.place(item.id)}
             />
           )}
           ListEmptyComponent={
