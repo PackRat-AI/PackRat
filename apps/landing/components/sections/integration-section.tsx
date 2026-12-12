@@ -61,7 +61,6 @@ export default function IntegrationSection() {
             );
           })}
         </div>
-
       </div>
     </section>
   );
