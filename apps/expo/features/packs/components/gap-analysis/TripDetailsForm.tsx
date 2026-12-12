@@ -182,7 +182,7 @@ export function TripDetailsForm({
         <ChipGroup
           options={TRIP_LENGTHS}
           value={tripLength}
-          label={(value) => t(`gapAnalysis.tripLengths.${value}`)}
+          label={(value: TripLength) => t(`gapAnalysis.tripLengths.${value}`)}
           onChange={onTripLengthChange}
           testID={testIds.gapAnalysis.tripLength}
         />
