@@ -18,6 +18,10 @@ final class SharedPacksStore {
     /// Invites answered on this device. A list fetched while the answer was
     /// still on its way would otherwise bring them back.
     private var answeredInviteIds: Set<String> = []
+    /// When each pack was last opened here, as a running count, so a list
+    /// that left before the open can't bring back its unseen dot.
+    private var viewCount = 0
+    private var lastViewed: [String: Int] = [:]
 
     private let service: SharedPacksService
     private var loadedOwner: String?
@@ -44,6 +48,7 @@ final class SharedPacksStore {
         lists = [:]
         invites = nil
         answeredInviteIds = []
+        lastViewed = [:]
         listErrors = [:]
         members = [:]
     }
@@ -53,17 +58,29 @@ final class SharedPacksStore {
     func load(_ scope: SharedPacksScope) async {
         scopeToCurrentAccount()
         guard Self.isAvailable else { return }
+        let owner = loadedOwner
+        let startedAt = viewCount
         loadingScopes.insert(scope)
         defer { loadingScopes.remove(scope) }
         do {
-            lists[scope] = try await service.list(scope: scope)
+            let cards = try await service.list(scope: scope)
+            guard isCurrentAccount(owner) else { return }
+            lists[scope] = cards.map { card in
+                (lastViewed[card.id] ?? 0) > startedAt ? card.markedSeen() : card
+            }
             listErrors[scope] = nil
         } catch {
             // Leaving the screen mid-load cancels it; that is not a failure to show.
             if Self.isCancellation(error) { return }
+            guard isCurrentAccount(owner) else { return }
             log.error("load \(scope.rawValue, privacy: .public) failed: \(String(describing: error), privacy: .public)")
             if lists[scope] == nil { listErrors[scope] = error.localizedDescription }
         }
+    }
+
+    /// False once a different account signed in while a request was out.
+    private func isCurrentAccount(_ owner: String?) -> Bool {
+        owner == loadedOwner && owner == AccountScope.currentOwnerId
     }
 
     static func isCancellation(_ error: Error) -> Bool {
@@ -76,8 +93,11 @@ final class SharedPacksStore {
     func loadInvites() async {
         scopeToCurrentAccount()
         guard Self.isAvailable else { return }
+        let owner = loadedOwner
         do {
-            invites = try await service.myInvites().filter { !answeredInviteIds.contains($0.id) }
+            let fresh = try await service.myInvites()
+            guard isCurrentAccount(owner) else { return }
+            invites = fresh.filter { !answeredInviteIds.contains($0.id) }
         } catch {}
     }
 
@@ -122,6 +142,8 @@ final class SharedPacksStore {
 
     /// Clears a pack's unseen-changes dot when it is opened.
     func markViewed(_ packId: String) {
+        viewCount += 1
+        lastViewed[packId] = viewCount
         for scope in SharedPacksScope.allCases {
             // Copy out and write back whole: reading `lists` inside its own
             // in-place mutation is an exclusivity violation that aborts.
@@ -139,8 +161,9 @@ final class SharedPacksStore {
     @discardableResult
     func loadMembers(of packId: String) async throws -> PackMembers {
         scopeToCurrentAccount()
+        let owner = loadedOwner
         let fresh = try await service.members(of: packId)
-        members[packId] = fresh
+        if isCurrentAccount(owner) { members[packId] = fresh }
         return fresh
     }
 
@@ -229,7 +252,13 @@ final class SharedPacksStore {
         do {
             try await send()
         } catch {
-            members[packId] = previous
+            // Another change to this pack may have landed meanwhile; reload
+            // rather than restore a snapshot that would undo it.
+            if let fresh = try? await service.members(of: packId) {
+                members[packId] = fresh
+            } else {
+                members[packId] = previous
+            }
             throw error
         }
     }
