@@ -1,13 +1,13 @@
 import type { GapActivity } from '../../utils/gapAnalysis';
 
-/** i18n key of each activity's label, shared with the pack form's categories. */
+/** i18n key of each activity's label, the same names trips and Trip Stats use. */
 export const ACTIVITY_LABEL_KEYS = Object.freeze({
-  hiking: 'packs.categories.hiking',
-  backpacking: 'packs.categories.backpacking',
-  camping: 'packs.categories.camping',
-  climbing: 'packs.categories.climbing',
-  winter: 'packs.categories.winter',
-  skiing: 'packs.categories.skiing',
-  'water sports': 'packs.categories.waterSports',
-  desert: 'packs.categories.desert',
+  hiking: 'tripStats.activities.names.hiking',
+  backpacking: 'tripStats.activities.names.backpacking',
+  camping: 'tripStats.activities.names.camping',
+  climbing: 'tripStats.activities.names.climbing',
+  mountaineering: 'tripStats.activities.names.mountaineering',
+  paddling: 'tripStats.activities.names.paddling',
+  skiing: 'tripStats.activities.names.skiing',
+  biking: 'tripStats.activities.names.biking',
 } as const satisfies Record<GapActivity, string>);

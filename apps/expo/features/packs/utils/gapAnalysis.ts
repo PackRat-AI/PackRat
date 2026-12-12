@@ -5,6 +5,7 @@
  */
 
 import type { PackCategory } from '@packrat/constants';
+import type { TripActivity } from '@packrat/schemas/trips';
 
 export type GapPriority = 'must-have' | 'nice-to-have' | 'optional';
 
@@ -13,17 +14,17 @@ export interface GapLike {
   priority?: GapPriority;
 }
 
-/** Activities a trip can be. "custom" is a pack category, not a kind of trip, so it is left out. */
+/** Activities a trip can be checked for: the trip activities, less "other". */
 export const GAP_ACTIVITIES = Object.freeze([
   'hiking',
   'backpacking',
   'camping',
   'climbing',
-  'winter',
+  'mountaineering',
+  'paddling',
   'skiing',
-  'water sports',
-  'desert',
-] as const satisfies readonly PackCategory[]);
+  'biking',
+] as const satisfies readonly TripActivity[]);
 
 export type GapActivity = (typeof GAP_ACTIVITIES)[number];
 
@@ -43,8 +44,35 @@ export const DEFAULT_TRIP_LENGTH: TripLength = 'overnight';
 
 /** The activity a pack's own category implies, falling back to hiking. */
 export function activityForPack(category: PackCategory | null | undefined): GapActivity {
+  if (category === 'water sports') return 'paddling';
   const match = GAP_ACTIVITIES.find((activity) => activity === category);
   return match ?? 'hiking';
+}
+
+/** A trip's planned activity, when it is one gap analysis checks for. */
+export function activityForTrip(activity: TripActivity | null | undefined): GapActivity | null {
+  return GAP_ACTIVITIES.find((value) => value === activity) ?? null;
+}
+
+const DAY_MS = 86_400_000;
+
+/** The trip length a trip's dates add up to, by nights away. Null without a start date. */
+export function tripLengthForDates({
+  startDate,
+  endDate,
+}: {
+  startDate?: string | null;
+  endDate?: string | null;
+}): TripLength | null {
+  if (!startDate) return null;
+  const start = Date.parse(startDate.slice(0, 10));
+  const end = endDate ? Date.parse(endDate.slice(0, 10)) : start;
+  if (Number.isNaN(start) || Number.isNaN(end)) return null;
+  const nights = Math.max(0, Math.round((end - start) / DAY_MS));
+  if (nights === 0) return 'day';
+  if (nights === 1) return 'overnight';
+  if (nights <= 3) return 'fewNights';
+  return 'week';
 }
 
 /** Order the result sections appear in. A suggestion with no priority reads as optional. */

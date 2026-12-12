@@ -11,22 +11,28 @@ import type { CatalogItem } from 'expo-app/features/catalog/types';
 import { defaultCategory } from 'expo-app/features/catalog/utils/addToPack';
 import { DestinationSearchView } from 'expo-app/features/packs/components/DestinationSearchView';
 import { FullScreenDialogHeader } from 'expo-app/features/trip-stats/components/DialogParts';
+import { useTrips } from 'expo-app/features/trips/hooks/useTrips';
+import type { Trip } from 'expo-app/features/trips/types';
+import { splitTripsByTiming } from 'expo-app/features/trips/utils/tripDateUtils';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useCurrentPlaceName } from 'expo-app/lib/hooks/useCurrentPlaceName';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { type ReactNode, useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useMemo, useState } from 'react';
 import { BackHandler, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GapAnalysisSkeleton } from '../components/gap-analysis/GapAnalysisSkeleton';
+import { GapInfoSheet } from '../components/gap-analysis/GapInfoSheet';
 import { GapMatchSheet } from '../components/gap-analysis/GapMatchSheet';
 import { GapRow } from '../components/gap-analysis/GapRow';
 import { ACTIVITY_LABEL_KEYS } from '../components/gap-analysis/labels';
 import { TripDetailsForm } from '../components/gap-analysis/TripDetailsForm';
+import { TripPickerSheet } from '../components/gap-analysis/TripPickerSheet';
 import { useGapCatalogMatches, usePackDetailsFromStore, usePackGapAnalysis } from '../hooks';
 import {
   activityForPack,
+  activityForTrip,
   DEFAULT_TRIP_LENGTH,
   type GapActivity,
   groupGapsByPriority,
@@ -34,12 +40,22 @@ import {
   TRIP_LENGTH_DAYS,
   type TripLength,
   todayIsoDate,
+  tripLengthForDates,
 } from '../utils/gapAnalysis';
 
 interface TripContext {
   activity: GapActivity;
   destination: string | null;
   tripLength: TripLength;
+}
+
+/** A planned trip's details over the form's current ones, keeping any the trip doesn't set. */
+function contextFromTrip({ source, base }: { source: Trip; base: TripContext }): TripContext {
+  return {
+    activity: activityForTrip(source.activity) ?? base.activity,
+    destination: source.location?.name ?? base.destination,
+    tripLength: tripLengthForDates(source) ?? base.tripLength,
+  };
 }
 
 /**
@@ -53,16 +69,28 @@ export function GapAnalysisScreen() {
   const { colors } = useColorScheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{ id: string }>();
+  /** `tripId` when opened from a trip: its details fill the form. */
+  const params = useLocalSearchParams<{ id: string; tripId?: string }>();
   const packId = params.id;
   const pack = usePackDetailsFromStore(packId);
+  const trips = useTrips();
+  const upcomingTrips = useMemo(() => splitTripsByTiming({ trips }).upcoming, [trips]);
 
   const [step, setStep] = useState<'trip' | 'results'>('trip');
-  const [trip, setTrip] = useState<TripContext>(() => ({
-    activity: activityForPack(pack?.category),
-    destination: null,
-    tripLength: DEFAULT_TRIP_LENGTH,
-  }));
+  const [plannedTrip, setPlannedTrip] = useState<Trip | null>(
+    () => trips.find((item) => item.id === params.tripId) ?? null,
+  );
+  const [trip, setTrip] = useState<TripContext>(() => {
+    const base: TripContext = {
+      activity: activityForPack(pack?.category),
+      destination: null,
+      tripLength: DEFAULT_TRIP_LENGTH,
+    };
+    return plannedTrip ? contextFromTrip({ source: plannedTrip, base }) : base;
+  });
+  const tripSheetRef = useSheetRef();
+  const infoSheetRef = useSheetRef();
+  const [infoIndex, setInfoIndex] = useState<number | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const { isLocating, locateCurrentPlace } = useCurrentPlaceName({ feature: 'gapAnalysis' });
 
@@ -116,7 +144,8 @@ export function GapAnalysisScreen() {
           destination: trip.destination ?? undefined,
           tripType: trip.activity,
           duration: TRIP_LENGTH_DAYS[trip.tripLength],
-          startDate: todayIsoDate(),
+          startDate: plannedTrip?.startDate?.slice(0, 10) ?? todayIsoDate(),
+          endDate: plannedTrip?.endDate?.slice(0, 10),
         },
       },
       { onSuccess: (data) => setSelected(initiallySelected(data.gaps)) },
@@ -143,6 +172,17 @@ export function GapAnalysisScreen() {
     setChosen((prev) => ({ ...prev, [index]: item }));
     setSelected((prev) => new Set(prev).add(index));
     sheetRef.current?.dismiss();
+  };
+
+  const pickTrip = (picked: Trip) => {
+    setPlannedTrip(picked);
+    setTrip((prev) => contextFromTrip({ source: picked, base: prev }));
+    tripSheetRef.current?.dismiss();
+  };
+
+  const openInfo = (index: number) => {
+    setInfoIndex(index);
+    infoSheetRef.current?.present();
   };
 
   const selectPlace = (place: string) => {
@@ -219,6 +259,7 @@ export function GapAnalysisScreen() {
   const showList = step === 'results' && analysis.isSuccess && gaps.length > 0;
   const sheetGap = sheetIndex !== null ? gaps[sheetIndex] : undefined;
   const tripSummary = [
+    plannedTrip?.name,
     t(ACTIVITY_LABEL_KEYS[trip.activity]),
     trip.destination,
     t(`gapAnalysis.tripLengths.${trip.tripLength}`),
@@ -295,6 +336,7 @@ export function GapAnalysisScreen() {
                 selected={selected.has(index) && Boolean(matchFor(index))}
                 onToggle={() => toggle(index)}
                 onChooseAnother={() => openMatches(index)}
+                onInfo={() => openInfo(index)}
               />
             ))}
           </View>
@@ -334,6 +376,10 @@ export function GapAnalysisScreen() {
           <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 24 }}>
             <TripDetailsForm
               packName={pack?.name ?? ''}
+              tripName={plannedTrip?.name ?? null}
+              canPickTrip={upcomingTrips.length > 0}
+              onTripPress={() => tripSheetRef.current?.present()}
+              onTripClear={() => setPlannedTrip(null)}
               activity={trip.activity}
               destination={trip.destination}
               tripLength={trip.tripLength}
@@ -416,6 +462,8 @@ export function GapAnalysisScreen() {
         onPlaceSelected={selectPlace}
         onCurrentLocationPress={() => void pickCurrentPlace()}
       />
+      <TripPickerSheet ref={tripSheetRef} trips={upcomingTrips} onPick={pickTrip} />
+      <GapInfoSheet ref={infoSheetRef} gap={infoIndex !== null ? gaps[infoIndex] : undefined} />
       <GapMatchSheet
         ref={sheetRef}
         suggestion={sheetGap?.suggestion ?? ''}

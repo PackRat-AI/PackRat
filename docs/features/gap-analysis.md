@@ -8,11 +8,11 @@ A user opens gap analysis from a pack and it works in two steps, the way trip-pl
 
 ## Describing the trip
 
-The trip screen asks three things, all answered in advance:
+The trip screen asks three things, all answered in advance. When the user has upcoming trips, it first offers to pick one: a planned trip already knows its activity, place and dates, so choosing it fills in the rest. Opening gap analysis from a trip's pack card starts with that trip chosen.
 
-- **Activity** starts as the pack's own category and is picked from a set of chips.
+- **Activity** starts as the trip's activity, or else the one the pack's category implies, and is picked from a set of chips.
 - **Location** starts empty. Tapping it opens a place search with the user's current location at the top, the same search used everywhere else a place is picked. A place lets the check account for local weather; it is never required, and the ✕ in the field removes it.
-- **Trip length** starts at one night and is picked from day, 1 night, 2–3 nights or 4+ nights.
+- **Trip length** starts from the trip's dates, or else one night, and is picked from day trip, 1 night, 2–3 nights or 4+ nights.
 
 A button at the bottom checks the pack against the trip. A pack with no items cannot be checked; the screen says so and suggests adding gear first.
 
@@ -27,9 +27,10 @@ Results open with a summary: a sentence or two on how ready the pack is for this
 The missing gear follows in three sections, in order: **Essential**, **Recommended** and **Optional**. Each suggestion is one row showing:
 
 - the catalog item that best fills the gap, with its photo, name, brand and weight
-- what the gap is and why it matters for this trip, in one line
-- a marker when the item is worn or consumable, so the pack's weights stay right once it is added
+- what the gap is, with an info button beside it
 - a checkbox
+
+The info button opens why the suggestion matters for this trip, and whether it is worn or consumable, so the list itself stays short.
 
 When the catalog has no good match for a suggestion, the row still explains the gap, without a checkbox.
 
@@ -51,7 +52,8 @@ If the analysis cannot be completed, the screen says so in a full sentence and o
 
 ## User controls
 
-- Set activity, location and trip length before checking, and go back to change them after.
+- Pick one of their trips, or set activity, location and trip length by hand, before checking; go back to change them after.
+- Read why any suggestion matters.
 - Tick or untick any suggestion.
 - Swap any suggestion's catalog item for another match.
 - Add the selection in one action, or close without changing the pack.

@@ -1,27 +1,77 @@
 import { describe, expect, it } from 'vitest';
 import {
   activityForPack,
+  activityForTrip,
   GAP_ACTIVITIES,
   groupGapsByPriority,
   initiallySelected,
   TRIP_LENGTH_DAYS,
   todayIsoDate,
+  tripLengthForDates,
 } from '../gapAnalysis';
 
 describe('activityForPack', () => {
   it('uses the pack category when it is a kind of trip', () => {
     expect(activityForPack('backpacking')).toBe('backpacking');
-    expect(activityForPack('water sports')).toBe('water sports');
+    expect(activityForPack('skiing')).toBe('skiing');
   });
 
-  it('falls back to hiking for custom, missing or unknown categories', () => {
+  it('reads water sports as paddling', () => {
+    expect(activityForPack('water sports')).toBe('paddling');
+  });
+
+  it('falls back to hiking for custom, missing or environment-only categories', () => {
     expect(activityForPack('custom')).toBe('hiking');
+    expect(activityForPack('desert')).toBe('hiking');
     expect(activityForPack(null)).toBe('hiking');
     expect(activityForPack(undefined)).toBe('hiking');
   });
 
-  it('never offers custom as an activity', () => {
-    expect(GAP_ACTIVITIES).not.toContain('custom');
+  it('never offers other as an activity', () => {
+    expect(GAP_ACTIVITIES).not.toContain('other');
+  });
+});
+
+describe('activityForTrip', () => {
+  it('uses the trip activity when gap analysis checks for it', () => {
+    expect(activityForTrip('paddling')).toBe('paddling');
+  });
+
+  it('gives nothing for other or a trip without an activity', () => {
+    expect(activityForTrip('other')).toBeNull();
+    expect(activityForTrip(null)).toBeNull();
+    expect(activityForTrip(undefined)).toBeNull();
+  });
+});
+
+describe('tripLengthForDates', () => {
+  it('maps nights away to a trip length', () => {
+    expect(tripLengthForDates({ startDate: '2026-12-20', endDate: '2026-12-20' })).toBe('day');
+    expect(tripLengthForDates({ startDate: '2026-12-20', endDate: '2026-12-21' })).toBe(
+      'overnight',
+    );
+    expect(tripLengthForDates({ startDate: '2026-12-20', endDate: '2026-12-23' })).toBe(
+      'fewNights',
+    );
+    expect(tripLengthForDates({ startDate: '2026-12-20', endDate: '2026-12-24' })).toBe('week');
+  });
+
+  it('reads full timestamps by calendar day', () => {
+    expect(
+      tripLengthForDates({
+        startDate: '2026-12-20T08:00:00.000Z',
+        endDate: '2026-12-21T20:00:00.000Z',
+      }),
+    ).toBe('overnight');
+  });
+
+  it('treats a missing end date as a day trip', () => {
+    expect(tripLengthForDates({ startDate: '2026-12-20' })).toBe('day');
+  });
+
+  it('gives nothing without a usable start date', () => {
+    expect(tripLengthForDates({ endDate: '2026-12-20' })).toBeNull();
+    expect(tripLengthForDates({ startDate: 'soon' })).toBeNull();
   });
 });
 

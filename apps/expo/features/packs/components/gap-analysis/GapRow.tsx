@@ -1,7 +1,8 @@
 import { Button } from '@packrat/ui/src/button';
 import { Checkbox } from '@packrat/ui/src/checkbox';
 import { Text } from '@packrat/ui/src/text';
-import { LeadingTile, TonalChip } from 'expo-app/components/md3';
+import { Icon } from 'expo-app/components/Icon';
+import { LeadingTile } from 'expo-app/components/md3';
 import { CatalogItemImage } from 'expo-app/features/catalog/components/CatalogItemImage';
 import type { CatalogItem } from 'expo-app/features/catalog/types';
 import { useFormatGrams } from 'expo-app/features/gear/lib/format';
@@ -43,9 +44,9 @@ export function MatchTile({ item, size = 56 }: { item: CatalogItem | undefined; 
 
 /**
  * One missing-gear suggestion as an MD3 list item whose primary action is its checkbox: tapping
- * anywhere on the row ticks it, as in Google Play's update list or Files' selection. Picking a
- * different product is a separate, labelled text button, and a ticked row keeps its surface; only
- * the checkbox shows the state.
+ * anywhere on the row ticks it. Why it matters sits behind an info button and picking a different
+ * product is a labelled text button, both separate targets; a ticked row keeps its surface and
+ * only the checkbox shows the state.
  */
 export function GapRow({
   index,
@@ -56,6 +57,7 @@ export function GapRow({
   selected,
   onToggle,
   onChooseAnother,
+  onInfo,
 }: {
   index: number;
   gap: GapAnalysisItem;
@@ -65,6 +67,7 @@ export function GapRow({
   selected: boolean;
   onToggle: () => void;
   onChooseAnother: () => void;
+  onInfo: () => void;
 }) {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
@@ -75,9 +78,27 @@ export function GapRow({
     <View className="flex-row gap-4 px-4 py-3">
       <MatchTile item={match} />
       <View className="flex-1 gap-0.5">
-        <Text variant="caption1" className="font-medium" style={{ color: colors.primary }}>
-          {gap.suggestion}
-        </Text>
+        <View className="flex-row items-center gap-1">
+          <Text
+            variant="caption1"
+            className="shrink font-medium"
+            numberOfLines={1}
+            style={{ color: colors.primary }}
+          >
+            {gap.suggestion}
+          </Text>
+          <Pressable
+            onPress={onInfo}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={t('gapAnalysis.whyItMattersFor', { name: gap.suggestion })}
+            testID={testIds.gapAnalysis.info(index)}
+            android_ripple={{ color: colors.grey5, borderless: true, radius: 16 }}
+            className="h-6 w-6 items-center justify-center"
+          >
+            <Icon name="information-outline" size={18} color={colors.grey2} />
+          </Pressable>
+        </View>
         {match ? (
           <>
             <Text variant="body" numberOfLines={2}>
@@ -94,19 +115,6 @@ export function GapRow({
             {isLoadingMatch ? t('gapAnalysis.findingMatch') : t('gapAnalysis.noMatch')}
           </Text>
         )}
-        <Text variant="footnote" className="mt-1 text-muted-foreground" numberOfLines={3}>
-          {gap.reason}
-        </Text>
-        {gap.worn || gap.consumable ? (
-          <View className="mt-2 flex-row gap-2">
-            {gap.worn ? (
-              <TonalChip label={t('gapAnalysis.worn')} icon="tshirt-crew-outline" />
-            ) : null}
-            {gap.consumable ? (
-              <TonalChip label={t('gapAnalysis.consumable')} icon="food-apple-outline" />
-            ) : null}
-          </View>
-        ) : null}
         {match && hasAlternatives ? (
           <View className="-ml-3 mt-1 flex-row">
             <Button
