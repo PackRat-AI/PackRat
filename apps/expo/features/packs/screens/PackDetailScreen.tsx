@@ -10,7 +10,6 @@ import { showSnackbar } from '@packrat/ui/src/snackbar-host';
 import { Text } from '@packrat/ui/src/text';
 import { useQueryClient } from '@tanstack/react-query';
 import { appAlert } from 'expo-app/app/_layout';
-import { devSkipAutoAnalyzeAtom } from 'expo-app/atoms/devAtoms';
 import { Icon } from 'expo-app/components/Icon';
 import {
   EmptyState,
@@ -22,8 +21,6 @@ import {
 } from 'expo-app/components/md3';
 import { useUser } from 'expo-app/features/auth/hooks/useUser';
 import { isAuthed } from 'expo-app/features/auth/store';
-import { ActivityPicker } from 'expo-app/features/packs/components/ActivityPicker';
-import { GapAnalysisModal } from 'expo-app/features/packs/components/GapAnalysisModal';
 import { PackItemCard } from 'expo-app/features/packs/components/PackItemCard';
 import {
   MembersSheet,
@@ -35,14 +32,11 @@ import {
 } from 'expo-app/features/shared-packs';
 import { addedByLookup } from 'expo-app/features/shared-packs/utils/format';
 import { ExtendedFab, FAB_CLEARANCE } from 'expo-app/features/trip-stats/components/StatsParts';
-import { LocationPicker } from 'expo-app/features/weather/components';
-import type { WeatherLocation } from 'expo-app/features/weather/types';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { obs } from 'expo-app/lib/store';
 import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { useAtomValue } from 'jotai';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, RefreshControl, ScrollView, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -55,13 +49,12 @@ import {
   useDeletePack,
   usePackDetailsFromApi,
   usePackDetailsFromStore,
-  usePackGapAnalysis,
 } from '../hooks';
 import { useDuplicatePackAction } from '../hooks/useDuplicatePackAction';
 import { usePackOwnershipCheck } from '../hooks/usePackOwnershipCheck';
 import { packsStore } from '../store';
 import { packingModeStore } from '../store/packingMode';
-import type { Pack, PackCategory, PackItem } from '../types';
+import type { Pack, PackItem } from '../types';
 import { packLinkUrl } from '../utils/packLinkUrl';
 import { isOwnSeededPack, storeHasSeededItems } from '../utils/seededOwnCopy';
 import { computeWeightAnalysis } from '../utils/weightAnalysis';
@@ -96,23 +89,6 @@ export function PackDetailScreen() {
   const DEFAULT_TAB = 'all';
   const [activeTab, setActiveTab] = useState(DEFAULT_TAB);
   const packedItems = use$(obs({ store: packingModeStore, id })) ?? {};
-
-  const [isLocationPickerOpen, setIsLocationPickerOpen] = useState(false);
-  const [isActivityPickerOpen, setIsActivityPickerOpen] = useState(false);
-  const [isGapAnalysisModalVisible, setIsGapAnalysisModalVisible] = useState(false);
-
-  const [location, setLocation] = useState<WeatherLocation>();
-  const [selectedActivity, setSelectedActivity] = useState<PackCategory>();
-
-  const devSkipAutoAnalyze = useAtomValue(devSkipAutoAnalyzeAtom);
-
-  const {
-    mutate: analyzeGaps,
-    data: gapAnalysis,
-    isPending: isAnalyzing,
-    isError: isAnalysisError,
-    reset: resetAnalysis,
-  } = usePackGapAnalysis();
 
   const packFromStore = usePackDetailsFromStore(id);
   const {
@@ -164,7 +140,7 @@ export function PackDetailScreen() {
     return { packed: packedCount, total: totalItems, percentage };
   }, [pack?.items, packedItems]);
 
-  const handleAnalyzeGapsPress = async () => {
+  const handleAnalyzeGapsPress = () => {
     if (!isAuthed.peek()) {
       return router.push({
         pathname: '/auth',
@@ -175,56 +151,7 @@ export function PackDetailScreen() {
       });
     }
 
-    // Start with activity selection
-    setSelectedActivity(undefined);
-    setLocation(undefined);
-    setIsActivityPickerOpen(true);
-  };
-
-  const handleActivitySelect = (activity: PackCategory) => {
-    setSelectedActivity(activity);
-    setIsActivityPickerOpen(false);
-    // After activity selection, show location picker
-    setIsLocationPickerOpen(true);
-  };
-
-  const handleActivitySkip = () => {
-    setSelectedActivity(undefined);
-    setIsActivityPickerOpen(false);
-    // If skipping activity, still show location picker (but location becomes required)
-    setIsLocationPickerOpen(true);
-  };
-
-  const handleLocationSelect = (selectedLocation?: WeatherLocation) => {
-    setLocation(selectedLocation);
-    setIsLocationPickerOpen(false);
-
-    if (!selectedActivity && !selectedLocation) return;
-
-    resetAnalysis();
-    setIsGapAnalysisModalVisible(true);
-    if (!(__DEV__ && devSkipAutoAnalyze)) {
-      analyzeGaps({
-        packId: id,
-        context: {
-          destination: selectedLocation?.name,
-          tripType: selectedActivity || pack.category,
-          startDate: new Date().toISOString().split('T')[0],
-        },
-      });
-    }
-  };
-
-  const handleRetryAnalysis = () => {
-    resetAnalysis();
-    analyzeGaps({
-      packId: id,
-      context: {
-        destination: location?.name,
-        tripType: selectedActivity || pack.category,
-        startDate: new Date().toISOString().split('T')[0],
-      },
-    });
+    router.push({ pathname: '/pack/[id]/gap-analysis', params: { id: pack.id } });
   };
 
   const getFilteredItems = () => {
@@ -383,10 +310,8 @@ export function PackDetailScreen() {
           {
             key: 'analyze',
             icon: 'clipboard-search-outline' as const,
-            title: isAnalyzing ? t('packs.analyzing') : t('packs.findGaps'),
-            onPress: () => {
-              if (!isAnalyzing) void handleAnalyzeGapsPress();
-            },
+            title: t('packs.findGaps'),
+            onPress: handleAnalyzeGapsPress,
           },
         ]
       : []),
@@ -734,40 +659,6 @@ export function PackDetailScreen() {
           onLeft={handleLeft}
         />
       ) : null}
-
-      {/* Gap Analysis Flow*/}
-      <ActivityPicker
-        title="Select Activity"
-        subtitle="Choose the activity type for more accurate gear recommendations."
-        open={isActivityPickerOpen}
-        onClose={() => setIsActivityPickerOpen(false)}
-        skipText="Skip"
-        onSkip={handleActivitySkip}
-        selectText="Continue"
-        onSelect={handleActivitySelect}
-        defaultActivity={pack.category}
-      />
-      <LocationPicker
-        subtitle="Get enhanced analysis with weather and terrain data."
-        title="Select Location"
-        open={isLocationPickerOpen}
-        onClose={() => setIsLocationPickerOpen(false)}
-        skipText={selectedActivity ? 'Skip' : undefined} // Only allow skip if activity was selected
-        onSkip={selectedActivity ? handleLocationSelect : undefined} // Only allow skip if activity was selected
-        selectText="Continue"
-        onSelect={handleLocationSelect}
-      />
-      <GapAnalysisModal
-        visible={isGapAnalysisModalVisible}
-        onClose={() => setIsGapAnalysisModalVisible(false)}
-        pack={pack}
-        location={location?.name}
-        activity={selectedActivity}
-        analysis={gapAnalysis ?? null}
-        isLoading={isAnalyzing}
-        isError={isAnalysisError}
-        onRetry={handleRetryAnalysis}
-      />
     </SafeAreaView>
   );
 }

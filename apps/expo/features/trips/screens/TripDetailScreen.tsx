@@ -4,6 +4,8 @@ import { Button } from '@packrat/ui/src/button';
 import { Card } from '@packrat/ui/src/card';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
+import { TonalChip } from 'expo-app/components/md3';
+import { isAuthed } from 'expo-app/features/auth/store';
 import { OfflineMapRow } from 'expo-app/features/offline-maps';
 import { PlannedRouteSection, TripSafetySection } from 'expo-app/features/safety-check-in';
 import { TripTrailConditionsSection } from 'expo-app/features/trail-conditions/components/TripTrailConditionsSection';
@@ -129,6 +131,15 @@ export function TripDetailScreen() {
           {/* Details */}
           <View className="mb-6">
             <Text className="text-lg font-semibold text-foreground mb-2">{t('trips.details')}</Text>
+            {trip.activity ? (
+              <View className="mb-2 flex-row">
+                <TonalChip
+                  label={t(`tripStats.activities.names.${trip.activity}`)}
+                  icon="hiking"
+                  testID={testIds.trips.activityChip(trip.activity)}
+                />
+              </View>
+            ) : null}
             {trip.description ? (
               <Text className="text-sm text-muted-foreground" wrap>
                 {trip.description}
@@ -199,7 +210,7 @@ export function TripDetailScreen() {
                   )}
                 </View>
 
-                <View className="flex-row gap-2 p-3">
+                <View className="flex-row flex-wrap gap-2 p-3">
                   <Button
                     variant="secondary"
                     size="sm"
@@ -207,6 +218,26 @@ export function TripDetailScreen() {
                   >
                     <Text>{t('trips.viewPack')}</Text>
                   </Button>
+                  {!tripIsFinished ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onPress={() =>
+                        isAuthed.peek()
+                          ? router.push({
+                              pathname: '/pack/[id]/gap-analysis',
+                              params: { id: pack.id, tripId: trip.id },
+                            })
+                          : router.push({
+                              pathname: '/auth',
+                              params: { redirectTo: `/trip/${trip.id}`, showSignInCopy: 'true' },
+                            })
+                      }
+                      testID={testIds.trips.findMissingGearBtn}
+                    >
+                      <Text>{t('trips.findMissingGear')}</Text>
+                    </Button>
+                  ) : null}
                   {enableTripReminders && pack.items.length > 0 && (
                     <Button
                       variant="tonal"

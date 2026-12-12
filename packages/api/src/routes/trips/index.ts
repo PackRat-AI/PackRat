@@ -70,6 +70,7 @@ export const tripsRoutes = new Elysia({ prefix: '/trips' })
             packId: data.packId ?? null,
             trailId: data.trailId ?? null,
             trailName: data.trailId ? (data.trailName ?? null) : null,
+            activity: data.activity ?? null,
             checklist: data.checklist ?? null,
             log: data.log ?? null,
             excludedFromStats: data.excludedFromStats ?? false,
@@ -149,6 +150,7 @@ export const tripsRoutes = new Elysia({ prefix: '/trips' })
           updateData.trailId = data.trailId ?? null;
           updateData.trailName = data.trailId ? (data.trailName ?? null) : null;
         }
+        if ('activity' in data) updateData.activity = data.activity ?? null;
         if ('checklist' in data) updateData.checklist = data.checklist ?? null;
         if (data.status) updateData.status = data.status;
         if ('startedAt' in data)

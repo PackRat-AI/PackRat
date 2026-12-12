@@ -1,16 +1,21 @@
+import { FilterChip, FlowRow, Text as JCText } from '@expo/ui/jetpack-compose';
+import { testID as testIDModifier } from '@expo/ui/jetpack-compose/modifiers';
 import { isString } from '@packrat/guards';
+import type { TripActivity } from '@packrat/schemas/trips';
 import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { Form, FormItem, FormSection } from '@packrat/ui/src/form';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
 import { TextField } from '@packrat/ui/src/text-field';
+import { ThemedHost as Host } from '@packrat/ui/src/themed-host';
 import * as Sentry from '@sentry/react-native';
 import { useForm } from '@tanstack/react-form';
 import * as Burnt from 'burnt';
 import { registerForPushIfNeeded } from 'expo-app/features/notifications/lib/pushRegistration';
 import { useDetailedPacks } from 'expo-app/features/packs/hooks/useDetailedPacks';
 import { TrailPicker } from 'expo-app/features/trail-conditions/components/TrailPicker';
+import { TRIP_ACTIVITIES } from 'expo-app/features/trip-stats/utils/tripStats';
 import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
@@ -107,6 +112,7 @@ export const TripForm = ({
     return startingTrail ? { id: startingTrail.id, name: startingTrail.name } : null;
   });
   const [showTrailPicker, setShowTrailPicker] = useState(false);
+  const [activity, setActivity] = useState<TripActivity | null>(trip?.activity ?? null);
 
   const [showPackModal, setShowPackModal] = useState(false);
 
@@ -161,6 +167,7 @@ export const TripForm = ({
         packId: value.packId === '' ? undefined : (value.packId ?? undefined),
         trailId: trail?.id ?? null,
         trailName: trail?.name ?? null,
+        activity,
       };
       try {
         if (isEditingExistingTrip) {
@@ -345,6 +352,30 @@ export const TripForm = ({
                 />
               </>
             ) : null}
+          </View>
+
+          {/* Activity: one choice, tapped again to clear */}
+          <View className="gap-3">
+            <TripFormHeading title={t('trips.form.activity')} />
+            <Host matchContents={{ vertical: true, horizontal: false }} style={{ width: '100%' }}>
+              <FlowRow
+                horizontalArrangement={{ spacedBy: 8 }}
+                verticalArrangement={{ spacedBy: 8 }}
+              >
+                {TRIP_ACTIVITIES.map((value) => (
+                  <FilterChip
+                    key={value}
+                    selected={activity === value}
+                    onClick={() => setActivity((current) => (current === value ? null : value))}
+                    modifiers={[testIDModifier(testIds.trips.activityChip(value))]}
+                  >
+                    <FilterChip.Label>
+                      <JCText>{t(`tripStats.activities.names.${value}`)}</JCText>
+                    </FilterChip.Label>
+                  </FilterChip>
+                ))}
+              </FlowRow>
+            </Host>
           </View>
 
           {/* When */}
