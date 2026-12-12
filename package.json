@@ -194,7 +194,7 @@
     "embla-carousel-react": "8.6.0",
     "google-auth-library": "^10.1.0",
     "gray-matter": "^4.0.3",
-    "hono": "^4.13.18",
+    "hono": "^4.13.23",
     "input-otp": "1.4.1",
     "jotai": "^2.12.2",
     "leaflet": "^1.9.4",
