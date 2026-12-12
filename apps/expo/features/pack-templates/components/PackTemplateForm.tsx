@@ -1,5 +1,6 @@
 import { fromZod } from '@packrat/guards';
 import { PackCategorySchema } from '@packrat/schemas/constants';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { Form, FormItem, FormSection } from '@packrat/ui/src/form';
@@ -16,6 +17,7 @@ import { useUpdatePackTemplate } from '../hooks/useUpdatePacktemplate';
 import type { PackTemplate } from '../types';
 
 export const PackTemplateForm = ({ template }: { template?: PackTemplate }) => {
+  const appBarScroll = useTopAppBarScroll();
   const router = useRouter();
   const { colors } = useColorScheme();
   const { t } = useTranslation();
@@ -84,7 +86,7 @@ export const PackTemplateForm = ({ template }: { template?: PackTemplate }) => {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       className="flex-1"
     >
-      <ScrollView contentContainerClassName="p-8">
+      <ScrollView {...appBarScroll} contentContainerClassName="p-8">
         <Form>
           <FormSection
             ios={{ title: t('packTemplates.templateDetails') }}

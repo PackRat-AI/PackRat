@@ -66,6 +66,7 @@ final class OutboxService {
     private let templateService: PackTemplateService
     private let trailConditionsService: TrailConditionsService
     private let tripStatsService: TripStatsService
+    private let gearService: any GearSyncing
 
     init(
         packService: PackService = .shared,
@@ -73,8 +74,10 @@ final class OutboxService {
         templateService: PackTemplateService = .shared,
         trailConditionsService: TrailConditionsService = .shared,
         tripStatsService: TripStatsService = .shared,
+        gearService: any GearSyncing = GearService.shared,
         defaults: UserDefaults = .standard
     ) {
+        self.gearService = gearService
         self.defaults = defaults
         let storedSync = defaults.double(forKey: Self.lastSyncedAtKey)
         // Assigned directly rather than via `recordSync` so hydration doesn't
@@ -384,7 +387,7 @@ final class OutboxService {
                 try await packService.deletePack(mutation.entityId)
 
             case (.packItem, .create):
-                let payload: PackItemMutationPayload = try decode(mutation.payload)
+                let payload = try await uploadPendingItemPhoto(of: mutation)
                 guard let packId = mutation.parentId else {
                     return .terminal("Queued pack item has no pack")
                 }
@@ -400,10 +403,11 @@ final class OutboxService {
                     worn: payload.worn,
                     notes: payload.notes,
                     catalogItemId: payload.catalogItemId,
-                    image: payload.image
+                    image: payload.image,
+                    gearItemId: payload.gearItemId
                 )
             case (.packItem, .update):
-                let payload: PackItemMutationPayload = try decode(mutation.payload)
+                let payload = try await uploadPendingItemPhoto(of: mutation)
                 guard let packId = mutation.parentId else {
                     return .terminal("Queued pack item has no pack")
                 }
@@ -417,7 +421,10 @@ final class OutboxService {
                     category: payload.category,
                     consumable: payload.consumable,
                     worn: payload.worn,
-                    notes: payload.notes
+                    notes: payload.notes,
+                    image: payload.clearsImage == true
+                        ? .remove
+                        : payload.image.map(PackItemPhotoEdit.set) ?? .keep
                 )
             case (.packItem, .delete):
                 guard let packId = mutation.parentId else {
@@ -571,6 +578,29 @@ final class OutboxService {
                 _ = try await tripStatsService.updateEntry(mutation.entityId, payload)
             case (.tripStatsEntry, .delete):
                 try await tripStatsService.deleteEntry(mutation.entityId)
+
+            case (.gearItem, .create):
+                let payload: GearItemPayload = try decode(mutation.payload)
+                _ = try await gearService.createGear(id: mutation.entityId, fields: payload)
+            case (.gearItem, .update):
+                // Full-record, and falls back to a create: a restore (Undo)
+                // queued after a delete whose create never reached the server.
+                let payload: GearItemPayload = try decode(mutation.payload)
+                _ = try await gearService.upsertGear(id: mutation.entityId, fields: payload)
+            case (.gearItem, .delete):
+                try await gearService.deleteGear(id: mutation.entityId)
+
+            case (.shoppingListItem, .create):
+                // A purchase queued before the create landed folds into the
+                // create's payload; the create route can't carry it, so it
+                // follows as an update.
+                let payload: ShoppingListItemPayload = try decode(mutation.payload)
+                _ = try await gearService.createShoppingThenApply(id: mutation.entityId, fields: payload)
+            case (.shoppingListItem, .update):
+                let payload: ShoppingListItemPayload = try decode(mutation.payload)
+                _ = try await gearService.upsertShopping(id: mutation.entityId, fields: payload)
+            case (.shoppingListItem, .delete):
+                try await gearService.deleteShopping(id: mutation.entityId)
             }
             return .success
         } catch {
@@ -609,6 +639,20 @@ final class OutboxService {
             mutation.payload = Self.encode(progress)
         }
         payload.photos = sent
+        mutation.payload = Self.encode(payload)
+        return payload
+    }
+
+    /// Uploads a queued item's photo if it is still on the device and writes the
+    /// uploaded name back into the queued payload, so a retry does not upload it
+    /// again. A photo whose file is gone is dropped from the write.
+    private func uploadPendingItemPhoto(of mutation: PendingMutation) async throws -> PackItemMutationPayload {
+        var payload: PackItemMutationPayload = try decode(mutation.payload)
+        guard PendingItemPhotos.isPending(payload.image) else { return payload }
+        payload.image = try await PackItemPhotoUpload.resolve(
+            payload.image, ownerId: payload.photoOwnerId ?? mutation.ownerUserId,
+            asURL: payload.photoAsURL == true
+        )
         mutation.payload = Self.encode(payload)
         return payload
     }

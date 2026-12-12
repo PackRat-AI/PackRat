@@ -1,52 +1,99 @@
+import { use$ } from '@legendapp/state/react';
 import { isDefined } from '@packrat/guards';
-import { Sheet, SheetView, useSheetRef } from '@packrat/ui/src/bottom-sheet';
+import { showAlert } from '@packrat/ui/src/alert-host';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
+import { useSheetRef } from '@packrat/ui/src/bottom-sheet';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
+import { SegmentedControl } from '@packrat/ui/src/segmented-control';
+import { showSnackbar } from '@packrat/ui/src/snackbar-host';
 import { Text } from '@packrat/ui/src/text';
-import * as Burnt from 'burnt';
 import { appAlert } from 'expo-app/app/_layout';
 import { devSkipAutoAnalyzeAtom } from 'expo-app/atoms/devAtoms';
 import { Icon } from 'expo-app/components/Icon';
-import { Chip } from 'expo-app/components/initial/Chip';
-import { WeightBadge } from 'expo-app/components/initial/WeightBadge';
+import {
+  EmptyState,
+  LinearProgress,
+  type OverflowAction,
+  OverflowMenu,
+  SectionHeader,
+  TonalChip,
+} from 'expo-app/components/md3';
+import { useUser } from 'expo-app/features/auth/hooks/useUser';
 import { isAuthed } from 'expo-app/features/auth/store';
 import { ActivityPicker } from 'expo-app/features/packs/components/ActivityPicker';
 import { GapAnalysisModal } from 'expo-app/features/packs/components/GapAnalysisModal';
 import { PackItemCard } from 'expo-app/features/packs/components/PackItemCard';
+import {
+  MembersSheet,
+  PackMembersRow,
+  useMarkSharedPackViewed,
+  usePackMembers,
+  useSharedPackItemActions,
+  useSharedPacksAvailable,
+} from 'expo-app/features/shared-packs';
+import { addedByLookup } from 'expo-app/features/shared-packs/utils/format';
+import { ExtendedFab, FAB_CLEARANCE } from 'expo-app/features/trip-stats/components/StatsParts';
 import { LocationPicker } from 'expo-app/features/weather/components';
 import type { WeatherLocation } from 'expo-app/features/weather/types';
-import { cn } from 'expo-app/lib/cn';
-import { useBottomSheetAction } from 'expo-app/lib/hooks/useBottomSheetAction';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { obs } from 'expo-app/lib/store';
 import { testIds } from 'expo-app/lib/testIds';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAtomValue } from 'jotai';
 import { useMemo, useState } from 'react';
-import { Image, Platform, ScrollView, Share, TouchableOpacity, View } from 'react-native';
+import { Image, RefreshControl, ScrollView, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AddPackItemActions from '../components/AddPackItemActions';
-import { usePackDetailsFromApi, usePackDetailsFromStore, usePackGapAnalysis } from '../hooks';
+import { CategoryGroupedItems } from '../components/CategoryGroupedItems';
+import { SharePackSheet } from '../components/SharePackSheet';
+import { WeightSummary } from '../components/WeightSummary';
+import {
+  PackUnavailableError,
+  useDeletePack,
+  useDuplicatePack,
+  usePackDetailsFromApi,
+  usePackDetailsFromStore,
+  usePackGapAnalysis,
+} from '../hooks';
 import { usePackOwnershipCheck } from '../hooks/usePackOwnershipCheck';
+import { packsStore } from '../store';
 import { packingModeStore } from '../store/packingMode';
 import type { Pack, PackCategory, PackItem } from '../types';
+import { packLinkUrl } from '../utils/packLinkUrl';
+import { computeWeightAnalysis } from '../utils/weightAnalysis';
 
 export function PackDetailScreen() {
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const router = useRouter();
   const params = useLocalSearchParams();
   const id = (Array.isArray(params.id) ? params.id[0] : params.id) as string;
 
   const isOwnedByUser = usePackOwnershipCheck(id);
+  const deletePack = useDeletePack();
+  const { duplicatePack, isLoading: isDuplicating } = useDuplicatePack();
+  const user = useUser();
+
+  // Sharing: my role comes from the members endpoint, which 404s for anyone not in the pack.
+  const { enabled: sharedPacksEnabled } = useSharedPacksAvailable();
+  const membersQuery = usePackMembers({ packId: id, enabled: sharedPacksEnabled });
+  const membership = membersQuery.data;
+  const myRole = isOwnedByUser ? 'owner' : (membership?.myRole ?? null);
+  const isMember = !isOwnedByUser && (myRole === 'editor' || myRole === 'viewer');
+  const isViewer = !isOwnedByUser && myRole === 'viewer';
+  const canEditItems = isOwnedByUser || myRole === 'editor';
+  const isSharedPack = isMember || (membership?.members.length ?? 0) > 0;
+  const canOpenSharing = sharedPacksEnabled && (isOwnedByUser || isMember);
+  useMarkSharedPackViewed({ packId: id, active: isSharedPack });
+  const sharedItemActions = useSharedPackItemActions(id);
+  const membersSheetRef = useSheetRef();
+  const [refreshing, setRefreshing] = useState(false);
 
   const DEFAULT_TAB = 'all';
   const [activeTab, setActiveTab] = useState(DEFAULT_TAB);
-  // `?packing=1` opens straight into packing mode, e.g. from a trip's Start Packing button.
-  const [isPackingMode, setIsPackingMode] = useState(() => params.packing === '1' && isOwnedByUser);
-  const [packedItems, setPackedItems] = useState<Record<string, boolean>>(
-    obs({ store: packingModeStore, id: id }).get() || {},
-  );
+  const packedItems = use$(obs({ store: packingModeStore, id })) ?? {};
 
   const [isLocationPickerOpen, setIsLocationPickerOpen] = useState(false);
   const [isActivityPickerOpen, setIsActivityPickerOpen] = useState(false);
@@ -82,12 +129,8 @@ export function PackDetailScreen() {
   const pack = (isOwnedByUser ? packFromStore : packFromApi) as Pack;
 
   const { colors } = useColorScheme();
-
-  const bottomSheetRef = useSheetRef();
   const addItemActionsRef = useSheetRef();
-
-  const { run: runBottomSheetAction, handleDismiss: handleBottomSheetDismiss } =
-    useBottomSheetAction(bottomSheetRef);
+  const shareSheetRef = useSheetRef();
 
   const handleItemPress = (item: PackItem) => {
     if (!item.id) return;
@@ -97,92 +140,12 @@ export function PackDetailScreen() {
     });
   };
 
-  const handleItemSelect = (item: PackItem) => {
-    if (!item.id) return;
-    setPackedItems((prev) => ({
-      ...prev,
-      [item.id]: !prev[item.id],
-    }));
-  };
-
-  const handleResetPackingMode = () => {
-    setPackedItems({});
-  };
-
-  const handleSavePackingMode = () => {
-    obs({ store: packingModeStore, id: id }).set({ ...packedItems });
-    setIsPackingMode(false);
-    setActiveTab(DEFAULT_TAB); // Reset tab when toggling mode
-    Burnt.toast({
-      title: 'Packing state saved',
-      preset: 'done',
-    });
-  };
-
-  const handleExitPackingMode = () => {
-    const exitPackingMode = () => {
-      setIsPackingMode(!isPackingMode);
-      setActiveTab(DEFAULT_TAB); // Reset tab when toggling mode
-      setPackedItems(obs({ store: packingModeStore, id: id }).get() || {});
-    };
-
-    const packingState = obs({ store: packingModeStore, id: id }).get() || {};
-
-    if (
-      Object.entries(packedItems).every(([key, val]) =>
-        packingState[key] ? packingState[key] === val : val === false,
-      )
-    )
-      // Skip confirmation if nothing has changed
-      return exitPackingMode();
-
-    appAlert.current?.alert({
-      title: t('packs.exitPackingMode'),
-      message: t('packs.ifYouDont'),
-      buttons: [
-        {
-          text: t('packs.exitWithoutSaving'),
-          style: 'destructive',
-          onPress: exitPackingMode,
-        },
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('common.save'),
-          style: 'default',
-          onPress() {
-            handleSavePackingMode();
-          },
-        },
-      ],
-    });
-  };
-
-  const handleTogglePackingMode = () => {
-    if (isPackingMode) return handleExitPackingMode();
-    setIsPackingMode(true);
-  };
-
-  const PROGRESS_LOW_THRESHOLD = 33;
-  const PROGRESS_MID_THRESHOLD = 67;
-
   const packingProgress = useMemo(() => {
     const totalItems = pack?.items?.length || 0;
-    const packedCount = Object.values(packedItems).filter(Boolean).length;
+    const packedCount = (pack?.items ?? []).filter((item) => packedItems[item.id]).length;
     const percentage = totalItems > 0 ? Math.round((packedCount / totalItems) * 100) : 0;
     return { packed: packedCount, total: totalItems, percentage };
-  }, [pack?.items?.length, packedItems]);
-
-  const getProgressBarColor = (percentage: number) => {
-    if (percentage < PROGRESS_LOW_THRESHOLD) return 'bg-destructive';
-    if (percentage < PROGRESS_MID_THRESHOLD) return 'bg-amber-500';
-    return 'bg-green-500';
-  };
-
-  const getProgressTextColor = (percentage: number) => {
-    if (percentage < PROGRESS_LOW_THRESHOLD) return 'text-destructive';
-    if (percentage < PROGRESS_MID_THRESHOLD) return 'text-amber-500';
-    return 'text-green-500';
-  };
+  }, [pack?.items, packedItems]);
 
   const handleAnalyzeGapsPress = async () => {
     if (!isAuthed.peek()) {
@@ -250,40 +213,17 @@ export function PackDetailScreen() {
   const getFilteredItems = () => {
     if (!pack?.items) return [];
 
-    if (isPackingMode) {
-      // In packing mode, filter by packing status
-      switch (activeTab) {
-        case 'unpacked':
-          return pack.items.filter((item) => !packedItems[item.id]);
-        case 'packed':
-          return pack.items.filter((item) => packedItems[item.id]);
-        default:
-          return pack.items;
-      }
-    } else {
-      // Regular mode, filter by item properties
-      switch (activeTab) {
-        case 'worn':
-          return pack.items.filter((item) => item.worn);
-        case 'consumable':
-          return pack.items.filter((item) => item.consumable);
-        default:
-          return pack.items;
-      }
+    switch (activeTab) {
+      case 'worn':
+        return pack.items.filter((item) => item.worn);
+      case 'consumable':
+        return pack.items.filter((item) => item.consumable);
+      default:
+        return pack.items;
     }
   };
 
-  const handleMoreActionsPress = () => {
-    bottomSheetRef.current?.present();
-  };
-
   const filteredItems = getFilteredItems();
-
-  const getTabStyle = (tab: string) =>
-    cn('flex-1 items-center py-4', activeTab === tab ? 'border-b-2 border-primary' : '');
-
-  const getTabTextStyle = (tab: string) =>
-    cn(activeTab === tab ? 'text-primary' : 'text-muted-foreground');
 
   const handleAskAI = () => {
     router.push({
@@ -296,134 +236,238 @@ export function PackDetailScreen() {
     });
   };
 
-  const handleAddItem = () => {
-    addItemActionsRef.current?.present();
+  const myUserId = user?.id ?? null;
+  const addedByOf = useMemo(() => {
+    if (!isSharedPack || !membership) return null;
+    return addedByLookup({ people: [membership.owner, ...membership.members], myUserId });
+  }, [isSharedPack, membership, myUserId]);
+
+  const addedByLabel = (item: PackItem): string | null => {
+    if (!addedByOf) return null;
+    // Items I added on this device before they synced carry no author yet.
+    const adder =
+      item.userId == null && isOwnedByUser ? { kind: 'you' as const } : addedByOf(item.userId);
+    if (!adder) return null;
+    return adder.kind === 'you'
+      ? t('sharedPacks.detail.addedByYou')
+      : t('sharedPacks.detail.addedBy', { name: adder.name });
   };
-  const handleSharePack = async () => {
+
+  const deleteSharedItem = (item: PackItem) =>
+    sharedItemActions.deleteItem.mutate(item.id, {
+      onError: () =>
+        showAlert({
+          title: t('sharedPacks.errors.title'),
+          message: t('sharedPacks.errors.generic'),
+        }),
+    });
+
+  const openSharing = () => {
+    if (!isAuthed.peek()) {
+      router.push({ pathname: '/auth', params: { redirectTo: `/pack/${id}` } });
+      return;
+    }
+    membersSheetRef.current?.present();
+  };
+
+  const copyToMyPacks = async () => {
+    if (isDuplicating) return;
     try {
-      const lines: string[] = [pack.name];
-      if (pack.category) lines.push(pack.category);
-      if (pack.description) lines.push(`\n${pack.description}`);
-      lines.push(`\n${pack.items?.length || 0} items · ${pack.totalWeight || 0}g`);
-
-      const items = pack.items ?? [];
-      if (items.length > 0) {
-        const byCategory = items.reduce<Record<string, typeof items>>((acc, item) => {
-          const cat = item.category || 'Other';
-          if (!acc[cat]) acc[cat] = [];
-          acc[cat].push(item);
-          return acc;
-        }, {});
-
-        for (const [cat, catItems] of Object.entries(byCategory)) {
-          lines.push(`\n${cat}`);
-          for (const item of catItems) {
-            const flags = [item.worn && 'worn', item.consumable && 'consumable']
-              .filter(Boolean)
-              .join(', ');
-            const flagSuffix = flags ? ` (${flags})` : '';
-            lines.push(
-              `  • ${item.quantity}x ${item.name} — ${item.weight}${item.weightUnit}${flagSuffix}`,
-            );
-          }
-        }
-      }
-
-      await Share.share({ message: lines.join('\n') });
+      const newPackId = await duplicatePack(id);
+      showAlert({
+        title: t('sharedPacks.detail.copyToMyPacks'),
+        message: t('sharedPacks.detail.copied', { name: pack.name }),
+        buttons: [
+          { text: t('common.close'), style: 'cancel' },
+          {
+            text: t('common.view'),
+            onPress: () => router.push({ pathname: '/pack/[id]', params: { id: newPackId } }),
+          },
+        ],
+      });
     } catch {
-      // ignore
+      showAlert({ title: t('sharedPacks.errors.title'), message: t('sharedPacks.errors.generic') });
     }
   };
 
-  // Prepare bottom sheet actions with consistent structure
-  const actions = [
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([refetch(), sharedPacksEnabled ? membersQuery.refetch() : null]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleLeft = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/shared-packs');
+    // The app-wide host, so the message lands on whichever screen comes up.
+    void showSnackbar({ message: t('sharedPacks.members.left', { name: pack.name }) });
+  };
+
+  const handleAddItem = () => {
+    addItemActionsRef.current?.present();
+  };
+  const shareLink = async () => {
+    const url = packLinkUrl(pack.id);
+    try {
+      await Share.share({ message: url, url });
+    } catch {
+      // The share sheet was dismissed or unavailable; nothing to undo.
+    }
+  };
+
+  // Someone else's pack is public, so its link goes straight out. Your own pack
+  // opens the sheet that decides who can see it first.
+  const handleSharePack = () => {
+    if (isOwnedByUser) shareSheetRef.current?.present();
+    else void shareLink();
+  };
+
+  const handleChangeAccess = (isPublic: boolean) => {
+    if (pack.isPublic === isPublic) return;
+    obs({ store: packsStore, id: pack.id }).assign({
+      isPublic,
+      localUpdatedAt: new Date().toISOString(),
+    });
+  };
+
+  const overflowActions: OverflowAction[] = [
     {
-      key: 'ask-ai',
-      label: 'Ask AI',
-      icon: <Icon size={20} name="message-outline" color={colors.foreground} />,
-      onPress: handleAskAI,
-      show: true,
-      variant: 'secondary' as const,
-      disabled: false,
+      key: 'share',
+      icon: 'share-variant-outline',
+      title: t('packs.share'),
+      onPress: handleSharePack,
     },
-    {
-      key: 'add-item',
-      label: 'Add Item',
-      icon: (
-        <Icon
-          size={20}
-          materialIcon={{ type: 'MaterialCommunityIcons', name: 'cube-outline' }}
-          ios={{ name: 'backpack' }}
-          color={colors.foreground}
-        />
-      ),
-      onPress: handleAddItem,
-      show: isOwnedByUser,
-      variant: 'secondary' as const,
-      disabled: false,
-    },
-    {
-      key: 'packing',
-      label: isPackingMode ? 'Done Packing' : 'Start Packing',
-      icon: (
-        <Icon
-          size={20}
-          materialIcon={{ type: 'MaterialCommunityIcons', name: 'bag-personal-outline' }}
-          ios={{ name: 'backpack' }}
-          color={isPackingMode ? '#fff' : colors.foreground}
-        />
-      ),
-      onPress: handleTogglePackingMode,
-      show: isOwnedByUser,
-      variant: isPackingMode ? ('primary' as const) : ('secondary' as const),
-      disabled: false,
-    },
-    {
-      key: 'analyze',
-      label: isAnalyzing ? 'Analyzing...' : 'Analyze Gaps',
-      icon: (
-        <Icon
-          size={20}
-          ios={{ name: 'text.viewfinder' }}
-          materialIcon={{ type: 'MaterialCommunityIcons', name: 'magnify-scan' }}
-          color={colors.foreground}
-        />
-      ),
-      onPress: handleAnalyzeGapsPress,
-      show: isOwnedByUser,
-      variant: 'secondary' as const,
-      disabled: isAnalyzing,
-    },
+    ...(canOpenSharing
+      ? [
+          {
+            key: 'share-people',
+            icon: 'account-multiple-plus-outline' as const,
+            title: t('sharedPacks.detail.shareWithPeople'),
+            onPress: openSharing,
+          },
+        ]
+      : []),
+    ...(!isOwnedByUser && isAuthed.peek()
+      ? [
+          {
+            key: 'copy',
+            icon: 'content-copy' as const,
+            title: isDuplicating
+              ? t('sharedPacks.detail.copying')
+              : t('sharedPacks.detail.copyToMyPacks'),
+            onPress: () => void copyToMyPacks(),
+          },
+        ]
+      : []),
+    ...(isOwnedByUser
+      ? [
+          {
+            key: 'analyze',
+            icon: 'clipboard-search-outline' as const,
+            title: isAnalyzing ? t('packs.analyzing') : t('packs.findGaps'),
+            onPress: () => {
+              if (!isAnalyzing) void handleAnalyzeGapsPress();
+            },
+          },
+        ]
+      : []),
+    ...((pack?.items?.length ?? 0) > 0
+      ? [
+          {
+            key: 'breakdown',
+            icon: 'chart-donut' as const,
+            title: t('weightAnalysis.seeBreakdown'),
+            onPress: () =>
+              router.push({ pathname: '/weight-analysis/[id]', params: { id: pack.id } }),
+          },
+        ]
+      : []),
+    ...(isOwnedByUser
+      ? [
+          {
+            key: 'delete',
+            icon: 'delete-outline' as const,
+            title: t('common.delete'),
+            destructive: true,
+            onPress: () => confirmDelete(),
+          },
+        ]
+      : []),
   ];
 
-  type ActionItem = {
-    key: string;
-    label: string;
-    icon: React.ReactNode;
-    onPress: () => void;
-    show: boolean;
-    variant: 'primary' | 'secondary';
-    disabled: boolean;
-  };
+  const confirmDelete = () =>
+    appAlert.current?.alert({
+      title: t('packs.deletePack'),
+      message: t('packs.deletePackConfirm'),
+      buttons: [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: () => {
+            deletePack(id);
+            if (router.canGoBack()) router.back();
+            else router.replace('/packs');
+          },
+        },
+      ],
+    });
 
-  type PlaceholderItem = {
-    key: string;
-    placeholder: true;
-  };
-
-  const visibleActions = actions.filter((a) => a.show);
-  const normalizedActions: (ActionItem | PlaceholderItem)[] = [...visibleActions];
-  if (normalizedActions.length % 2 === 1) {
-    normalizedActions.push({ key: '__placeholder__', placeholder: true });
-  }
-
-  const actionBtnClass = 'w-full h-14 flex-row items-center justify-start gap-2';
+  // Top app bar: Edit stays one tap away; everything else sits behind ⋮, as in Keep and Gmail.
+  // Adding an item is the floating button, so the bar has no +.
+  const header = (
+    <Stack.Screen
+      options={{
+        headerRight: () => (
+          <View className="flex-row items-center">
+            {isOwnedByUser ? (
+              <Button
+                testID={testIds.packs.editBtn}
+                variant="plain"
+                size="icon"
+                accessibilityLabel={t('common.edit')}
+                onPress={() => router.push({ pathname: '/pack/[id]/edit', params: { id } })}
+              >
+                <Icon name="pencil-outline" color={colors.grey2} />
+              </Button>
+            ) : null}
+            <View testID={testIds.packs.moreActionsBtn} className="pr-3">
+              <OverflowMenu actions={overflowActions} accessibilityLabel={t('common.more')} />
+            </View>
+          </View>
+        ),
+      }}
+    />
+  );
 
   if (!isOwnedByUser && isLoading) {
     return (
       <SafeAreaView className="flex-1 bg-background">
         <View className="flex-1 items-center justify-center p-4">
           <ActivityIndicator />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!isOwnedByUser && error instanceof PackUnavailableError) {
+    return (
+      <SafeAreaView className="flex-1 bg-background">
+        <View
+          className="flex-1 items-center justify-center gap-3 p-8"
+          testID={testIds.packs.unavailableState}
+        >
+          <Icon name="bag-personal-off-outline" size={56} color={colors.grey} />
+          <Text className="text-center text-xl font-medium">{t('packs.unavailableTitle')}</Text>
+          <Text wrap className="text-center text-muted-foreground">
+            {t('packs.unavailableBody')}
+          </Text>
+          <Button variant="tonal" className="mt-2" onPress={router.back}>
+            <Text>Go Back</Text>
+          </Button>
         </View>
       </SafeAreaView>
     );
@@ -465,277 +509,215 @@ export function PackDetailScreen() {
     );
   }
 
+  const analysis = computeWeightAnalysis({
+    items: pack.items ?? [],
+    includeWornAndConsumable: true,
+  });
+  const itemCount = pack.items?.length ?? 0;
+  const filterValues = ['all', 'worn', 'consumable'] as const;
+  const filterLabels = [t('packs.filterAll'), t('packs.filterWorn'), t('packs.filterConsumable')];
+  const packingLabel =
+    packingProgress.packed === 0
+      ? t('packs.startPacking')
+      : packingProgress.packed >= packingProgress.total
+        ? t('packs.reviewPacking')
+        : t('packs.continuePacking');
+  const selectedFilterIndex = Math.max(0, (filterValues as readonly string[]).indexOf(activeTab));
+
   return (
     <SafeAreaView className="flex-1" edges={['bottom']}>
-      <ScrollView stickyHeaderIndices={[2]} contentContainerClassName="pb-24">
-        {pack.image && (
+      {header}
+      <ScrollView
+        {...appBarScroll}
+        contentContainerStyle={{ paddingBottom: FAB_CLEARANCE + 24 }}
+        refreshControl={
+          isOwnedByUser ? undefined : (
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void handleRefresh()}
+              colors={[colors.primary]}
+              progressBackgroundColor={colors.card}
+            />
+          )
+        }
+      >
+        {pack.image ? (
           <Image
             source={{ uri: pack.image }}
-            className="h-48 w-full"
+            style={{ width: '100%', aspectRatio: 16 / 9 }}
             resizeMode="cover"
-            style={Platform.select({ web: { width: '100%', height: 192 } })}
           />
-        )}
+        ) : null}
 
-        {/* Header */}
-        <View className="mb-4 p-4">
-          <View className="mb-2 flex-row items-start justify-between">
-            <Text className="flex-1 text-2xl font-bold text-foreground">{pack.name}</Text>
-            <Button variant="plain" size="icon" onPress={handleSharePack}>
-              <Icon
-                materialIcon={{ type: 'MaterialIcons', name: 'share' }}
-                ios={{ name: 'square.and.arrow.up' }}
-                size={22}
-                color={colors.grey2}
+        {/* Header: what this pack is */}
+        <View className="gap-2 px-4 pt-4">
+          <Text variant="title1" className="font-semibold">
+            {pack.name}
+          </Text>
+          <View className="flex-row flex-wrap items-center gap-2">
+            {pack.category ? (
+              <TonalChip
+                label={pack.category.charAt(0).toUpperCase() + pack.category.slice(1)}
+                icon="tag-outline"
               />
-            </Button>
+            ) : null}
+            <TonalChip
+              label={pack.isPublic ? t('packs.public') : t('packs.private')}
+              icon={pack.isPublic ? 'earth' : 'lock-outline'}
+            />
+            {isViewer ? (
+              <TonalChip
+                label={t('sharedPacks.detail.viewOnly')}
+                icon="eye-outline"
+                tone="primary"
+              />
+            ) : null}
           </View>
-          <View className="mb-2">
-            {pack.category && <Text variant="footnote">{pack.category}</Text>}
-          </View>
-
-          {pack.description && (
-            <Text wrap className="mb-4 text-muted-foreground">
+          {membership && isSharedPack ? (
+            <PackMembersRow members={membership} onPress={openSharing} />
+          ) : null}
+          {pack.description ? (
+            <Text wrap variant="body" className="text-muted-foreground">
               {pack.description}
             </Text>
-          )}
-
-          <View className="mb-4 flex-row justify-between">
-            <View>
-              <Text className="mb-1 text-xs uppercase text-muted-foreground">
-                {t('packs.baseWeightLabelUpper')}
-              </Text>
-              <WeightBadge weight={pack.baseWeight || 0} unit="g" type="base" />
-            </View>
-            <View>
-              <Text className="mb-1 text-xs uppercase text-muted-foreground">
-                {t('packs.totalWeightLabelUpper')}
-              </Text>
-              <WeightBadge weight={pack.totalWeight || 0} unit="g" type="total" />
-            </View>
-            <View>
-              <Text className="mb-1 text-xs uppercase text-muted-foreground">
-                {t('packs.itemsCountLabelUpper')}
-              </Text>
-              <Chip textClassName="text-center text-xs" variant="secondary">
-                {pack.items?.length || 0}
-              </Chip>
-            </View>
-          </View>
-
-          {pack.tags && pack.tags.length > 0 && (
-            <View className="flex-row flex-wrap">
-              {pack.tags.map((tag) => (
-                <Chip
-                  key={tag}
-                  className="mb-1 mr-2"
-                  textClassName="text-xs text-center"
-                  variant="outline"
-                >
-                  #{tag}
-                </Chip>
-              ))}
-            </View>
-          )}
-
-          {/* Packing Progress Summary (visible when not in packing mode and progress exists) */}
-          {!isPackingMode && packingProgress.packed > 0 && (
-            <View className="mt-4 rounded-lg border border-border bg-card p-3">
-              <View className="mb-2 flex-row items-center justify-between">
-                <Text variant="subhead" className="font-medium">
-                  Packing Progress
-                </Text>
-                <Text
-                  variant="footnote"
-                  className={getProgressTextColor(packingProgress.percentage)}
-                >
-                  {packingProgress.packed}/{packingProgress.total} items ·{' '}
-                  {packingProgress.percentage}%
-                </Text>
-              </View>
-              <View className="h-2 overflow-hidden rounded-full bg-muted">
-                <View
-                  className={cn(
-                    'h-full rounded-full',
-                    getProgressBarColor(packingProgress.percentage),
-                  )}
-                  style={{ width: `${packingProgress.percentage}%` }}
-                />
-              </View>
-            </View>
-          )}
+          ) : null}
         </View>
 
-        {/* Actions */}
-        <View className="p-4">
-          <View className="gap-4 flex-row items-center">
+        {/* Actions: one row of buttons, like an app's page on Google Play */}
+        <View className="flex-row items-center gap-2 px-4 pt-4">
+          {isOwnedByUser || isMember ? (
             <Button
-              variant="secondary"
-              onPress={handleAskAI}
+              variant="tonal"
               className="flex-1"
-              testID={testIds.packs.askAIBtn}
+              onPress={() => router.push({ pathname: '/pack/[id]/packing', params: { id } })}
+              testID={testIds.packs.startPackingBtn}
             >
-              <Text>Ask AI</Text>
+              <Icon name="bag-checked" size={18} />
+              <Text>{packingLabel}</Text>
             </Button>
+          ) : null}
+          <Button
+            variant="secondary"
+            className={isOwnedByUser || isMember ? undefined : 'flex-1'}
+            onPress={handleAskAI}
+            testID={testIds.packs.askAIBtn}
+          >
+            <Icon name="creation-outline" size={18} />
+            <Text>{t('packs.askAI')}</Text>
+          </Button>
+        </View>
 
-            {isOwnedByUser && (
-              <Button variant="secondary" onPress={handleAddItem} testID={testIds.packs.addItemBtn}>
-                <Text>Add Item</Text>
-              </Button>
-            )}
+        <SectionHeader title={t('packs.weight')} />
+        <WeightSummary
+          analysis={analysis}
+          breakdownTestID={testIds.weightAnalysis.packLink}
+          onOpenBreakdown={() =>
+            router.push({ pathname: '/weight-analysis/[id]', params: { id: pack.id } })
+          }
+        />
 
-            {isOwnedByUser && (
-              <Button
-                variant="secondary"
-                size="icon"
-                onPress={handleMoreActionsPress}
-                testID={testIds.packs.moreActionsBtn}
-              >
-                <Icon name="dots-horizontal" size={20} color={colors.grey2} />
-              </Button>
-            )}
+        {packingProgress.packed > 0 ? (
+          <View
+            className="mx-4 mt-2 gap-2 rounded-xl px-4 py-3"
+            style={{ backgroundColor: colors.card }}
+          >
+            <View className="flex-row items-center justify-between">
+              <Text variant="subhead" className="font-medium">
+                {t('packs.packingProgress')}
+              </Text>
+              <Text variant="footnote" className="text-muted-foreground">
+                {`${t('packs.packedOf', {
+                  packed: packingProgress.packed,
+                  total: packingProgress.total,
+                })} · ${packingProgress.percentage}%`}
+              </Text>
+            </View>
+            <LinearProgress value={packingProgress.percentage} />
           </View>
-        </View>
+        ) : null}
 
-        {/* Tabs */}
-        <View className="flex-row bg-background border-b border-border">
-          {isPackingMode ? (
-            <>
-              <TouchableOpacity className={getTabStyle('all')} onPress={() => setActiveTab('all')}>
-                <Text className={getTabTextStyle('all')}>All</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                className={getTabStyle('unpacked')}
-                onPress={() => setActiveTab('unpacked')}
-              >
-                <Text className={getTabTextStyle('unpacked')}>Unpacked</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                className={getTabStyle('packed')}
-                onPress={() => setActiveTab('packed')}
-              >
-                <Text className={getTabTextStyle('packed')}>Packed</Text>
-              </TouchableOpacity>
-            </>
-          ) : (
-            <>
-              <TouchableOpacity className={getTabStyle('all')} onPress={() => setActiveTab('all')}>
-                <Text className={getTabTextStyle('all')}>All Items</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                className={getTabStyle('worn')}
-                onPress={() => setActiveTab('worn')}
-              >
-                <Text className={getTabTextStyle('worn')}>Worn</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                className={getTabStyle('consumable')}
-                onPress={() => setActiveTab('consumable')}
-              >
-                <Text className={getTabTextStyle('consumable')}>Consumable</Text>
-              </TouchableOpacity>
-            </>
-          )}
-        </View>
-
-        {/* Content */}
-        <View>
-          {filteredItems.length > 0 ? (
-            <View className="p-4">
-              {filteredItems.map((item) => (
-                <PackItemCard
-                  key={item.id}
-                  item={item}
-                  dimOnSelect={isPackingMode && !!packedItems[item.id]}
-                  {...(isPackingMode
-                    ? { onSelect: handleItemSelect, selected: !!packedItems[item.id] }
-                    : { onPress: handleItemPress })}
-                />
-              ))}
-            </View>
-          ) : (
-            <View className="items-center justify-center p-4">
-              <Text className="text-muted-foreground">No items found</Text>
-            </View>
-          )}
-        </View>
-      </ScrollView>
-
-      {/* Packing Mode Toolbar */}
-      {isPackingMode && (
-        <View className="absolute border border-t-border bottom-0 left-0 right-0 px-4 py-3 bg-card border-b border-border">
-          {/* Progress Bar */}
-          <View className="mb-2 h-1.5 overflow-hidden rounded-full bg-muted">
-            <View
-              className={cn('h-full rounded-full', getProgressBarColor(packingProgress.percentage))}
-              style={{ width: `${packingProgress.percentage}%` }}
+        {/* Items, grouped by category with each group's subtotal */}
+        <SectionHeader title={t('packs.itemsCount', { count: itemCount })} />
+        {itemCount > 0 ? (
+          <View className="px-4 pb-2">
+            <SegmentedControl
+              values={filterLabels}
+              selectedIndex={selectedFilterIndex}
+              onIndexChange={(index) => setActiveTab(filterValues[index] ?? DEFAULT_TAB)}
             />
           </View>
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center gap-2">
-              {/* Close Button */}
-              <Button variant="plain" size="icon" onPress={handleExitPackingMode}>
-                <Icon name="close" size={20} color={colors.grey2} />
-              </Button>
-              {/* Progress Text */}
-              <Text variant="subhead" className="text-muted-foreground">
-                {packingProgress.packed}/{packingProgress.total} packed ·{' '}
-                <Text
-                  variant="subhead"
-                  className={getProgressTextColor(packingProgress.percentage)}
-                >
-                  {packingProgress.percentage}%
-                </Text>
-              </Text>
-            </View>
-            <View className="flex-row items-center gap-2">
-              {/* Reset Button */}
-              <Button variant="plain" onPress={handleResetPackingMode}>
-                <Text>Reset</Text>
-              </Button>
-              {/* Save Button */}
-              <Button variant="plain" onPress={handleSavePackingMode}>
-                <Text>Save</Text>
-              </Button>
-            </View>
+        ) : null}
+        {filteredItems.length > 0 ? (
+          <CategoryGroupedItems
+            items={filteredItems}
+            renderItem={(item) => (
+              <PackItemCard
+                key={item.id}
+                item={item}
+                onPress={handleItemPress}
+                shared={
+                  isSharedPack
+                    ? {
+                        addedByLabel: addedByLabel(item),
+                        remote:
+                          !isOwnedByUser && canEditItems
+                            ? { onDelete: deleteSharedItem }
+                            : undefined,
+                      }
+                    : undefined
+                }
+              />
+            )}
+          />
+        ) : itemCount === 0 ? (
+          <EmptyState
+            icon="bag-personal-outline"
+            title={t('packs.emptyPackTitle')}
+            body={canEditItems ? t('packs.emptyPackBody') : undefined}
+          />
+        ) : (
+          <View className="items-center p-8">
+            <Text variant="body" className="text-muted-foreground">
+              {t('packs.noItemsInFilter')}
+            </Text>
           </View>
-        </View>
-      )}
+        )}
+      </ScrollView>
 
-      {/* Bottom Sheet for More Actions */}
-      <Sheet
-        ref={bottomSheetRef}
-        enableDynamicSizing
-        enablePanDownToClose
-        backgroundStyle={{ backgroundColor: colors.card }}
-        onDismiss={handleBottomSheetDismiss}
-      >
-        <SheetView className="flex-1 px-4" style={{ flex: 1 }}>
-          {/* Revamped consistent 2-column action layout */}
-          <View className="flex-row flex-wrap -mx-1">
-            {normalizedActions.map((action) => (
-              <View key={action.key} className="w-1/2 px-1 mb-3">
-                {'placeholder' in action ? (
-                  <View className={actionBtnClass} />
-                ) : (
-                  <Button
-                    variant={action.variant}
-                    onPress={() => runBottomSheetAction(action.onPress)}
-                    disabled={action.disabled}
-                    className={actionBtnClass}
-                  >
-                    {action.icon}
-                    <Text className="text-sm font-normal pr-8">{action.label}</Text>
-                  </Button>
-                )}
-              </View>
-            ))}
-          </View>
-        </SheetView>
-      </Sheet>
+      {canEditItems ? (
+        <ExtendedFab
+          icon="plus"
+          label={t('packs.addItem')}
+          onPress={handleAddItem}
+          testID={testIds.packs.addItemBtn}
+        />
+      ) : null}
+
+      {isOwnedByUser ? (
+        <SharePackSheet
+          sheetRef={shareSheetRef}
+          name={pack.name}
+          itemCount={pack.items?.length ?? 0}
+          isPublic={pack.isPublic}
+          onChangeAccess={handleChangeAccess}
+          onShareLink={() => {
+            shareSheetRef.current?.dismiss();
+            void shareLink();
+          }}
+        />
+      ) : null}
 
       {/* Add Item Options Sheet */}
-      <AddPackItemActions ref={addItemActionsRef} packId={pack.id} />
+      <AddPackItemActions ref={addItemActionsRef} packId={pack.id} remote={!isOwnedByUser} />
+
+      {canOpenSharing ? (
+        <MembersSheet
+          sheetRef={membersSheetRef}
+          packId={pack.id}
+          packName={pack.name}
+          onLeft={handleLeft}
+        />
+      ) : null}
 
       {/* Gap Analysis Flow*/}
       <ActivityPicker

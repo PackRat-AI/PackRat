@@ -1,3 +1,4 @@
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Text } from '@packrat/ui/src/text';
 import { Markdown } from 'expo-app/components/Markdown';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
@@ -66,6 +67,7 @@ function DetailSkeleton() {
 }
 
 export const GuideDetailScreen = () => {
+  const appBarScroll = useTopAppBarScroll();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useColorScheme();
   const { t } = useTranslation();
@@ -122,7 +124,11 @@ export const GuideDetailScreen = () => {
     .slice(0, RELATED_COUNT);
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerStyle={CONTENT_STYLE}>
+    <ScrollView
+      {...appBarScroll}
+      className="flex-1 bg-background"
+      contentContainerStyle={CONTENT_STYLE}
+    >
       {tags.length > 0 ? (
         <View className="mb-4 flex-row flex-wrap gap-2">
           {tags.map((tag) => (

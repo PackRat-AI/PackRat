@@ -405,6 +405,9 @@ struct GoalEditorView: View {
                             .accessibilityLabel("Climbed")
                     }
                 }
+                .macDeleteMenu("Remove Peak") {
+                    peaks.removeAll { $0.peakKey == peak.peakKey }
+                }
             }
             .onDelete { peaks.remove(atOffsets: $0) }
             Button {
@@ -625,7 +628,12 @@ private struct ParkSelectionView: View {
             .accessibilityAddTraits(selection.contains(park.code) ? .isSelected : [])
             .accessibilityIdentifier("park_select_\(park.code)")
         }
+        .macReadableList()
+        #if os(macOS)
+        .sheetSearchField(text: $query, prompt: "Park or state")
+        #else
         .searchable(text: $query, prompt: "Park or state")
+        #endif
         .navigationTitle(selection.isEmpty ? "Choose Parks" : "\(selection.count) Selected")
         .toolbar {
             if !selection.isEmpty {

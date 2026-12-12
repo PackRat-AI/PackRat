@@ -22,7 +22,10 @@ export interface PackItem {
   templateItem?: PackTemplateItem | null;
   catalogItemId?: number;
   catalogItem?: CatalogItem | null;
-  userId?: number;
+  /** The owned Gear Inventory item this entry is, when it is linked. */
+  gearItemId?: string | null;
+  /** Who added the item; in a shared pack this may be any member. */
+  userId?: string | null;
   deleted: boolean;
   isAIGenerated: boolean;
   createdAt?: Date | string;

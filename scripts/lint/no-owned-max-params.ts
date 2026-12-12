@@ -68,6 +68,9 @@ const EXCLUDED_FILES = new Set([
   // Android drop-in for @expo/react-native-action-sheet: showActionSheetWithOptions must keep
   // the library's positional (options, callback) signature so call sites are unchanged.
   'packages/ui/src/action-sheet.android.tsx',
+  // TanStack Query's `retry` option is called as (failureCount, error); this hook's
+  // retry stops on a pack that is private or deleted, so it needs both.
+  'apps/expo/features/packs/hooks/usePackDetailsFromApi.ts',
   // Web shim that must mirror expo-secure-store's positional (key, value) API.
   'apps/expo/lib/secureStore.web.ts',
   // Web shim that must mirror expo-sqlite/kv-store's positional (key, value) API.
@@ -112,6 +115,7 @@ const EXTERNAL_CALLBACK_NAMES = new Set([
   'onSuccess',
   'orderBy',
   'renderItem',
+  'retry', // TanStack Query retry — (failureCount, error) is fixed by the library
   'set',
   'setItem',
   'webpack',

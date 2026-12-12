@@ -38,3 +38,14 @@ export function buildInstanceId(filename: string): string {
   }
   return id.slice(0, 100);
 }
+
+/**
+ * True when `ETL_WORKFLOW.create()` rejected because an instance with the
+ * requested ID already exists (including errored or terminated instances still
+ * inside their retention window). CF throws a plain `Error` with no numeric
+ * code; the message carries the `(instance.already_exists)` identifier.
+ * https://developers.cloudflare.com/workflows/build/workers-api/
+ */
+export function isWorkflowInstanceExistsError(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('(instance.already_exists)');
+}

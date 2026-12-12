@@ -1,4 +1,5 @@
 import { useActionSheet } from '@packrat/ui/src/action-sheet';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
@@ -61,6 +62,7 @@ function isOutcome(status: OnDeviceIdentificationState['status']): status is Out
  * answer afterwards when it can be reached.
  */
 export function OnDeviceIdentificationScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const { t } = useTranslation();
   const router = useRouter();
   const { colors } = useColorScheme();
@@ -146,7 +148,7 @@ export function OnDeviceIdentificationScreen() {
     <>
       <Stack.Screen options={{ title: t('wildlife.identifySpecies'), headerBackVisible: true }} />
 
-      <ScrollView className="flex-1 bg-background">
+      <ScrollView {...appBarScroll} className="flex-1 bg-background">
         <View className="mx-4 mt-4 mb-3">
           {selectedImage ? (
             <View className="relative">

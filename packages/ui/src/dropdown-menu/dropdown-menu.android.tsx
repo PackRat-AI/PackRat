@@ -4,9 +4,10 @@ import {
   Text as JCText,
   RNHostView,
 } from '@expo/ui/jetpack-compose';
+import { Icon } from 'expo-app/components/Icon';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import * as React from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { ThemedHost as JCHost } from '../themed-host';
 import type { DropdownItem, DropdownMenuProps, DropdownSubMenu } from './types';
 
@@ -44,11 +45,15 @@ import type { DropdownItem, DropdownMenuProps, DropdownSubMenu } from './types';
  *
  * Other gaps, handled explicitly rather than silently dropped:
  * - `subTitle` — no second-line slot, so it is appended to the label.
+ * - `androidIcon` — a MaterialCommunityIcons name, drawn in the `LeadingIcon` slot through an RN host
+ *   view, tinted red on a destructive item.
  * - `icon` — no `LeadingIcon` slot is emitted, because ours is a name string and the native slot needs
  *   a drawable. Note the RN implementation doesn't render these icons on Android either: call sites
  *   pass SF Symbol names (`house.fill`), so both old and new show the same `?` placeholder. Verified by
  *   capturing the RN menu on the same screen — this migration is visually equivalent, and the missing
  *   icons are a pre-existing SF-Symbol-on-Android gap, not a regression.
+ * - `state` — a checkable item gets a leading check in an RN host view (the native icon slot needs a
+ *   drawable), and an unchecked one keeps the same indent so labels stay aligned, as M3 menus do.
  * - `keepOpenOnPress` — the native menu always closes on selection.
  * - Nested submenus — Compose's `DropdownMenu` has no submenu slot, so they are flattened inline.
  * - The `material*` positioning props — the native menu anchors itself. Accepted and ignored, the same
@@ -99,6 +104,30 @@ function DropdownMenu({ items, children, onItemPress, enabled, testID }: Dropdow
                 onItemPress?.(rest);
               }}
             >
+              {item.state ? (
+                <JCDropdownMenuItem.LeadingIcon>
+                  <RNHostView matchContents>
+                    <View style={{ width: 24, height: 24 }}>
+                      {item.state.checked ? (
+                        <Icon name="check" size={24} color={colors.foreground} />
+                      ) : null}
+                    </View>
+                  </RNHostView>
+                </JCDropdownMenuItem.LeadingIcon>
+              ) : item.androidIcon ? (
+                <JCDropdownMenuItem.LeadingIcon>
+                  <RNHostView matchContents>
+                    <View style={{ width: 24, height: 24 }}>
+                      <Icon
+                        name={item.androidIcon}
+                        materialIcon={{ type: 'MaterialCommunityIcons' }}
+                        size={24}
+                        color={item.destructive ? colors.destructive : colors.grey2}
+                      />
+                    </View>
+                  </RNHostView>
+                </JCDropdownMenuItem.LeadingIcon>
+              ) : null}
               <JCDropdownMenuItem.Text>
                 <JCText>
                   {item.subTitle ? `${item.title ?? ''} — ${item.subTitle}` : (item.title ?? '')}

@@ -148,7 +148,7 @@ private struct ActivityChips: View {
     let activities: [TripActivity]
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
             HStack(spacing: 6) {
                 ForEach(activities) { activity in
                     Label(activity.label, systemImage: activity.symbol)
@@ -168,6 +168,12 @@ private struct ActivityChips: View {
 /// Fills a trip log by hand, from a GPS track file, or both: a track sets the
 /// distance, climbing and route, and any figure can still be corrected.
 struct TripLogEditor: View {
+    #if os(macOS)
+    private static let drawVerb = "click"
+    #else
+    private static let drawVerb = "tap"
+    #endif
+
     let trip: Trip
     let viewModel: TripsViewModel
 
@@ -249,12 +255,13 @@ struct TripLogEditor: View {
                 } header: {
                     Text("Route")
                 } footer: {
-                    Text("Export a GPX file from your watch, Strava, AllTrails, Gaia GPS or another app. PackRat reads the distance, climbing and route from it. Or tap out the way you went on the map.")
+                    Text("Export a GPX file from your watch, Strava, AllTrails, Gaia GPS or another app. PackRat reads the distance, climbing and route from it. Or \(Self.drawVerb) out the way you went on the map.")
                 }
 
                 Section {
                     ForEach(trails, id: \.self) { trail in
                         TripTrailRow(trail: trail, unit: unit)
+                            .macDeleteMenu("Remove Trail") { trails.removeAll { $0 == trail } }
                     }
                     .onDelete { trails.remove(atOffsets: $0) }
                     Button {
@@ -275,6 +282,7 @@ struct TripLogEditor: View {
                 Section {
                     ForEach(summits, id: \.self) { summit in
                         SummitRow(summit: summit, unit: unit)
+                            .macDeleteMenu("Remove Summit") { summits.removeAll { $0 == summit } }
                     }
                     .onDelete { summits.remove(atOffsets: $0) }
                     Button {
@@ -303,7 +311,7 @@ struct TripLogEditor: View {
                     Text("Distance & Climbing")
                 } footer: {
                     Text("Total for the whole trip. Leave blank if you don't know."
-                        + (showsTrailDistances ? " Tap a trail distance to use the length of the trails you picked." : ""))
+                        + (showsTrailDistances ? " Choose a trail distance to use the length of the trails you picked." : ""))
                 }
 
                 Section {
@@ -426,7 +434,8 @@ struct TripLogEditor: View {
         HStack {
             Text(title)
             Spacer()
-            TextField("0", text: text)
+            TextField(title, text: text, prompt: Text("0"))
+                .labelsHidden()
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()
                 .focused($focusedField, equals: field)

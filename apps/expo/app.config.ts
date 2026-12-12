@@ -174,7 +174,7 @@ export default (): ExpoConfig =>
       {
         name: getAppName(),
         slug: 'packrat',
-        version: '2.5.0',
+        version: '2.6.0',
         scheme: 'packrat',
         web: {
           bundler: 'metro',
@@ -350,7 +350,7 @@ export default (): ExpoConfig =>
           // expo-contacts adds write access; choosing an emergency contact only reads one.
           blockedPermissions: ['android.permission.WRITE_CONTACTS'],
           googleServicesFile: getGoogleServicesFile(),
-          // Shared post links open the post in the app. `autoVerify` checks
+          // Shared post and pack links open the post or pack in the app. `autoVerify` checks
           // packratai.com/.well-known/assetlinks.json, which lists the Play signing key, so
           // only Play builds verify; dev and preview builds fall back to the disambiguation sheet.
           intentFilters: [
@@ -360,6 +360,8 @@ export default (): ExpoConfig =>
               data: [
                 { scheme: 'https', host: 'packratai.com', pathPrefix: '/p/' },
                 { scheme: 'https', host: 'www.packratai.com', pathPrefix: '/p/' },
+                { scheme: 'https', host: 'packratai.com', pathPrefix: '/packs/' },
+                { scheme: 'https', host: 'www.packratai.com', pathPrefix: '/packs/' },
               ],
               category: ['BROWSABLE', 'DEFAULT'],
             },

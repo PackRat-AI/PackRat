@@ -208,6 +208,37 @@ describe('runPendingPartitionOperation', () => {
     });
   });
 
+  it('finishes an interrupted sign-out without clearing the guest data it restored', () => {
+    // The previous launch cleared the account's data, recorded the restore stage, and moved
+    // `packs` back from the guest vault before stopping; `trips` was still in the vault.
+    const { store, map } = memoryStore({
+      [PARTITION_JOURNAL_KEY]: json({ kind: 'clear', stage: 'restore' }),
+      packs: json({ guest: {} }),
+      'vault:guest:trips': json({ guestTrip: {} }),
+    });
+    expect(runPendingPartitionOperation(store)).toBe('clear');
+    expect(Object.fromEntries(map)).toEqual({
+      packs: json({ guest: {} }),
+      trips: json({ guestTrip: {} }),
+    });
+  });
+
+  it('records the restore stage before bringing guest data back', () => {
+    const stages: unknown[] = [];
+    const { store } = memoryStore({
+      [PARTITION_JOURNAL_KEY]: json({ kind: 'clear' }),
+      packs: json({ mine: {} }),
+      'vault:guest:packs': json({ guest: {} }),
+    });
+    const setItemSync = store.setItemSync;
+    store.setItemSync = (key, value) => {
+      if (key === PARTITION_JOURNAL_KEY) stages.push(JSON.parse(value).stage);
+      setItemSync(key, value);
+    };
+    runPendingPartitionOperation(store);
+    expect(stages).toEqual(['restore']);
+  });
+
   it('repairs a device where the signed-in account also has data aside', () => {
     const { store, map, read } = memoryStore({
       user: json({ id: 'u1' }),

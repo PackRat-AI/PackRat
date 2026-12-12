@@ -1,6 +1,18 @@
 import { AIService, CatalogService, WeatherService } from '@packrat/api/services';
 import { executeSqlAiTool } from '@packrat/api/services/executeSqlAiTool';
+import { captureApiException } from '@packrat/api/utils/sentry';
 import { z } from 'zod';
+
+// Name geocoders (OpenWeather, WeatherAPI) resolve landmarks to the wrong place:
+// "Yosemite Valley" lands in Kentucky, "Mount Rainier" in Maryland. The model knows where
+// a trail, park or peak is, so it supplies the coordinates and the name is only a label.
+const weatherPlaceInput = {
+  location: z.string().describe('The place as the user would name it, e.g. "Yosemite Valley"'),
+  lat: z.number().min(-90).max(90).describe('Latitude of the place, in decimal degrees'),
+  lon: z.number().min(-180).max(180).describe('Longitude of the place, in decimal degrees'),
+};
+
+const isoDateInput = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 
 export async function createTools(userId: string) {
   const { tool } = await import('ai');
@@ -91,15 +103,16 @@ export async function createTools(userId: string) {
     }),
 
     getWeatherForLocation: tool({
-      description: 'Get current weather information for a specific location.',
-      inputSchema: z.object({
-        location: z
-          .string()
-          .describe('Location to get weather for (city, state, coordinates, or trail name)'),
-      }),
-      execute: async ({ location }) => {
+      description:
+        'Get the weather right now at a location. For any future day ("tomorrow", "this ' +
+        'weekend", trip dates) use getWeatherForecast instead.',
+      inputSchema: z.object(weatherPlaceInput),
+      execute: async ({ location, lat, lon }) => {
         try {
-          const weatherData = await weatherService.getWeatherForLocation(location);
+          const weatherData = await weatherService.getWeatherForLocation({
+            location,
+            coordinates: { lat, lon },
+          });
           return {
             success: true,
             data: {
@@ -122,11 +135,51 @@ export async function createTools(userId: string) {
       },
     }),
 
+    getWeatherForecast: tool({
+      description:
+        'Get the daily weather forecast (up to 10 days from today) for a location: condition, ' +
+        'high and low, chance of rain and snow, precipitation and max wind per day. Use it for ' +
+        'any question about a future day, such as "tomorrow", "this weekend" or trip dates; ' +
+        'work out the dates from the current date and pass them as startDate and endDate.',
+      inputSchema: z.object({
+        ...weatherPlaceInput,
+        startDate: isoDateInput.optional().describe('First day wanted, YYYY-MM-DD'),
+        endDate: isoDateInput.optional().describe('Last day wanted, YYYY-MM-DD (inclusive)'),
+      }),
+      execute: async ({ location, lat, lon, startDate, endDate }) => {
+        try {
+          const data = await weatherService.getForecastForLocation({
+            location,
+            coordinates: { lat, lon },
+            startDate,
+            endDate,
+            userId,
+          });
+          return { success: true, data };
+        } catch (error) {
+          captureApiException({
+            error,
+            operation: 'aiTools.getWeatherForecast',
+            userId,
+            extra: { location, lat, lon, startDate, endDate },
+          });
+          return {
+            success: false,
+            error: error instanceof Error ? error.message : 'Failed to get the forecast',
+          };
+        }
+      },
+    }),
+
     getCatalogItems: tool({
       description:
-        'Retrieve items from the comprehensive gear database with optional filters or search criteria.',
+        'Look up gear catalog items by exact product name or brand (for example "MSR Hubba Hubba" ' +
+        'or "Zpacks"), or browse a category. Matches words literally, so do not use it for ' +
+        'descriptive requests like "ultralight two-person tent" — use catalogVectorSearch for ' +
+        'those. If a search query finds nothing, this tool automatically retries as a ' +
+        'meaning-based search and returns those results with fallback: "catalogVectorSearch".',
       inputSchema: z.object({
-        query: z.string().optional().describe('Optional search query to filter catalog items'),
+        query: z.string().optional().describe('Exact product name or brand to look up'),
         category: z.string().optional().describe('Optional category to filter catalog items'),
         limit: z
           .number()
@@ -144,8 +197,46 @@ export async function createTools(userId: string) {
             limit: limit || 10,
             offset: offset || 0,
           });
+          // A literal keyword (or a guessed category) often misses gear the
+          // catalog does carry. Retry by meaning before the model can tell the
+          // user nothing exists (#3078). Only the first page falls back, so
+          // paging an exhausted keyword search does not restart from page one.
+          const trimmedQuery = query?.trim();
+          if (data.items.length === 0 && trimmedQuery && !offset) {
+            const pageSize = limit || 10;
+            const wantedCategory = category?.trim().toLowerCase();
+            // vectorSearch has no category filter, so over-fetch and keep only
+            // items in the requested category (same substring match as the
+            // keyword search) rather than silently dropping the constraint.
+            const related = await catalogService.vectorSearch({
+              q: trimmedQuery,
+              opts: { limit: wantedCategory ? Math.min(pageSize * 5, 100) : pageSize, offset: 0 },
+            });
+            const items = wantedCategory
+              ? related.items
+                  .filter((item) =>
+                    item.categories?.some((c) => c.toLowerCase().includes(wantedCategory)),
+                  )
+                  .slice(0, pageSize)
+              : related.items;
+            if (items.length > 0) {
+              return {
+                success: true,
+                fallback: 'catalogVectorSearch' as const,
+                data: wantedCategory
+                  ? { items, total: items.length, limit: pageSize, offset: 0, nextOffset: 0 }
+                  : related,
+              };
+            }
+          }
           return { success: true, data };
         } catch (error) {
+          captureApiException({
+            error,
+            operation: 'aiTool.getCatalogItems',
+            userId,
+            extra: { query, category, limit, offset },
+          });
           console.error('getCatalogItems tool error', error);
           return {
             success: false,
@@ -156,7 +247,11 @@ export async function createTools(userId: string) {
     }),
 
     catalogVectorSearch: tool({
-      description: 'Search the comprehensive gear database using vector search.',
+      description:
+        'Default way to search the gear catalog. Finds items by meaning, so use it for any ' +
+        'natural-language or descriptive gear request (for example "ultralight two-person ' +
+        'tent", "warm sleeping bag for winter", "waterproof hiking boots"). Use ' +
+        'getCatalogItems only for an exact product name or brand, or to browse a category.',
       inputSchema: z.object({
         query: z.string().min(1).describe('Search query to find catalog items'),
         limit: z
@@ -233,7 +328,7 @@ export async function createTools(userId: string) {
           const result = await aiService.perplexitySearch(query);
           return { data: result, success: true };
         } catch (error) {
-          console.error('webSearchTool', error);
+          captureApiException({ error, operation: 'aiTools.webSearch', extra: { query } });
           return {
             success: false,
             error: error instanceof Error ? error.message : 'Search failed',

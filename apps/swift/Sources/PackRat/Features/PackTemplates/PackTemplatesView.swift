@@ -11,6 +11,7 @@ struct PackTemplatesListView: View {
     var showsGuestLimitInList = true
     @Environment(AuthManager.self) private var authManager
     @State private var showingNewTemplate = false
+    @State private var templatePendingDeletion: PackTemplate?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     private var isCompact: Bool {
@@ -125,6 +126,23 @@ struct PackTemplatesListView: View {
             }
         }
         .listStyle(.plain)
+        #if os(macOS)
+        .onDeleteCommand {
+            templatePendingDeletion = viewModel.myTemplates.first { $0.id == selectedId }
+        }
+        .alert(
+            "Delete \(templatePendingDeletion?.name ?? "Template")?",
+            isPresented: Binding(get: { templatePendingDeletion != nil }, set: { if !$0 { templatePendingDeletion = nil } }),
+            presenting: templatePendingDeletion
+        ) { template in
+            Button("Delete", role: .destructive) {
+                UserAction.start { try? await viewModel.deleteTemplate(template.id) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { template in
+            Text("\"\(template.name)\" will be deleted. This cannot be undone.")
+        }
+        #endif
     }
 
     private var shelfHeader: some View {
@@ -163,7 +181,8 @@ struct PackTemplatesListView: View {
             .font(.title2.bold())
             .foregroundStyle(.primary)
             .textCase(nil)
-            .padding(.top, 8)
+            .padding(.top, 20)
+            .padding(.bottom, 4)
     }
 
     private var mineEmptyState: some View {
@@ -226,7 +245,7 @@ private struct FeaturedTemplatesShelf: View {
     }
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
             LazyHStack(alignment: .top, spacing: 12) {
                 ForEach(Array(columns.enumerated()), id: \.offset) { _, column in
                     VStack(spacing: 0) {
@@ -457,6 +476,7 @@ struct PackTemplateDetailView: View {
     @State private var showingEditTemplate = false
     @State private var showingAddItem = false
     @State private var editingItem: PackTemplateItem?
+    @State private var viewingItem: PackTemplateItem?
     /// The pack a template was just applied to, pushed onto this stack so
     /// the result is the confirmation (no toast).
     @State private var appliedPackId: String?
@@ -476,6 +496,7 @@ struct PackTemplateDetailView: View {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal)
                 }
+
 
                 HStack(spacing: 10) {
                     if currentTemplate.isOfficial {
@@ -517,6 +538,7 @@ struct PackTemplateDetailView: View {
                     .padding(.horizontal)
                 }
             }
+            .padding(.top, 16)
             .padding(.bottom)
             .readableWidth()
         }
@@ -543,6 +565,9 @@ struct PackTemplateDetailView: View {
         }
         .sheet(item: $editingItem) { item in
             PackTemplateItemFormView(viewModel: viewModel, templateId: currentTemplate.id, existingItem: item)
+        }
+        .sheet(item: $viewingItem) { item in
+            TemplateItemDetailSheet(item: item)
         }
         .task { if packsVM.packs.isEmpty { await packsVM.load(context: modelContext) } }
     }
@@ -607,7 +632,15 @@ struct PackTemplateDetailView: View {
 
     @ViewBuilder
     private func templateItemRow(_ item: PackTemplateItem) -> some View {
-        TemplateItemRow(item: item)
+        Button {
+            // Your own template's items open for editing; an official
+            // template's open read-only.
+            if currentTemplate.isOfficial { viewingItem = item } else { editingItem = item }
+        } label: {
+            TemplateItemRow(item: item)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
             .accessibilityIdentifier("template_item_row_\(item.id)")
             .contextMenu {
                 if !currentTemplate.isOfficial {
@@ -622,6 +655,47 @@ struct PackTemplateDetailView: View {
     }
 }
 
+/// Read-only view of an official template's item.
+private struct TemplateItemDetailSheet: View {
+    let item: PackTemplateItem
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent("Name", value: item.name)
+                    if let category = item.category, !category.isEmpty {
+                        LabeledContent("Category", value: category.capitalized)
+                    }
+                    if let weight = item.weight, let unit = item.weightUnit {
+                        LabeledContent("Weight", value: "\(weight.formatted(.number.precision(.fractionLength(0...2)))) \(unit)")
+                    }
+                    LabeledContent("Quantity", value: "\(item.quantity ?? 1)")
+                    if item.worn == true { LabeledContent("Worn", value: "Yes") }
+                    if item.consumable == true { LabeledContent("Consumable", value: "Yes") }
+                }
+                if let notes = item.notes, !notes.isEmpty {
+                    Section("Notes") {
+                        Text(notes).textSelection(.enabled)
+                    }
+                }
+            }
+            .packRatFormStyle()
+            .navigationTitle(item.name)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .formSheetSize(minWidth: 420, minHeight: 320)
+    }
+}
+
 private struct TemplateItemRow: View {
     let item: PackTemplateItem
 
@@ -631,7 +705,7 @@ private struct TemplateItemRow: View {
                 Text(item.name).font(.body)
                 HStack(spacing: 8) {
                     if let w = item.weight, let u = item.weightUnit {
-                        Label(String(format: "%.0f %@", w, u), systemImage: "scalemass")
+                        Label("\(w.formatted(.number.precision(.fractionLength(0...2)))) \(u)", systemImage: "scalemass")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     if let qty = item.quantity, qty > 1 {

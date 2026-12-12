@@ -1,3 +1,4 @@
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Text } from '@packrat/ui/src/text';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { Stack, useLocalSearchParams } from 'expo-router';
@@ -19,6 +20,7 @@ const DANGER_TEXT = {
 } as const;
 
 export function SpeciesDetailScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
   const [historyLoadable] = useAtom(wildlifeHistoryAtom);
@@ -79,7 +81,7 @@ export function SpeciesDetailScreen() {
   return (
     <>
       <Stack.Screen options={{ title: displaySpecies.commonName }} />
-      <ScrollView className="flex-1 bg-background">
+      <ScrollView {...appBarScroll} className="flex-1 bg-background">
         <View className="p-4">
           {/* Header */}
           <View className="mb-4">

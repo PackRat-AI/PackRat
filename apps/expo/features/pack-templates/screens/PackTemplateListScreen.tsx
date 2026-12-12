@@ -1,4 +1,4 @@
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { SearchOverlay } from '@packrat/ui/src/search-overlay';
 import { Text } from '@packrat/ui/src/text';
@@ -37,6 +37,7 @@ export function PackTemplateListScreen() {
   const templates = usePackTemplates();
   const [searchValue, setSearchValue] = useAtom(templateSearchValueAtom);
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
 
   const official = useMemo(() => templates.filter((tpl) => tpl.isAppTemplate), [templates]);
   const mine = useMemo(() => templates.filter((tpl) => !tpl.isAppTemplate), [templates]);
@@ -120,6 +121,7 @@ export function PackTemplateListScreen() {
 
   const listHeader = (
     <View>
+      <TopAppBarLargeTitle title={t('packTemplates.packTemplates')} />
       {official.length > 0 && (
         <>
           <OfficialShelfHeader onPress={openOfficialList} />
@@ -159,6 +161,7 @@ export function PackTemplateListScreen() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingBottom: 24 }}
         ListHeaderComponent={listHeader}
+        {...appBarScroll}
         renderItem={({ item }) => (
           <View className="px-4 pt-4">
             <PackTemplateCard templateId={item.id} onPress={handleCardPress} />

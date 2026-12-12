@@ -5,6 +5,18 @@ import Foundation
 extension Pack {
     var activeItems: [PackItem] { (items ?? []).filter { !$0.deleted } }
     var itemCount: Int { activeItems.count }
+
+    /// Worn weight in grams, from the items, split the same way as Weight
+    /// Analysis. The API sends only total and base weight, so the stored value
+    /// is a fallback for packs loaded without items.
+    var derivedWornWeight: Double? { itemWeights?.wornGrams ?? wornWeight }
+
+    /// Consumable weight in grams. See `derivedWornWeight`.
+    var derivedConsumableWeight: Double? { itemWeights?.consumableGrams ?? consumableWeight }
+
+    private var itemWeights: WeightAnalysis? {
+        items == nil ? nil : WeightAnalysis(items: activeItems, includeWornAndConsumable: false)
+    }
 }
 
 extension Array where Element == Pack {
@@ -198,6 +210,9 @@ enum AppWeightUnit: String, CaseIterable {
     /// every consuming `@AppStorage` spells it the same way.
     static let storageKey = "defaultAppWeightUnit"
 
+    /// Grams and kilograms read as metric; ounces and pounds as imperial.
+    var isMetric: Bool { self == .grams || self == .kg }
+
     /// Grams per one of this unit — the single source of truth for conversion in
     /// both directions.
     var gramsPerUnit: Double {
@@ -355,6 +370,8 @@ struct CreatePackItemRequest: Encodable {
     let catalogItemId: Int?
     /// R2 object key or absolute URL for the item's image.
     let image: String?
+    /// The Gear Inventory item this entry is linked to. Nil for unowned gear.
+    let gearItemId: String?
 
     init(
         id: String,
@@ -367,7 +384,8 @@ struct CreatePackItemRequest: Encodable {
         worn: Bool? = nil,
         notes: String? = nil,
         catalogItemId: Int? = nil,
-        image: String? = nil
+        image: String? = nil,
+        gearItemId: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -380,6 +398,7 @@ struct CreatePackItemRequest: Encodable {
         self.notes = notes
         self.catalogItemId = catalogItemId
         self.image = image
+        self.gearItemId = gearItemId
     }
 }
 
@@ -392,4 +411,28 @@ struct UpdatePackItemRequest: Encodable {
     let consumable: Bool?
     let worn: Bool?
     let notes: String?
+    var image: PackItemPhotoEdit = .keep
+
+    private enum CodingKeys: String, CodingKey {
+        case name, weight, weightUnit, quantity, category, consumable, worn, notes, image
+    }
+
+    // Hand-written so removing a photo sends an explicit `"image": null`. The
+    // synthesized encoder drops nil fields, which the PATCH reads as "leave it".
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(name, forKey: .name)
+        try container.encodeIfPresent(weight, forKey: .weight)
+        try container.encodeIfPresent(weightUnit, forKey: .weightUnit)
+        try container.encodeIfPresent(quantity, forKey: .quantity)
+        try container.encodeIfPresent(category, forKey: .category)
+        try container.encodeIfPresent(consumable, forKey: .consumable)
+        try container.encodeIfPresent(worn, forKey: .worn)
+        try container.encodeIfPresent(notes, forKey: .notes)
+        switch image {
+        case .keep: break
+        case .set(let value): try container.encode(value, forKey: .image)
+        case .remove: try container.encodeNil(forKey: .image)
+        }
+    }
 }

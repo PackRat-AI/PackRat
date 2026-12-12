@@ -15,7 +15,7 @@ import {
 } from 'expo-app/features/auth/lib/accountSwitch';
 import { AuthClientError, toAuthError } from 'expo-app/features/auth/lib/authErrors';
 import { markSessionRestored, setAuthMethod } from 'expo-app/features/auth/lib/session';
-import { userStore } from 'expo-app/features/auth/store';
+import { accountSwitchPending, userStore } from 'expo-app/features/auth/store';
 import {
   clearActivePartition,
   GUEST_OWNER,
@@ -118,7 +118,9 @@ export function useAuthActions() {
       username: `${user.firstName} ${user.lastName}`.trim(),
     });
 
-    // Same account back: sync resumes and pending local changes upload.
+    // Same account back: sync resumes and pending local changes upload. The stored session is now
+    // this account's, so no earlier unsettled switch can leak anything.
+    accountSwitchPending.set(false);
     markSessionRestored();
     setIsSignOutRedirecting(false);
     if (redirectAfter) redirect(redirectTo);
@@ -156,7 +158,7 @@ export function useAuthActions() {
       isNew: isNewAccount({
         createdAt: user.createdAt,
         now: Date.now(),
-        justSignedUp: consumeJustSignedUp(),
+        justSignedUp: consumeJustSignedUp(user.email),
       }),
       hasDormantData: accountHasDormantData(user.id),
     });
@@ -177,9 +179,14 @@ export function useAuthActions() {
         await switchAccount({ fromOwner: null, user, method });
         return true;
       case 'confirmSwitch': {
+        // The new account's session is already stored; hold this account's sync until the
+        // choice is made, so none of its queued writes go out under the other account.
+        // It lifts only once the other account's session is gone; a switch that fails before the
+        // restart leaves it paused, and the next launch ends the unsettled session.
+        accountSwitchPending.set(true);
         const confirmed = await confirmAccountSwitch(userStore.peek()?.email ?? '');
         if (!confirmed) {
-          await abandonSignIn(method);
+          if (await abandonSignIn(method)) accountSwitchPending.set(false);
           return false;
         }
         await switchAccount({ fromOwner: plan.previousUserId, user, method });
@@ -199,13 +206,29 @@ export function useAuthActions() {
     }
   };
 
-  /** Undoes a sign-in the user declined to switch to; the device's data stays as it was. */
-  const abandonSignIn = async (method: AuthMethod) => {
+  /**
+   * Undoes a sign-in the user declined to switch to; the device's data stays as it was. Resolves
+   * whether the app's session for that account was removed.
+   */
+  const abandonSignIn = async (method: AuthMethod): Promise<boolean> => {
+    // Each step runs on its own: a Google sign-out failure must not leave the app's
+    // session for the declined account in place.
+    if (method === 'google') {
+      try {
+        if (GoogleSignin.hasPreviousSignIn()) await GoogleSignin.signOut();
+      } catch (error) {
+        Sentry.captureException(error, {
+          tags: { auth_action: 'abandon_sign_in', step: 'google' },
+        });
+      }
+    }
     try {
-      if (method === 'google' && GoogleSignin.hasPreviousSignIn()) await GoogleSignin.signOut();
-      await authClient.signOut();
+      const { error } = await authClient.signOut();
+      if (error) throw toAuthError({ source: error, fallback: 'Sign out failed' });
+      return true;
     } catch (error) {
-      Sentry.captureException(error, { tags: { auth_action: 'abandon_sign_in' } });
+      Sentry.captureException(error, { tags: { auth_action: 'abandon_sign_in', step: 'session' } });
+      return false;
     }
   };
 
@@ -396,7 +419,7 @@ export function useAuthActions() {
       const name = [firstName, lastName].filter(Boolean).join(' ') || email;
       const { error } = await authClient.signUp.email({ email, password, name });
       if (error) throw toAuthError({ source: error, fallback: 'Sign up failed' });
-      markJustSignedUp();
+      markJustSignedUp(email);
       Sentry.addBreadcrumb({
         category: 'auth',
         message: 'Email sign up succeeded',

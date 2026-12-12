@@ -4,7 +4,7 @@ import { CatalogService } from '@packrat/api/services';
 import { generateEmbedding } from '@packrat/api/services/embeddingService';
 import { queueCatalogETL } from '@packrat/api/services/etl/queue';
 import { R2BucketService } from '@packrat/api/services/r2-bucket';
-import { buildInstanceId } from '@packrat/api/utils/buildInstanceId';
+import { buildInstanceId, isWorkflowInstanceExistsError } from '@packrat/api/utils/buildInstanceId';
 import { getEmbeddingText } from '@packrat/api/utils/embeddingHelper';
 import { getEnv, isLocalE2EApiEnv } from '@packrat/api/utils/env-validation';
 import { captureApiException } from '@packrat/api/utils/sentry';
@@ -484,6 +484,18 @@ export const catalogRoutes = new Elysia({ prefix: '/catalog' })
           .update(etlJobs)
           .set({ status: 'failed', completedAt: new Date() })
           .where(eq(etlJobs.id, jobId));
+        // Instance IDs are derived from source + filename, so re-triggering the
+        // same file collides with the earlier run. Surface that as a conflict the
+        // caller can act on rather than a generic 500.
+        if (isWorkflowInstanceExistsError(err)) {
+          return status(409, {
+            error:
+              `A workflow instance with id "${instanceId}" already exists for this file. ` +
+              'Re-run with ?engine=queue, or use a different filename.',
+            code: 'ETL_WORKFLOW_INSTANCE_EXISTS',
+            workflowInstanceId: instanceId,
+          });
+        }
         throw err;
       }
 

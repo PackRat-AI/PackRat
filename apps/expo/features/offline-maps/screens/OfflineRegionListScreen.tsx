@@ -1,3 +1,4 @@
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
@@ -25,6 +26,7 @@ const SECTION_TITLE_KEYS = Object.freeze({
  * big to save whole stay listed with a note, and open on the picker's explanation of the fix.
  */
 export function OfflineRegionListScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const { t } = useTranslation();
   const router = useRouter();
   const { colors } = useColorScheme();
@@ -72,6 +74,7 @@ export function OfflineRegionListScreen() {
       testID={testIds.offlineMaps.regionList}
     >
       <SectionList
+        {...appBarScroll}
         sections={sections}
         keyExtractor={(item) => item.region.id}
         keyboardShouldPersistTaps="handled"

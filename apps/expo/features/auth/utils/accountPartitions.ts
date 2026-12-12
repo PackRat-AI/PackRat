@@ -277,7 +277,11 @@ export type PartitionOperation =
       stage?: 'stash' | 'restore';
     }
   /** Sign-out or account deletion: drop the active partition, bring kept guest data back. */
-  | { kind: 'clear' };
+  | {
+      kind: 'clear';
+      /** Progress, so a launch interrupted mid-restore never clears the guest data it brought back. */
+      stage?: 'clear' | 'restore';
+    };
 
 export function writePartitionJournal({
   store,
@@ -291,7 +295,9 @@ export function writePartitionJournal({
 
 function readPartitionJournal(store: SyncKeyValueStore): PartitionOperation | null {
   const record = parseRecord(store.getItemSync(PARTITION_JOURNAL_KEY));
-  if (record?.kind === 'clear') return { kind: 'clear' };
+  if (record?.kind === 'clear') {
+    return { kind: 'clear', stage: record.stage === 'restore' ? 'restore' : 'clear' };
+  }
   if (
     record?.kind === 'switch' &&
     isString(record.toUserId) &&
@@ -344,7 +350,10 @@ export function runPendingPartitionOperation(
   const operation = readPartitionJournal(store);
   if (operation?.kind === 'switch') applySwitch({ store, operation });
   if (operation?.kind === 'clear') {
-    clearActivePartition(store);
+    if (operation.stage !== 'restore') {
+      clearActivePartition(store);
+      writePartitionJournal({ store, operation: { kind: 'clear', stage: 'restore' } });
+    }
     restoreVault({ store, owner: GUEST_OWNER });
   }
   store.removeItemSync(PARTITION_JOURNAL_KEY);

@@ -54,6 +54,77 @@ export function listUserPacksFromStore({
   return { success: true, data: matches };
 }
 
+/**
+ * Reduce a pack name or a model-invented id to a comparable slug: lowercase
+ * letters and digits, every other run of characters collapsed to one hyphen.
+ * "Enchantments Overnighter" and "enchantments-overnighter" both become
+ * "enchantments-overnighter".
+ */
+function slugify(value: string): string {
+  let slug = '';
+  for (const char of value.toLocaleLowerCase()) {
+    const isWordChar = char.toLocaleUpperCase() !== char || (char >= '0' && char <= '9');
+    if (isWordChar) slug += char;
+    else if (slug && !slug.endsWith('-')) slug += '-';
+  }
+  return slug.endsWith('-') ? slug.slice(0, -1) : slug;
+}
+
+/**
+ * Find the live pack a tool call refers to.
+ *
+ * Tries the value as a pack id first. Small on-device models often skip
+ * `listUserPacks` and pass the pack's name, or a slug of it, as the id, so on
+ * an id miss the value is matched against pack names by slug — but only when
+ * exactly one live pack matches, so an ambiguous name never picks a pack.
+ */
+export function resolvePackRef({
+  packs,
+  ref,
+}: {
+  packs: Record<string, PackInStore>;
+  ref: string;
+}): PackInStore | undefined {
+  const byId = packs[ref];
+  if (byId && !byId.deleted) return byId;
+
+  const target = slugify(ref);
+  if (!target) return undefined;
+  const matches = Object.values(packs).filter(
+    (pack) => !pack.deleted && slugify(pack.name) === target,
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+export type PackNotFound = {
+  success: false;
+  error: string;
+  availablePacks: { id: string; name: string }[];
+};
+
+/**
+ * Failure result for a pack ref that resolves to nothing.
+ *
+ * Carries the user's live packs so the model can retry with a real id in the
+ * same turn instead of asking the user to repeat a name they already typed.
+ */
+export function packNotFound({
+  packs,
+  ref,
+}: {
+  packs: Record<string, PackInStore>;
+  ref: string;
+}): PackNotFound {
+  return {
+    success: false,
+    error: `No pack matches "${ref}". Retry with the id of the matching pack from availablePacks.`,
+    availablePacks: matchPacksByName({ packs: Object.values(packs) }).map(({ id, name }) => ({
+      id,
+      name,
+    })),
+  };
+}
+
 /** Catalog ids in the API are numeric; a non-numeric value from the model means
  *  "not a catalog item" rather than an error. */
 function parseCatalogItemId(value: string | undefined): number | undefined {
@@ -97,14 +168,9 @@ export function prepareAddItemToPack({
 }: {
   packs: Record<string, PackInStore>;
   input: AddItemToPackInput;
-}): ToolResult<{ pack: PackInStore; itemData: PackItemInput }> {
-  const pack = packs[input.packId];
-  if (!pack || pack.deleted) {
-    return {
-      success: false,
-      error: `No pack with id ${input.packId} exists on this device. Call listUserPacks to resolve the pack by name first.`,
-    };
-  }
+}): ToolResult<{ pack: PackInStore; itemData: PackItemInput }> | PackNotFound {
+  const pack = resolvePackRef({ packs, ref: input.packId });
+  if (!pack) return packNotFound({ packs, ref: input.packId });
 
   if (!input.name.trim()) {
     return { success: false, error: 'An item name is required.' };

@@ -22,6 +22,13 @@ enum OutboxEntityType: String, Codable, Sendable {
     case tripStatsSettings
     /// Park visits and summits added by hand, through `TripGoalsViewModel`.
     case tripStatsEntry
+    /// Owned gear, through `GearInventoryViewModel`. Updates carry the full
+    /// record, so a restore after delete (Undo) is an update with `deleted: false`.
+    case gearItem
+    /// Shopping List entries, through `ShoppingListViewModel`. Marking one
+    /// purchased is an update carrying `purchasedAt` and the client-minted
+    /// `gearItemId` the server creates the owned gear under.
+    case shoppingListItem
 }
 
 /// The write being replayed. `create` and `update` carry a payload; `delete` does not.
@@ -128,6 +135,17 @@ struct PackItemMutationPayload: Codable, Sendable {
     /// neither field, still decode instead of stranding in the outbox.
     var catalogItemId: Int?
     var image: String?
+    /// The Gear Inventory item the pack entry links to. Optional so payloads
+    /// queued before gear existed still decode.
+    var gearItemId: String? = nil
+    /// True when an edit removed the item's photo, so the replay sends an explicit
+    /// null rather than leaving the server's photo in place.
+    var clearsImage: Bool?
+    /// Whose R2 namespace a photo still on the device uploads into.
+    var photoOwnerId: String?
+    /// Store the uploaded photo as a full URL — set for items in a pack shared
+    /// with the user. See `PackItemPhotoUpload.resolve`.
+    var photoAsURL: Bool? = nil
 
     init(
         name: String,
@@ -139,7 +157,10 @@ struct PackItemMutationPayload: Codable, Sendable {
         worn: Bool,
         notes: String? = nil,
         catalogItemId: Int? = nil,
-        image: String? = nil
+        image: String? = nil,
+        gearItemId: String? = nil,
+        clearsImage: Bool? = nil,
+        photoOwnerId: String? = nil
     ) {
         self.name = name
         self.weight = weight
@@ -151,6 +172,9 @@ struct PackItemMutationPayload: Codable, Sendable {
         self.notes = notes
         self.catalogItemId = catalogItemId
         self.image = image
+        self.gearItemId = gearItemId
+        self.clearsImage = clearsImage
+        self.photoOwnerId = photoOwnerId
     }
 }
 

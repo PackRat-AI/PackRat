@@ -129,5 +129,21 @@ export async function performOperation(
         fallback: 'Failed to send check-in',
       });
       return null;
+    // The list already shows the change, and a later queued edit may supersede the server's
+    // reply, so the reply isn't applied.
+    case 'addContact':
+      await createContact(operation.request);
+      return null;
+    case 'updateContact':
+      await updateContact({ id: operation.contactId, request: operation.request });
+      return null;
+    case 'deleteContact':
+      try {
+        await deleteContact(operation.contactId);
+      } catch (error) {
+        // Already gone, e.g. removed on another device.
+        if (!(error instanceof SafetyApiError && error.httpStatus === 404)) throw error;
+      }
+      return null;
   }
 }

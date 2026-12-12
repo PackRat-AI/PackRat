@@ -1,4 +1,5 @@
 import { Alert, type AlertMethods } from '@packrat/ui/src/alert';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
@@ -37,6 +38,7 @@ type Row =
  * editing.
  */
 export function PostDetailScreen({ post }: { post: Post }) {
+  const appBarScroll = useTopAppBarScroll();
   const { t } = useTranslation();
   const { colors } = useColorScheme();
   const router = useRouter();
@@ -235,6 +237,7 @@ export function PostDetailScreen({ post }: { post: Post }) {
       <Stack.Screen options={{ title: t('feed.postTitle') }} />
       <KeyboardAvoidingView behavior="padding" className="flex-1">
         <FlatList
+          {...appBarScroll}
           ref={listRef}
           data={rows}
           keyExtractor={(row) => (row.kind === 'comment' ? String(row.comment.id) : row.kind)}

@@ -31,7 +31,7 @@ import { useWeatherAlertRefresh } from 'expo-app/features/weather/hooks/useWeath
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import type { TranslationFunction } from 'expo-app/lib/i18n/types';
 import 'expo-app/lib/devClient';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TOP_APP_BAR_SCREEN_OPTIONS } from '@packrat/ui/src/app-bar';
 import { type Href, router, Stack } from 'expo-router';
 import { useAtomValue } from 'jotai';
 import { useEffect, useRef } from 'react';
@@ -53,7 +53,8 @@ export default function AppLayout() {
   useTripReminderSync({ isAuthed: isAuthedValue });
   useSafetyCheckInSync({ isAuthed: canSyncValue });
   useReportOutboxSync({ isAuthed: canSyncValue });
-  useTrackRecorderSync({ isAuthed: canSyncValue });
+  // Recording and guidance run on the device, so a lapsed sign-in must not stop them.
+  useTrackRecorderSync({ isAuthed: isAuthedValue });
   useSafetyAnnouncerSync({ isAuthed: canSyncValue });
   useAssistantCommandsSync({ isAuthed: canSyncValue });
   useOfflineMapsSync();
@@ -130,6 +131,7 @@ export default function AppLayout() {
           options={({ route }) => getPackDetailOptions((route.params as { id: string })?.id)}
         />
         <Stack.Screen name="pack/[id]/edit" options={getPackEditOptions(t)} />
+        <Stack.Screen name="pack/[id]/packing" options={{ title: '' }} />
         <Stack.Screen name="pack/new" options={getPackNewOptions(t)} />
         <Stack.Screen name="trip/location-search" options={FULL_SCREEN_MAP_OPTIONS} />
         <Stack.Screen name="trip/[id]/map" options={FULL_SCREEN_MAP_OPTIONS} />
@@ -147,11 +149,6 @@ export default function AppLayout() {
         />
         <Stack.Screen name="item/[id]/edit" options={getItemEditOptions(t)} />
         <Stack.Screen name="item/new" options={getItemNewOptions(t)} />
-        <Stack.Screen name="catalog/add-to-pack/index" options={getPackSelectionOptions(t)} />
-        <Stack.Screen
-          name="catalog/add-to-pack/details"
-          options={getCatalogAddToPackItemDetailsOptions(t)}
-        />
         <Stack.Screen name="ai-chat" />
         <Stack.Screen name="catalog/[id]" options={getCatalogItemDetailOptions(t)} />
         <Stack.Screen
@@ -175,30 +172,6 @@ export default function AppLayout() {
             headerShown: false,
           }}
         />
-
-        <Stack.Screen
-          name="current-pack/[id]"
-          options={{
-            headerShown: false,
-            presentation: 'modal',
-            animation: 'slide_from_bottom',
-          }}
-        />
-        <Stack.Screen name="upcoming-trips" />
-        <Stack.Screen
-          name="recent-packs"
-          options={{
-            presentation: 'modal',
-            animation: 'slide_from_bottom',
-          }}
-        />
-        <Stack.Screen
-          name="pack-stats/[id]"
-          options={{
-            presentation: 'modal',
-            animation: 'slide_from_bottom',
-          }}
-        />
         {/* Trip Stats and safety check-in editors are Material full-screen dialogs: they rise from
             the bottom and close with an X, not a back arrow. */}
         {[
@@ -214,6 +187,10 @@ export default function AppLayout() {
           'trip/[id]/check-in',
           'trip/[id]/running-late',
           'emergency-contacts/edit',
+          'gear-inventory/form',
+          'gear-inventory/pick',
+          'shopping-list/form',
+          'catalog/add-to-pack/details',
         ].map((name) => (
           <Stack.Screen
             key={name}
@@ -222,13 +199,13 @@ export default function AppLayout() {
           />
         ))}
         <Stack.Screen
-          name="weight-analysis/[id]"
+          name="weight-analysis/[id]/index"
           options={{
             presentation: 'card',
           }}
         />
         <Stack.Screen
-          name="pack-categories/[id]"
+          name="weight-analysis/[id]/category"
           options={{
             presentation: 'card',
           }}
@@ -247,20 +224,6 @@ export default function AppLayout() {
             animation: 'slide_from_bottom',
             // The nested stack owns the headers for the list, detail and submit routes.
             headerShown: false,
-          }}
-        />
-        <Stack.Screen
-          name="gear-inventory"
-          options={{
-            presentation: 'card',
-            animation: 'slide_from_bottom',
-          }}
-        />
-        <Stack.Screen
-          name="shopping-list"
-          options={{
-            presentation: 'modal',
-            animation: 'slide_from_bottom',
           }}
         />
         <Stack.Screen
@@ -367,6 +330,7 @@ export default function AppLayout() {
 }
 
 const SCREEN_OPTIONS = {
+  ...TOP_APP_BAR_SCREEN_OPTIONS,
   animation: 'ios_from_right', // for android
   // Screens set their own titles, some only once their data loads; until then the header stays
   // blank rather than showing the route's file name.
@@ -380,8 +344,8 @@ const TABS_OPTIONS = {
 
 const getSettingsOptions = (t: TranslationFunction) =>
   ({
+    ...getAppBarOptions(),
     title: t('profile.settings'),
-    headerLargeTitle: true,
     headerRight: () => <ThemeToggle />,
   }) as const;
 
@@ -425,19 +389,6 @@ const getItemNewOptions = (t: TranslationFunction) =>
   ({
     title: t('items.itemName'),
     presentation: 'modal',
-    animation: 'fade_from_bottom', // for android
-  }) as const;
-
-const getPackSelectionOptions = (t: TranslationFunction) =>
-  ({
-    title: t('packs.packName'),
-    presentation: 'modal',
-    animation: 'fade_from_bottom', // for android
-  }) as const;
-
-const getCatalogAddToPackItemDetailsOptions = (t: TranslationFunction) =>
-  ({
-    title: t('items.itemDetails'),
     animation: 'fade_from_bottom', // for android
   }) as const;
 

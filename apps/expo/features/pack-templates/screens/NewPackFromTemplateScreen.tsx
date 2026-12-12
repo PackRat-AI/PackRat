@@ -1,3 +1,4 @@
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { Text } from '@packrat/ui/src/text';
 import { TextField } from '@packrat/ui/src/text-field';
@@ -19,6 +20,7 @@ import { TemplateApplyError } from '../utils/applyPackTemplate';
 
 /** Names a new pack, prefilled with the template's name, then fills it. */
 export function NewPackFromTemplateScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useTranslation();
@@ -74,6 +76,7 @@ export function NewPackFromTemplateScreen() {
         }}
       />
       <KeyboardAwareScrollView
+        {...appBarScroll}
         contentContainerClassName="gap-4 p-4"
         keyboardShouldPersistTaps="handled"
         bottomOffset={24}

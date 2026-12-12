@@ -14,6 +14,12 @@ final class PackService: Sendable {
         return try await api.send(endpoint)
     }
 
+    /// One pack with its items. Someone else's pack only comes back while it is
+    /// public; otherwise the server answers not found.
+    func getPack(_ packId: String) async throws -> Pack {
+        try await api.send(Endpoint(.get, "/api/packs/\(packId)"))
+    }
+
     /// `id` is caller-supplied so an offline-created pack keeps the same identity
     /// when the outbox replays its create against the server.
     func createPack(id: String = UUID().uuidString.lowercased(), name: String, description: String? = nil, category: String? = nil, isPublic: Bool = false) async throws -> Pack {
@@ -48,7 +54,7 @@ final class PackService: Sendable {
         try await api.sendDiscarding(endpoint)
     }
 
-    func addItem(to packId: String, id: String = UUID().uuidString.lowercased(), name: String, weight: Double? = nil, weightUnit: String? = nil, quantity: Int? = nil, category: String? = nil, consumable: Bool? = nil, worn: Bool? = nil, notes: String? = nil, catalogItemId: Int? = nil, image: String? = nil) async throws -> PackItem {
+    func addItem(to packId: String, id: String = UUID().uuidString.lowercased(), name: String, weight: Double? = nil, weightUnit: String? = nil, quantity: Int? = nil, category: String? = nil, consumable: Bool? = nil, worn: Bool? = nil, notes: String? = nil, catalogItemId: Int? = nil, image: String? = nil, gearItemId: String? = nil) async throws -> PackItem {
         let body = CreatePackItemRequest(
             id: id,
             name: name,
@@ -60,13 +66,14 @@ final class PackService: Sendable {
             worn: worn,
             notes: notes,
             catalogItemId: catalogItemId,
-            image: image
+            image: image,
+            gearItemId: gearItemId
         )
         let endpoint = Endpoint(.post, "/api/packs/\(packId)/items", body: body)
         return try await api.send(endpoint)
     }
 
-    func updateItem(_ itemId: String, in packId: String, name: String? = nil, weight: Double? = nil, weightUnit: String? = nil, quantity: Int? = nil, category: String? = nil, consumable: Bool? = nil, worn: Bool? = nil, notes: String? = nil) async throws -> PackItem {
+    func updateItem(_ itemId: String, in packId: String, name: String? = nil, weight: Double? = nil, weightUnit: String? = nil, quantity: Int? = nil, category: String? = nil, consumable: Bool? = nil, worn: Bool? = nil, notes: String? = nil, image: PackItemPhotoEdit = .keep) async throws -> PackItem {
         let body = UpdatePackItemRequest(
             name: name,
             weight: weight,
@@ -75,7 +82,8 @@ final class PackService: Sendable {
             category: category,
             consumable: consumable,
             worn: worn,
-            notes: notes
+            notes: notes,
+            image: image
         )
         // Item routes are keyed by item ID alone — `/api/packs/items/:itemId`,
         // not nested under the pack. `packId` stays in the signature because

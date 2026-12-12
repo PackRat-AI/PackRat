@@ -27,3 +27,68 @@ export function formatDateRange({ start, end }: { start?: string; end?: string }
   if (!e) return formatted;
   return `${formatted} – ${format(e, 'MMM d, yyyy')}`;
 }
+
+type DatedTrip = { startDate?: string; endDate?: string };
+
+function startOfToday(now: Date): Date {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  return today;
+}
+
+/** The last calendar day a trip occupies: its end date, else its start date. */
+function lastTripDay(trip: DatedTrip): Date | null {
+  const last = parseLocalDate(trip.endDate ?? '') ?? parseLocalDate(trip.startDate ?? '');
+  return last ? startOfToday(last) : null;
+}
+
+/**
+ * A trip is underway from its start date through its end date, inclusive. A trip with no end
+ * date is underway only on its start date.
+ */
+export function isTripUnderway({
+  trip,
+  now = new Date(),
+}: {
+  trip: DatedTrip;
+  now?: Date;
+}): boolean {
+  const parsedStart = parseLocalDate(trip.startDate ?? '');
+  const start = parsedStart ? startOfToday(parsedStart) : null;
+  const last = lastTripDay(trip);
+  if (!start || !last) return false;
+  const today = startOfToday(now);
+  return start <= today && last >= today;
+}
+
+/**
+ * Splits trips into Upcoming (soonest first) and Past (most recent first). A trip stays upcoming
+ * until its last day has passed, so one in progress is still upcoming. An undated trip has not
+ * happened yet, so it is upcoming, after every dated one.
+ */
+export function splitTripsByTiming<T extends DatedTrip>({
+  trips,
+  now = new Date(),
+}: {
+  trips: readonly T[];
+  now?: Date;
+}): { upcoming: T[]; past: T[] } {
+  const today = startOfToday(now);
+  const upcoming: T[] = [];
+  const past: T[] = [];
+  for (const trip of trips) {
+    const last = lastTripDay(trip);
+    if (last && last < today) past.push(trip);
+    else upcoming.push(trip);
+  }
+  const startTime = (trip: T) => parseLocalDate(trip.startDate ?? '')?.getTime();
+  upcoming.sort((a, b) => {
+    const ta = startTime(a);
+    const tb = startTime(b);
+    if (ta === undefined) return tb === undefined ? 0 : 1;
+    if (tb === undefined) return -1;
+    return ta - tb;
+  });
+  past.sort((a, b) => (lastTripDay(b)?.getTime() ?? 0) - (lastTripDay(a)?.getTime() ?? 0));
+  return { upcoming, past };
+}

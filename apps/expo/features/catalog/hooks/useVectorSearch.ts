@@ -1,6 +1,7 @@
 import { VectorSearchResponseSchema } from '@packrat/schemas/catalog';
 import * as Sentry from '@sentry/react-native';
 import { useQuery } from '@tanstack/react-query';
+import { SessionExpiredError } from 'expo-app/features/auth/lib/session';
 import { apiClient } from 'expo-app/lib/api/packrat';
 import { useAuthenticatedQueryToolkit } from 'expo-app/lib/hooks/useAuthenticatedQueryToolkit';
 
@@ -15,7 +16,11 @@ export const vectorSearchApi = async ({ query, limit }: { query: string; limit?:
     },
   });
   if (error) {
-    const err = new Error(String(error.value ?? 'Vector search API error'));
+    // A rejected sign-in surfaces as the sign-in prompt, not as an error report.
+    if (error.status === 401) throw new SessionExpiredError();
+    const err = Object.assign(new Error(String(error.value ?? 'Vector search API error')), {
+      status: error.status,
+    });
     Sentry.captureException(err, {
       tags: { feature: 'catalog', action: 'vectorSearch' },
       extra: { query, limit, apiError: error.value, httpStatus: error.status },

@@ -1,4 +1,5 @@
 import { useActionSheet } from '@packrat/ui/src/action-sheet';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
@@ -19,6 +20,7 @@ import { useWildlifeIdentification } from '../hooks/useWildlifeIdentification';
 import type { IdentificationResult } from '../types';
 
 export function IdentificationScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const { t } = useTranslation();
   const router = useRouter();
   const { colors } = useColorScheme();
@@ -120,7 +122,7 @@ export function IdentificationScreen() {
         }}
       />
 
-      <ScrollView className="flex-1 bg-background">
+      <ScrollView {...appBarScroll} className="flex-1 bg-background">
         {/* Image Section */}
         <View className="mx-4 mt-4 mb-3">
           {selectedImage ? (

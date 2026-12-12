@@ -1,3 +1,4 @@
+import { TOP_APP_BAR_SCREEN_OPTIONS } from '@packrat/ui/src/app-bar';
 import { Stack } from 'expo-router';
 
 /**
@@ -12,7 +13,7 @@ import { Stack } from 'expo-router';
  */
 export default function TrailConditionsLayout() {
   return (
-    <Stack screenOptions={{ title: '' }}>
+    <Stack screenOptions={{ ...TOP_APP_BAR_SCREEN_OPTIONS, title: '' }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="[reportId]" />
       <Stack.Screen name="trail/[trailId]" />

@@ -1,5 +1,5 @@
 import { Alert, type AlertMethods } from '@packrat/ui/src/alert';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { Text } from '@packrat/ui/src/text';
@@ -61,6 +61,7 @@ export function LongTrailDetailScreen() {
   const goals = useGoalProgress({ record, parksAndPeaks, longTrails });
   const followGoals = useFollowGoals();
   const alertRef = useRef<AlertMethods>(null);
+  const appBarScroll = useTopAppBarScroll();
 
   const progress = longTrails.find((item) => item.trail.code === code);
   const goal = code ? followGoals.get(code) : undefined;
@@ -158,7 +159,8 @@ export function LongTrailDetailScreen() {
             : undefined,
         }}
       />
-      <ScrollView contentContainerClassName="pb-8">
+      <ScrollView contentContainerClassName="pb-8" {...appBarScroll}>
+        <TopAppBarLargeTitle title={trail.name} />
         {/* Pinch to zoom on a trail thousands of miles long; dragging still scrolls the page. */}
         <View
           style={{ height: MAP_HEIGHT }}

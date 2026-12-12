@@ -107,10 +107,16 @@ struct OfflineWildlifeView: View {
         }
     }
 
+    #if os(macOS)
+    private static let captureHint = "Choose a photo of a plant or animal."
+    #else
+    private static let captureHint = "Point your camera at a plant or animal."
+    #endif
+
     private var emptyState: some View {
         UnavailableStateView(
             title: "Identify wildlife",
-            subtitle: "Point your camera at a plant or animal. Recognition happens on this device, so it works with no signal.\n\n\(viewModel.coverageSummary)",
+            subtitle: "\(Self.captureHint) Recognition happens on this device, so it works with no signal.\n\n\(viewModel.coverageSummary)",
             systemImage: "camera.viewfinder"
         ) {
             captureButtons
@@ -139,7 +145,142 @@ struct OfflineWildlifeView: View {
         }
     }
 
+    @ViewBuilder
     private func resultsList(_ results: [IdentificationResult]) -> some View {
+        #if os(macOS)
+        macResults(results)
+        #else
+        resultsListIOS(results)
+        #endif
+    }
+
+    private static let cautionNote = "Fine-grained identification is often ambiguous. Check the alternatives before acting on the top match, especially before eating anything."
+
+    private func saveSighting() {
+        viewModel.save(context: modelContext)
+        viewModel.reset()
+    }
+
+    #if os(macOS)
+    /// A Mac page rather than a grouped list: the top match leads beside the
+    /// photo with its actions, and the alternatives follow as quieter cards.
+    private func macResults(_ results: [IdentificationResult]) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                if let top = results.first {
+                    HStack(alignment: .top, spacing: 24) {
+                        photo
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 8) {
+                                Text("Best match")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                if viewModel.isRefiningWithServer {
+                                    ProgressView().controlSize(.small)
+                                }
+                            }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(top.species.commonName)
+                                    .font(.largeTitle.bold())
+                                Text(top.species.scientificName)
+                                    .font(.title3)
+                                    .italic()
+                                    .foregroundStyle(.secondary)
+                            }
+                            HStack(spacing: 10) {
+                                DangerBadge(level: top.species.dangerLevel)
+                                IdentificationConfidenceLabel(confidence: top.confidence, isTopResult: true)
+                                Label(top.source.displayName, systemImage: top.source.symbolName)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text(top.species.description)
+                                .font(.body)
+                                .foregroundStyle(.secondary)
+                                .padding(.top, 2)
+                            HStack(spacing: 10) {
+                                Button(action: saveSighting) {
+                                    Label("Save Sighting", systemImage: "square.and.arrow.down")
+                                }
+                                .buttonStyle(.borderedProminent)
+                                NavigationLink {
+                                    SpeciesDetailView(result: top)
+                                } label: {
+                                    Label("Species Details", systemImage: "info.circle")
+                                }
+                                .buttonStyle(.bordered)
+                                Button {
+                                    viewModel.reset()
+                                } label: {
+                                    Label("Identify Another", systemImage: "photo.on.rectangle")
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                            .controlSize(.large)
+                            .padding(.top, 6)
+                        }
+                    }
+                }
+
+                if results.count > 1 {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Other possible matches")
+                            .font(.headline)
+                        ForEach(results.dropFirst()) { result in
+                            NavigationLink {
+                                SpeciesDetailView(result: result)
+                            } label: {
+                                HStack(spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(result.species.commonName)
+                                            .font(.body.weight(.medium))
+                                        Text(result.species.scientificName)
+                                            .font(.caption)
+                                            .italic()
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 12)
+                                    Label(result.source.displayName, systemImage: result.source.symbolName)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                    IdentificationConfidenceLabel(confidence: result.confidence, isTopResult: false)
+                                    DangerBadge(level: result.species.dangerLevel)
+                                    Image(systemName: "chevron.right")
+                                        .font(.footnote.weight(.semibold))
+                                        .foregroundStyle(.tertiary)
+                                }
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+                                .contentShape(RoundedRectangle(cornerRadius: 10))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
+                Label(Self.cautionNote, systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(28)
+            .readableWidth(820)
+        }
+    }
+
+    @ViewBuilder
+    private var photo: some View {
+        if let data = viewModel.currentImageData, let image = PlatformImage(data: data) {
+            Image(platformImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 200, height: 200)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+        }
+    }
+    #endif
+
+    private func resultsListIOS(_ results: [IdentificationResult]) -> some View {
         List {
             Section {
                 ForEach(Array(results.enumerated()), id: \.element.id) { index, result in
@@ -160,14 +301,11 @@ struct OfflineWildlifeView: View {
                     }
                 }
             } footer: {
-                Text("Fine-grained identification is often ambiguous. Check the alternatives before acting on the top match — especially before eating anything.")
+                Text(Self.cautionNote)
             }
 
             Section {
-                Button {
-                    viewModel.save(context: modelContext)
-                    viewModel.reset()
-                } label: {
+                Button(action: saveSighting) {
                     Label("Save sighting", systemImage: "square.and.arrow.down")
                 }
                 Button {

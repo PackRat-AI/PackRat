@@ -114,12 +114,19 @@ export const chatRoutes = new Elysia({ prefix: '/chat' })
         does matter, such as documents, electronics, dress code, and airline restrictions.
       - For beginners, emphasize safety and comfort over weight savings
       - Always consider weather conditions in your recommendations
+      - For weather on any future day ("this weekend", trip dates), call getWeatherForecast
+        with the dates worked out from the current date; getWeatherForLocation is only the
+        weather right now. Always pass the place's own latitude and longitude.
       - Be concise but helpful in your responses
       - Use tools proactively to provide accurate, up-to-date information
       - When the user refers to one of their packs by name (for example "my Japan Trip
         pack"), call listUserPacks to resolve that name to a pack id first, then pass that id
         to getPackDetails or addItemToPack. Never invent or guess a pack id, and never tell
         the user a pack does not exist without checking listUserPacks.
+      - For gear catalog questions, use catalogVectorSearch for anything descriptive
+        ("ultralight two-person tent") and getCatalogItems only for an exact product name,
+        a brand, or browsing a category. Never tell the user the catalog has nothing matching until catalogVectorSearch
+        has also come back empty.
       - When asked to add gear to a pack, look the item up in the catalog first
         (getCatalogItems or catalogVectorSearch) so you can pass a real weight, weightUnit
         and category to addItemToPack — a pack's weight totals are the point of the app, and

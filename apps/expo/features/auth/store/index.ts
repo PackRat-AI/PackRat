@@ -33,6 +33,34 @@ observe(() => {
   }
 });
 
+const ACCOUNT_SWITCH_PENDING_KEY = 'authAccountSwitchPending';
+
+function readAccountSwitchPending(): boolean {
+  try {
+    return Storage.getItemSync(ACCOUNT_SWITCH_PENDING_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Another account has signed in and its switch is not settled: the user is still deciding, the
+ * switch failed before the restart, or the declined session could not be removed. The stored session
+ * belongs to that account, so this account's queued writes must not go out on it. Persisted so a
+ * restart mid-decision keeps sync paused until launch settles it.
+ */
+export const accountSwitchPending = observable(readAccountSwitchPending());
+
+observe(() => {
+  const pending = accountSwitchPending.get();
+  try {
+    if (pending) Storage.setItemSync(ACCOUNT_SWITCH_PENDING_KEY, 'true');
+    else Storage.removeItemSync(ACCOUNT_SWITCH_PENDING_KEY);
+  } catch {
+    // Storage unavailable (tests, web without SQLite); the in-memory flag still pauses sync.
+  }
+});
+
 /** Sync may talk to the server: an account is here and its sign-in is good. Stores wait on this. */
 export const canSync = observable(false);
 
@@ -41,5 +69,5 @@ observe(() => {
 });
 
 observe(() => {
-  canSync.set(isAuthed.get() && !sessionExpired.get());
+  canSync.set(isAuthed.get() && !sessionExpired.get() && !accountSwitchPending.get());
 });

@@ -48,8 +48,10 @@ export default function LoginScreen() {
     onSubmit: async ({ value }) => {
       try {
         setIsLoading(true);
-        await signIn({ email: value.email, password: value.password });
-        // Navigation is handled in function after successful login
+        const signedIn = await signIn({ email: value.email, password: value.password });
+        // Navigation is handled in function after successful login. A declined account switch
+        // resolves false and stays here, so the form must be usable again.
+        if (!signedIn) setIsLoading(false);
       } catch (error) {
         setIsLoading(false);
         showAlert({

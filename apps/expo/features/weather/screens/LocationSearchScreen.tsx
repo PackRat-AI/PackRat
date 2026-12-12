@@ -1,4 +1,5 @@
 import { showAlert } from '@packrat/ui/src/alert-host';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { Snackbar, type SnackbarHandle } from '@packrat/ui/src/snackbar';
 import { Text } from '@packrat/ui/src/text';
@@ -38,6 +39,7 @@ import type { LocationSearchResult } from '../types';
 const RECENT_SEARCHES_KEY = 'packrat_recent_location_searches';
 
 export default function LocationSearchScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const { colors } = useColorScheme();
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
@@ -463,6 +465,7 @@ export default function LocationSearchScreen() {
         </Animated.View>
       ) : (
         <FlatList
+          {...appBarScroll}
           data={results}
           renderItem={renderResultItem}
           keyExtractor={(item) => item.id.toString()}

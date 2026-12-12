@@ -1,18 +1,25 @@
-import { useActionSheet } from '@packrat/ui/src/action-sheet';
 import { Alert, type AlertMethods } from '@packrat/ui/src/alert';
-import { Button } from '@packrat/ui/src/button';
+import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
+import {
+  ListCard,
+  MetaRow,
+  type OverflowAction,
+  OverflowMenu,
+  TonalChip,
+} from 'expo-app/components/md3';
+import { usePackingProgress } from 'expo-app/features/packs/hooks/usePackingProgress';
 import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
-import { formatLocalDate } from 'expo-app/lib/utils/dateUtils';
+import { parseLocalDate } from 'expo-app/lib/utils/dateUtils';
 import { useRouter } from 'expo-router';
 import { useRef } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 import { useDeleteTrip } from '../hooks/useDeleteTrip';
 import type { Trip } from '../types';
+import { countdownLabel, isTripUnderway, splitTripsByTiming } from '../utils/tripDateUtils';
 
 interface TripCardProps {
   trip: Trip;
@@ -31,19 +38,21 @@ function getTripDurationDays({
   endDate?: string;
 }): number | null {
   if (!startDate || !endDate) return null;
-  const start = new Date(startDate);
-  const end = new Date(endDate);
-  const diffMs = end.getTime() - start.getTime();
+  const diffMs = new Date(endDate).getTime() - new Date(startDate).getTime();
   if (diffMs < 0) return null;
   return Math.round(diffMs / (1000 * 60 * 60 * 24)) + 1;
 }
 
 function formatShortDate(isoString?: string): string {
   if (!isoString) return '';
-  const date = new Date(isoString);
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return new Date(isoString).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
+/**
+ * A trip in a list. A calendar tile leads, the way Google Calendar and Apple's Wallet passes
+ * anchor an event on its date; then the name, where the trip stands (a countdown, Underway or
+ * Completed), place, dates, how much of its pack is packed, and status chips.
+ */
 export function TripCard({
   trip,
   onPress,
@@ -53,189 +62,175 @@ export function TripCard({
   const router = useRouter();
   const { t } = useTranslation();
   const deleteTrip = useDeleteTrip();
-  const { colors } = useColorScheme();
-  const { showActionSheetWithOptions } = useActionSheet();
   const alertRef = useRef<AlertMethods>(null);
-  const insets = useSafeAreaInsets();
   const enableTripStats = useFeatureFlag('enableTripStats');
-
   const durationDays = getTripDurationDays({ startDate: trip.startDate, endDate: trip.endDate });
+  const progress = usePackingProgress(trip.packId);
+  const { colors } = useColorScheme();
+  const isPast = splitTripsByTiming({ trips: [trip] }).past.length > 0;
+  // Where the trip stands, inline under its name as on iOS: a countdown, Underway, or Completed.
+  const status = isPast
+    ? t('trips.completed')
+    : isTripUnderway({ trip })
+      ? t('trips.underway')
+      : trip.startDate
+        ? countdownLabel({ dateString: trip.startDate, t })
+        : null;
 
-  const handleActionsPress = () => {
-    const options = [
-      t('trips.viewDetails'),
-      t('common.edit'),
-      t('common.delete'),
-      t('common.cancel'),
-    ];
-    const cancelButtonIndex = options.length - 1;
-    const destructiveButtonIndex = 2; // Delete option index
-    const editIndex = 1; // Edit option index
+  const actions: OverflowAction[] = [
+    {
+      key: 'edit',
+      icon: 'pencil-outline',
+      title: t('common.edit'),
+      onPress: () => router.push({ pathname: '/trip/[id]/edit', params: { id: trip.id } }),
+    },
+    {
+      key: 'delete',
+      icon: 'delete-outline',
+      title: t('common.delete'),
+      destructive: true,
+      onPress: () =>
+        alertRef.current?.alert({
+          title: t('trips.deleteTrip'),
+          message: t('trips.deleteTripConfirmation'),
+          buttons: [
+            { text: t('common.cancel'), style: 'cancel' },
+            { text: t('common.delete'), style: 'destructive', onPress: () => deleteTrip(trip.id) },
+          ],
+        }),
+    },
+  ];
 
-    showActionSheetWithOptions(
-      {
-        options,
-        cancelButtonIndex,
-        destructiveButtonIndex,
-        title: trip.name,
-        message: trip.description || undefined,
-        containerStyle: { backgroundColor: colors.card, paddingBottom: insets.bottom },
-        textStyle: { color: colors.foreground },
-        titleTextStyle: { color: colors.foreground, fontWeight: '600' },
-        messageTextStyle: { color: colors.grey2 },
-      },
-      (selectedIndex) => {
-        switch (selectedIndex) {
-          case 0: // View Details
-            onPress?.(trip);
-            break;
-          case editIndex: // Edit
-            router.push({ pathname: '/trip/[id]/edit', params: { id: trip.id } });
-            break;
-          case destructiveButtonIndex: // Delete
-            alertRef.current?.alert({
-              title: t('trips.deleteTrip'),
-              message: t('trips.deleteTripConfirmation'),
-              buttons: [
-                { text: t('common.cancel'), style: 'cancel' },
-                { text: t('common.ok'), onPress: () => deleteTrip(trip.id) },
-              ],
-            });
-            break;
-        }
-      },
-    );
-  };
+  const place = trip.location
+    ? trip.location.name
+      ? trip.location.name.split(',')[0]
+      : `${trip.location.latitude.toFixed(3)}, ${trip.location.longitude.toFixed(3)}`
+    : null;
+
+  const dates =
+    trip.startDate && trip.endDate
+      ? `${formatShortDate(trip.startDate)} – ${formatShortDate(trip.endDate)}`
+      : trip.startDate
+        ? formatShortDate(trip.startDate)
+        : null;
+
+  const showNotInStats = enableTripStats && trip.excludedFromStats;
 
   return (
-    <Pressable
-      className="mb-4 overflow-hidden rounded-xl bg-card border border-border"
-      testID={testIds.trips.listItem(trip.name)}
-      onPress={() => onPress?.(trip)}
-    >
-      <View className="p-4">
-        {/* Header */}
-        <View className="mb-2 flex-row items-start justify-between">
-          <View className="flex-1">
-            <Text className="text-lg font-semibold text-foreground">{trip.name}</Text>
-
-            {/* Location */}
-            {trip.location && (
-              <View className="flex-row items-center mt-1">
-                <Icon name="map-marker-outline" size={14} color={colors.primary} />
-                <Text className="ml-1 text-sm text-muted-foreground">
-                  {trip.location.name
-                    ? trip.location.name.split(',')[0]
-                    : `${trip.location.latitude.toFixed(3)}, ${trip.location.longitude.toFixed(3)}`}
-                </Text>
-              </View>
-            )}
+    <ListCard testID={testIds.trips.listItem(trip.name)} onPress={() => onPress?.(trip)}>
+      <View className="flex-row items-start gap-4">
+        <DateTile iso={trip.startDate} />
+        <View className="flex-1 gap-1">
+          <View className="flex-row items-start gap-2">
+            <Text variant="callout" className="flex-1 font-medium" numberOfLines={2}>
+              {trip.name}
+            </Text>
+            <OverflowMenu
+              actions={actions}
+              accessibilityLabel={`${t('common.more')} ${trip.name}`}
+            />
           </View>
-
-          {/* Actions Button */}
-          <Button variant="plain" size="icon" onPress={handleActionsPress}>
-            <Icon name="dots-horizontal" size={20} color={colors.grey2} />
-          </Button>
+          {status ? (
+            <View className="flex-row items-center gap-1" testID={testIds.trips.status(trip.id)}>
+              {isPast ? <Icon name="check-circle-outline" size={16} color={colors.grey2} /> : null}
+              <Text
+                variant="footnote"
+                className={
+                  isPast ? 'font-medium text-muted-foreground' : 'font-semibold text-primary'
+                }
+              >
+                {status}
+              </Text>
+            </View>
+          ) : null}
+          <MetaRow
+            items={[
+              place ? { icon: 'map-marker-outline', label: place } : null,
+              dates
+                ? {
+                    icon: 'calendar-blank-outline',
+                    label:
+                      durationDays !== null
+                        ? `${dates} · ${t('trips.days', { count: durationDays })}`
+                        : dates,
+                  }
+                : null,
+              !isPast && progress && progress.total > 0
+                ? {
+                    icon: 'checkbox-marked-outline',
+                    label: t('trips.packedCount', {
+                      packed: progress.packed,
+                      total: progress.total,
+                    }),
+                  }
+                : null,
+            ]}
+          />
+          {hasUnreadWeatherAlert || hasUnreadReport || showNotInStats ? (
+            <View className="mt-2 flex-row flex-wrap gap-2">
+              {hasUnreadWeatherAlert ? (
+                <TonalChip
+                  tone="error"
+                  icon="alert-outline"
+                  label={t('trips.weather.alertLabel')}
+                  testID={testIds.trips.weatherAlertLabel(trip.id)}
+                />
+              ) : null}
+              {hasUnreadReport ? (
+                <TonalChip
+                  tone="primary"
+                  icon="hiking"
+                  label={t('trailConditions.newTrailReport')}
+                  testID={testIds.trips.newTrailReportLabel(trip.id)}
+                />
+              ) : null}
+              {showNotInStats ? (
+                <TonalChip
+                  icon="eye-off-outline"
+                  label={t('tripStats.log.notInStats')}
+                  testID={testIds.tripStats.notInStatsLabel(trip.id)}
+                />
+              ) : null}
+            </View>
+          ) : null}
         </View>
-
-        {hasUnreadWeatherAlert ? (
-          <View
-            className="mt-1 flex-row items-center"
-            testID={testIds.trips.weatherAlertLabel(trip.id)}
-          >
-            <Icon name="alert" size={14} color={colors.destructive} />
-            <Text className="ml-1 text-sm font-semibold" style={{ color: colors.destructive }}>
-              {t('trips.weather.alertLabel')}
-            </Text>
-          </View>
-        ) : null}
-
-        {hasUnreadReport ? (
-          <View
-            className="mt-1 flex-row items-center"
-            testID={testIds.trips.newTrailReportLabel(trip.id)}
-          >
-            <Icon name="hiking" size={14} color={colors.primary} />
-            <Text className="ml-1 text-sm font-semibold text-primary">
-              {t('trailConditions.newTrailReport')}
-            </Text>
-          </View>
-        ) : null}
-
-        {/* Dates */}
-        {(trip.startDate != null || trip.endDate != null) && (
-          <View className="flex-row items-center mt-1">
-            <Icon name="calendar-month" size={14} color={colors.primary} />
-            <Text className="ml-1 text-sm text-muted-foreground">
-              {trip.startDate != null && trip.endDate != null
-                ? `${formatLocalDate(trip.startDate ?? undefined)}→ ${formatLocalDate(trip.endDate ?? undefined)}`
-                : formatLocalDate(trip.startDate ?? trip.endDate)}
-            </Text>
-          </View>
-        )}
-
-        {/* Description */}
-        {trip.description && (
-          <Text className="text-sm text-muted-foreground mt-2" numberOfLines={2}>
-            {trip.description}
-          </Text>
-        )}
-
-        {/* Dates & Duration */}
-        {(trip.startDate || trip.endDate) && (
-          <View className="mt-3 flex-row items-center flex-wrap gap-3">
-            {trip.startDate && trip.endDate ? (
-              <View className="flex-row items-center">
-                <Icon
-                  materialIcon={{ type: 'MaterialIcons', name: 'calendar-today' }}
-                  ios={{ name: 'calendar' }}
-                  size={13}
-                  color={colors.grey2}
-                />
-                <Text className="ml-1 text-xs text-muted-foreground">
-                  {formatShortDate(trip.startDate)} – {formatShortDate(trip.endDate)}
-                </Text>
-              </View>
-            ) : trip.startDate ? (
-              <View className="flex-row items-center">
-                <Icon
-                  materialIcon={{ type: 'MaterialIcons', name: 'calendar-today' }}
-                  ios={{ name: 'calendar' }}
-                  size={13}
-                  color={colors.grey2}
-                />
-                <Text className="ml-1 text-xs text-muted-foreground">
-                  {t('trips.startDate')}: {formatShortDate(trip.startDate)}
-                </Text>
-              </View>
-            ) : null}
-
-            {durationDays !== null && (
-              <View className="flex-row items-center">
-                <Icon name="clock-outline" size={13} color={colors.grey2} />
-                <Text className="ml-1 text-xs text-muted-foreground">
-                  {t('trips.days', { count: durationDays })}
-                </Text>
-              </View>
-            )}
-          </View>
-        )}
-
-        {enableTripStats && trip.excludedFromStats ? (
-          <View
-            className="mt-3 flex-row items-center"
-            testID={testIds.tripStats.notInStatsLabel(trip.id)}
-          >
-            <Icon name="eye-off-outline" size={13} color={colors.grey2} />
-            <Text className="ml-1 text-xs text-muted-foreground">
-              {t('tripStats.log.notInStats')}
-            </Text>
-          </View>
-        ) : null}
-
-        {/* Alert */}
-        <Alert title="" buttons={[]} ref={alertRef} />
       </View>
-    </Pressable>
+      <Alert title="" buttons={[]} ref={alertRef} />
+    </ListCard>
+  );
+}
+
+/** Month over day number on a tonal tile; a map pin when the trip has no date yet. */
+function DateTile({ iso }: { iso?: string }) {
+  const { colors } = useColorScheme();
+  const date = parseLocalDate(iso);
+  return (
+    <View
+      className="items-center justify-center rounded-xl"
+      style={{ width: 56, height: 56, backgroundColor: colors.secondary }}
+    >
+      {date ? (
+        <>
+          <Text
+            variant="caption2"
+            className="font-semibold uppercase"
+            style={{ color: colors.secondaryForeground }}
+          >
+            {date.toLocaleDateString(undefined, { month: 'short' })}
+          </Text>
+          <Text
+            variant="title3"
+            className="font-semibold"
+            style={{ color: colors.secondaryForeground }}
+          >
+            {date.getDate()}
+          </Text>
+        </>
+      ) : (
+        <Text variant="title3" style={{ color: colors.secondaryForeground }}>
+          –
+        </Text>
+      )}
+    </View>
   );
 }

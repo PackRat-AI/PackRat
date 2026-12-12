@@ -20,6 +20,23 @@
  *   page.getByTestId(testIds.packs.nameInput)
  */
 export const testIds = Object.freeze({
+  weightAnalysis: Object.freeze({
+    screen: 'weight-analysis:screen',
+    empty: 'weight-analysis:empty',
+    baseWeight: 'weight-analysis:base-weight',
+    classChip: 'weight-analysis:class-chip',
+    includeToggle: 'weight-analysis:include-toggle',
+    categoryRow: (name: string) => `weight-analysis:category-${name}`,
+    heaviestRow: (id: string) => `weight-analysis:heaviest-${id}`,
+    categoryScreen: 'weight-analysis:category-screen',
+    packLink: 'weight-analysis:pack-link',
+  }),
+  home: Object.freeze({
+    greeting: 'home:greeting',
+    statsLine: 'home:stats-line',
+    section: (id: string) => `home:section-${id}`,
+    row: (id: string) => `home:row-${id}`,
+  }),
   // ── Re-auth (sign in to sync) ─────────────────────────────────────────────
   reauth: Object.freeze({
     sheet: 'reauth:sheet',
@@ -134,6 +151,12 @@ export const testIds = Object.freeze({
 
   // ── Packs ─────────────────────────────────────────────────────────────────
   packs: Object.freeze({
+    sharedSignInBtn: 'packs:shared-sign-in',
+    unavailableState: 'packs:unavailable',
+    shareSheet: 'packs:share-sheet',
+    shareOnlyYou: 'packs:share-only-you',
+    sharePublic: 'packs:share-public',
+    shareLinkBtn: 'packs:share-link',
     createBtn: 'create-pack-button', // keep Maestro value
     emptyCreateBtn: 'create-pack-empty-button',
     cancelBtn: 'cancel-pack-form-button', // keep Maestro value
@@ -147,16 +170,62 @@ export const testIds = Object.freeze({
     editBtn: 'packs:edit',
     addItemBtn: 'add-item-button', // keep Maestro value
     askAIBtn: 'ask-ai-button', // keep Maestro value
+    startPackingBtn: 'packs:start-packing',
+    resetPackingBtn: 'packs:reset-packing',
     moreActionsBtn: 'pack-more-actions', // keep Maestro value
+    packingOpenPackBtn: 'packs:packing-open-pack',
     listItem: (id: string | number) => `packs:list-item-${id}`,
     categoryChip: (category: string) => `packs:category-chip-${category}`,
     publicToggle: 'packs:public-toggle',
+  }),
+
+  // ── Shared packs ──────────────────────────────────────────────────────────
+  app: Object.freeze({
+    snackbar: 'app:snackbar',
+  }),
+  sharedPacks: Object.freeze({
+    screen: 'shared-packs:screen',
+    scopeControl: 'shared-packs:scope',
+    list: 'shared-packs:list',
+    skeleton: 'shared-packs:skeleton',
+    emptyState: 'shared-packs:empty',
+    errorState: 'shared-packs:error',
+    earlyAccessState: 'shared-packs:early-access',
+    retryBtn: 'shared-packs:retry',
+    shareAPackBtn: 'shared-packs:share-a-pack',
+    card: (id: string) => `shared-packs:card-${id}`,
+    unseenDot: (id: string) => `shared-packs:unseen-${id}`,
+    invite: (id: string) => `shared-packs:invite-${id}`,
+    acceptInviteBtn: (id: string) => `shared-packs:invite-accept-${id}`,
+    declineInviteBtn: (id: string) => `shared-packs:invite-decline-${id}`,
+    membersSheet: 'shared-packs:members-sheet',
+    membersRow: 'shared-packs:members-row',
+    shareWithPeopleAction: 'shared-packs:share-with-people',
+    inviteEmailInput: 'shared-packs:invite-email',
+    inviteRoleControl: 'shared-packs:invite-role',
+    inviteSubmitBtn: 'shared-packs:invite-submit',
+    inviteStatus: 'shared-packs:invite-status',
+    member: (userId: string) => `shared-packs:member-${userId}`,
+    memberRoleMenu: (userId: string) => `shared-packs:member-role-${userId}`,
+    pendingInvite: (id: string) => `shared-packs:pending-${id}`,
+    cancelInviteBtn: (id: string) => `shared-packs:pending-cancel-${id}`,
+    createLinkBtn: 'shared-packs:link-create',
+    copyLinkBtn: 'shared-packs:link-copy',
+    sendLinkBtn: 'shared-packs:link-send',
+    linkMenu: 'shared-packs:link-menu',
+    editorsCanInviteToggle: 'shared-packs:editors-can-invite',
+    leaveBtn: 'shared-packs:leave',
+    stopSharingBtn: 'shared-packs:stop-sharing',
+    joinScreen: 'shared-packs:join',
+    joinDeadState: 'shared-packs:join-dead',
+    addedBy: (itemId: string) => `shared-packs:added-by-${itemId}`,
   }),
 
   // ── Pack items ────────────────────────────────────────────────────────────
   items: Object.freeze({
     addManuallyOption: 'add-manually-option', // keep Maestro value
     scanPhotoOption: 'scan-from-photo-option', // keep Maestro value
+    addFromGearOption: 'items:add-from-gear-option',
     addFromCatalogOption: 'add-from-catalog-option', // keep Maestro value
     nameInput: 'items:name-input',
     nameInputContainer: 'items:name-input-container',
@@ -185,8 +254,6 @@ export const testIds = Object.freeze({
   // ── Trips ─────────────────────────────────────────────────────────────────
   tripStats: Object.freeze({
     screen: 'trip-stats:screen',
-    profileRow: 'trip-stats:profile-row',
-    dashboardTile: 'trip-stats:dashboard-tile',
     emptyPlanTripBtn: 'trip-stats:empty-plan-trip',
     addGoalBtn: 'trip-stats:add-goal',
     setGoalBtn: 'trip-stats:set-goal',
@@ -294,6 +361,8 @@ export const testIds = Object.freeze({
   trips: Object.freeze({
     createBtn: 'create-trip-button', // keep Maestro value
     emptyCreateBtn: 'create-trip-empty-button',
+    statsBtn: 'trips:stats-button',
+    trailConditionsBtn: 'trips:trail-conditions-button',
     cancelBtn: 'cancel-trip-form-button', // keep Maestro value
     trailButton: 'trip-trail-button',
     nameInput: 'trips:name-input',
@@ -302,6 +371,7 @@ export const testIds = Object.freeze({
     descriptionInputContainer: 'trips:description-input-container',
     submitBtn: 'submit-trip-button', // keep Maestro value
     deleteBtn: 'trips:delete',
+    moreActionsBtn: 'trips:more-actions',
     deleteConfirmBtn: 'trips:delete-confirm',
     editBtn: 'trips:edit',
     inlineDeleteBtn: 'trips:inline-delete',
@@ -314,6 +384,8 @@ export const testIds = Object.freeze({
     listItem: (id: string | number) => `trips:list-item-${id}`,
     newTrailReportLabel: (id: string) => `trips:new-trail-report-${id}`,
     weatherAlertLabel: (id: string) => `trips:weather-alert-${id}`,
+    status: (id: string) => `trips:status-${id}`,
+    filterBtn: 'trips:filter',
     weatherSection: 'trips:weather-section',
     weatherBeyondRange: 'trips:weather-beyond-range',
     weatherPartial: 'trips:weather-partial',
@@ -421,6 +493,7 @@ export const testIds = Object.freeze({
     contactsAddBtn: 'safety:contacts-add',
     contactsAddEmptyBtn: 'safety:contacts-add-empty',
     contactRow: (id: string) => `safety:contact-row-${id}`,
+    contactWaiting: (id: string) => `safety:contact-waiting-${id}`,
     contactPickBtn: 'safety:contact-pick',
     contactNameInput: 'safety:contact-name',
     contactEmailInput: 'safety:contact-email',
@@ -432,6 +505,8 @@ export const testIds = Object.freeze({
   catalog: Object.freeze({
     searchBtn: 'catalog:search-btn',
     searchInput: 'catalog:search-input',
+    pickerCategory: (category: string) => `catalog:picker-category-${category}`,
+    pickerLoading: 'catalog:picker-loading',
     totalItemsCount: 'catalog:total-items-count',
     addToPackBtn: 'add-to-pack-button', // keep Maestro value
     packSelectionScreen: 'catalog:pack-selection-screen',
@@ -442,6 +517,127 @@ export const testIds = Object.freeze({
     addDetailsCategoryInput: 'catalog:add-details-category-input',
     addDetailsCategoryChip: (category: string) => `catalog:add-details-category-chip-${category}`,
     addDetailsQuantityInput: 'catalog:add-details-quantity-input',
+    addDetailsSubmit: 'catalog:add-details-submit',
+    addDetailsClose: 'catalog:add-details-close',
+    addDetailsAddAnother: 'catalog:add-details-add-another',
+    addDetailsAddSeparate: 'catalog:add-details-add-separate',
+    addDetailsWorn: 'catalog:add-details-worn',
+    addDetailsConsumable: 'catalog:add-details-consumable',
+    addDetailsNotes: 'catalog:add-details-notes',
+    addDetailsGearSwitch: 'catalog:add-details-gear-switch',
+    addDetailsQuantityDecrease: 'catalog:add-details-quantity-decrease',
+    addDetailsQuantityIncrease: 'catalog:add-details-quantity-increase',
+    yoursGear: 'catalog:yours-gear',
+    yoursPacks: 'catalog:yours-packs',
+    yoursShoppingList: 'catalog:yours-shopping-list',
+    shoppingListAction: 'catalog:shopping-list-action',
+    shareAction: 'catalog:share-action',
+    overflowMenu: 'catalog:overflow-menu',
+    detailSnackbar: 'catalog:detail-snackbar',
+    qaShowAll: 'catalog:qa-show-all',
+  }),
+
+  // ── Pack picker sheet ─────────────────────────────────────────────────────
+  packPicker: Object.freeze({
+    sheet: 'pack-picker:sheet',
+    search: 'pack-picker:search',
+    newPack: 'pack-picker:new-pack',
+    newPackName: 'pack-picker:new-pack-name',
+    newPackCreate: 'pack-picker:new-pack-create',
+    pack: (id: string) => `pack-picker:pack-${id}`,
+  }),
+
+  // ── Season Suggestions ───────────────────────────────────────────────────
+  seasonSuggestions: Object.freeze({
+    searchBar: 'season-suggestions:search-bar',
+    searchInput: 'season-suggestions:search-input',
+    searchClose: 'season-suggestions:search-close',
+    searchClear: 'season-suggestions:search-clear',
+    currentLocation: 'season-suggestions:current-location',
+    place: (id: string) => `season-suggestions:place-${id}`,
+  }),
+
+  // ── Gear Inventory ────────────────────────────────────────────────────────
+  gear: Object.freeze({
+    screen: 'gear:screen',
+    search: 'gear:search',
+    addFab: 'gear:add-fab',
+    sortMenu: 'gear:sort-menu',
+    retiredChip: 'gear:chip-retired',
+    categoryChip: (category: string) => `gear:chip-category-${category || 'uncategorized'}`,
+    sectionHeader: (category: string) => `gear:section-${category || 'uncategorized'}`,
+    row: (id: string) => `gear:row-${id}`,
+    emptySearchCatalog: 'gear:empty-search-catalog',
+    emptyAddManually: 'gear:empty-add-manually',
+    clearFilters: 'gear:clear-filters',
+    selectionClose: 'gear:selection-close',
+    selectionAddToPack: 'gear:selection-add-to-pack',
+    selectionCategory: 'gear:selection-category',
+    selectionRetire: 'gear:selection-retire',
+    selectionDelete: 'gear:selection-delete',
+    snackbar: 'gear:snackbar',
+    detailScreen: 'gear:detail-screen',
+    detailEdit: 'gear:detail-edit',
+    detailAddToPack: 'gear:detail-add-to-pack',
+    detailMenu: 'gear:detail-menu',
+    detailPack: (packId: string) => `gear:detail-pack-${packId}`,
+    detailCatalog: 'gear:detail-catalog',
+    formSave: 'gear:form-save',
+    formClose: 'gear:form-close',
+    formName: 'gear:form-name',
+    formBrand: 'gear:form-brand',
+    formCategory: 'gear:form-category',
+    formWeight: 'gear:form-weight',
+    formUnit: (unit: string) => `gear:form-unit-${unit}`,
+    formQuantity: 'gear:form-quantity',
+    formPrice: 'gear:form-price',
+    formPurchaseDate: 'gear:form-purchase-date',
+    formNotes: 'gear:form-notes',
+    formPhoto: 'gear:form-photo',
+    formIncreaseQuantity: 'gear:form-increase-quantity',
+    formAddSeparately: 'gear:form-add-separately',
+    searchInput: 'gear:catalog-search-input',
+    searchResult: (id: string | number) => `gear:catalog-result-${id}`,
+    searchAddManually: 'gear:catalog-add-manually',
+    pickerScreen: 'gear:picker-screen',
+    pickerSearch: 'gear:picker-search',
+    pickerRow: (id: string) => `gear:picker-row-${id}`,
+    pickerConfirm: 'gear:picker-confirm',
+    categoryDialogInput: 'gear:category-dialog-input',
+  }),
+
+  // ── Shopping List ─────────────────────────────────────────────────────────
+  shoppingList: Object.freeze({
+    total: 'shopping:total',
+    screen: 'shopping:screen',
+    search: 'shopping:search',
+    addFab: 'shopping:add-fab',
+    sortMenu: 'shopping:sort-menu',
+    row: (id: string) => `shopping:row-${id}`,
+    checkbox: (id: string) => `shopping:checkbox-${id}`,
+    purchasedToggle: 'shopping:purchased-toggle',
+    clearPurchased: 'shopping:clear-purchased',
+    emptyBrowseCatalog: 'shopping:empty-browse-catalog',
+    emptyAddItem: 'shopping:empty-add-item',
+    snackbar: 'shopping:snackbar',
+    detailScreen: 'shopping:detail-screen',
+    detailPurchase: 'shopping:detail-purchase',
+    detailMenu: 'shopping:detail-menu',
+    detailCatalog: 'shopping:detail-catalog',
+    detailPack: 'shopping:detail-pack',
+    detailRetailer: 'shopping:detail-retailer',
+    formSave: 'shopping:form-save',
+    formClose: 'shopping:form-close',
+    formName: 'shopping:form-name',
+    formBrand: 'shopping:form-brand',
+    formCategory: 'shopping:form-category',
+    formQuantity: 'shopping:form-quantity',
+    formPrice: 'shopping:form-price',
+    formNotes: 'shopping:form-notes',
+    formPack: 'shopping:form-pack',
+    searchInput: 'shopping:catalog-search-input',
+    searchResult: (id: string | number) => `shopping:catalog-result-${id}`,
+    searchKeepName: 'shopping:catalog-keep-name',
   }),
 
   // ── Guides ────────────────────────────────────────────────────────────────
@@ -473,20 +669,27 @@ export const testIds = Object.freeze({
 
   // ── Profile ───────────────────────────────────────────────────────────────
   profile: Object.freeze({
+    avatarBtn: 'profile:avatar',
     signOutBtn: 'sign-out-button', // keep Maestro value
     firstNameInput: 'profile:first-name-input',
     lastNameInput: 'profile:last-name-input',
-    usernameInput: 'profile:username-input',
     saveBtn: 'profile:save',
     nameEditBtn: 'profile:name-edit',
     settingsBtn: 'profile:settings-btn',
+    packsCount: 'profile:packs-count',
+    tripsCount: 'profile:trips-count',
+    sharedPacksCount: 'profile:shared-packs-count',
+    emailRow: 'profile:email',
+    memberSinceRow: 'profile:member-since',
+    deleteAccountBtn: 'profile:delete-account',
+    snackbar: 'profile:snackbar',
+    guestCard: 'profile:guest-card',
+    createAccountBtn: 'profile:create-account',
   }),
 
   // ── Settings ──────────────────────────────────────────────────────────────
   settings: Object.freeze({
     aiModelsSection: 'settings:ai-models',
-    dangerZone: 'settings:danger-zone',
-    deleteAccountBtn: 'settings:delete-account',
     weightUnitControl: 'settings:weight-unit',
     temperatureUnitControl: 'settings:temperature-unit',
     speedUnitControl: 'settings:speed-unit',
@@ -498,6 +701,18 @@ export const testIds = Object.freeze({
     upgradeToProBtn: 'settings:upgrade-to-pro',
     manageSubscriptionBtn: 'settings:manage-subscription',
     restorePurchasesBtn: 'settings:restore-purchases',
+    planRow: 'settings:plan',
+    syncStatusRow: 'settings:sync-status',
+    syncNowBtn: 'settings:sync-now',
+    syncSignInBtn: 'settings:sync-sign-in',
+    notificationsToggle: 'settings:notifications',
+    blockedPeopleRow: 'settings:blocked-people',
+    modelDownloadBtn: 'settings:model-download',
+    modelCancelBtn: 'settings:model-cancel',
+    modelDeleteBtn: 'settings:model-delete',
+    resetPreferencesBtn: 'settings:reset-preferences',
+    aboutRow: 'settings:about',
+    snackbar: 'settings:snackbar',
   }),
 
   // ── Paywall ───────────────────────────────────────────────────────────────
@@ -511,10 +726,28 @@ export const testIds = Object.freeze({
 
   // ── AI Chat ───────────────────────────────────────────────────────────────
   aiChat: Object.freeze({
+    forecastCard: 'ai-chat:forecast-card',
+    forecastDay: (date: string) => `ai-chat:forecast-day:${date}`,
     input: 'ai-chat:input',
     sendBtn: 'ai-chat:send',
     stopBtn: 'ai-chat:stop',
     assistantMessage: (id: string | number) => `ai-chat:assistant-message-${id}`,
+    userMessage: (id: string | number) => `ai-chat:user-message-${id}`,
+    modeBtn: 'ai-chat:mode',
+    modeCloud: 'ai-chat:mode-cloud',
+    modeOnDevice: 'ai-chat:mode-on-device',
+    downloadCard: 'ai-chat:download-card',
+    downloadModelBtn: 'ai-chat:download-model',
+    clearBtn: 'ai-chat:clear',
+    backBtn: 'ai-chat:back',
+    suggestionChip: (label: string) => `ai-chat:suggestion-${label}`,
+    locationChip: 'ai-chat:location',
+    copyAction: 'ai-chat:action-copy',
+    reportAction: 'ai-chat:action-report',
+    retryBtn: 'ai-chat:retry',
+    clearChatBtn: 'ai-chat:clear-chat',
+    scrollToBottomBtn: 'ai-chat:scroll-to-bottom',
+    snackbar: 'ai-chat:snackbar',
   }),
 
   // ── Weather ───────────────────────────────────────────────────────────────

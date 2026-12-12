@@ -1,3 +1,4 @@
+import { TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
 import { TextInput } from 'expo-app/components/TextInput';
@@ -34,6 +35,7 @@ interface SubmitTrailConditionFormProps {
 export function SubmitTrailConditionForm({ form }: SubmitTrailConditionFormProps) {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
+  const appBarScroll = useTopAppBarScroll();
   const [pickingTrail, setPickingTrail] = useState(false);
   const { place } = form;
 
@@ -47,7 +49,12 @@ export function SubmitTrailConditionForm({ form }: SubmitTrailConditionFormProps
         contentContainerClassName="gap-6 p-4 pb-10"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        {...appBarScroll}
       >
+        {/* The large title carries its own 16dp inset; cancel the content's p-4. */}
+        <View className="-mx-4 -mt-4">
+          <TopAppBarLargeTitle title={t('trailConditions.reportConditionsTitle')} />
+        </View>
         <View className="gap-3">
           <Text variant="caption1" className="uppercase tracking-wide text-muted-foreground">
             {t('trailConditions.trail')}
