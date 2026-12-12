@@ -66,4 +66,7 @@ await run([
   'junit',
   '--output',
   'test-results/maestro-results.xml',
+  '--debug-output',
+  'test-results/maestro-debug',
+  '--flatten-debug-output',
 ]);
