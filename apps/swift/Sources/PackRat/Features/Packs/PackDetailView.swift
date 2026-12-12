@@ -35,6 +35,12 @@ struct PackDetailView: View {
     /// can never be presented together, but sharing one flag would make the alert
     /// builder ambiguous about what is being deleted.
     @State private var showingDeletePackConfirmation = false
+    @State private var showingMembers = false
+    @State private var isCopying = false
+    @State private var sharedAlert: FeedAlert?
+    /// Close the pack once the user has read why it is gone.
+    @State private var closesAfterAlert = false
+    private var sharedStore = SharedPacksStore.shared
     @Environment(\.dismiss) private var dismiss
     /// Absent in a standalone Mac pack window, which has no Packs list.
     @Environment(AppState.self) private var appState: AppState?
@@ -68,7 +74,9 @@ struct PackDetailView: View {
     }
 
     private var currentPack: Pack {
-        viewModel.packs.first { $0.id == pack.id } ?? pack
+        viewModel.packs.first { $0.id == pack.id }
+            ?? viewModel.sharedPacks.first { $0.id == pack.id }
+            ?? pack
     }
 
     private var items: [PackItem] { currentPack.activeItems }
@@ -77,6 +85,32 @@ struct PackDetailView: View {
     /// the user's own list. It can be browsed, weighed and shared, not changed.
     private var isOwnPack: Bool {
         viewModel.packs.contains { $0.id == pack.id }
+    }
+
+    // MARK: Shared packs
+
+    /// The pack's members, once loaded. Nil when shared packs are off.
+    private var membership: PackMembers? {
+        SharedPacksStore.isAvailable ? sharedStore.members[pack.id] : nil
+    }
+
+    /// The user's role in a pack someone else shares with them.
+    private var sharedRole: PackRole? {
+        guard !isOwnPack, let role = membership?.myRole, role != .owner else { return nil }
+        return role
+    }
+
+    private var isMember: Bool { sharedRole != nil }
+
+    /// The owner and Editors change items; Viewers and strangers only read.
+    private var canEditItems: Bool { isOwnPack || sharedRole == .editor }
+
+    /// "Added by …" once the pack has other people in it.
+    private func addedByLabel(for item: PackItem) -> String? {
+        guard let membership, !membership.members.isEmpty, let userId = item.userId else { return nil }
+        if userId == AccountScope.currentOwnerId { return "Added by you" }
+        guard let person = membership.everyone.first(where: { $0.userId == userId }) else { return nil }
+        return "Added by \(SharedPackFormat.firstName(person.name))"
     }
 
     /// Items after the packing-mode filter. Outside packing mode this is every
@@ -158,6 +192,11 @@ struct PackDetailView: View {
                     }
                 #endif
 
+                if let membership, isMember || !membership.members.isEmpty {
+                    membersRow(membership)
+                        .padding(.horizontal)
+                }
+
                 if isPackingMode {
                     // "0 of 0 packed" at 0% is technically true and reads like a
                     // bug, so an empty pack gets the empty state instead of a
@@ -206,7 +245,8 @@ struct PackDetailView: View {
                                             }
                                           )
                                         : nil,
-                                    isEditable: isOwnPack
+                                    isEditable: canEditItems,
+                                    addedBy: addedByLabel(for: item)
                                 )
                                 Divider().padding(.leading)
                             }
@@ -215,7 +255,7 @@ struct PackDetailView: View {
                         }
                     }
 
-                    if items.isEmpty && !isOwnPack {
+                    if items.isEmpty && !canEditItems {
                         EmptyStateView(
                             "No Items",
                             subtitle: "This pack has no items yet.",
@@ -276,6 +316,8 @@ struct PackDetailView: View {
                         .bold()
                         .accessibilityIdentifier("pack_detail_done_packing")
                 }
+            } else if isMember {
+                memberToolbar
             } else if !isOwnPack {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Menu {
@@ -355,6 +397,13 @@ struct PackDetailView: View {
                         }
                         .accessibilityIdentifier("pack_detail_share")
 
+                        if SharedPacksStore.isAvailable {
+                            Button("Share with People", systemImage: "person.2") {
+                                showingMembers = true
+                            }
+                            .accessibilityIdentifier("pack_detail_share_with_people")
+                        }
+
                         Divider()
 
                         Button("Edit Pack", systemImage: "pencil") {
@@ -384,6 +433,28 @@ struct PackDetailView: View {
         .duplicatesPacks(request: $duplicateRequest, viewModel: appState?.packsVM ?? viewModel) { copy in
             openDuplicatedPack(copy)
         }
+        .sheet(isPresented: $showingMembers) {
+            PackMembersSheet(packId: currentPack.id, packName: currentPack.name) {
+                viewModel.forgetSharedPack(pack.id)
+                dismiss()
+            }
+        }
+        .task(id: pack.id) { await refreshMembership() }
+        .refreshable {
+            if isMember { await refreshMembership() }
+        }
+        .alert(
+            sharedAlert?.title ?? "",
+            isPresented: Binding(get: { sharedAlert != nil }, set: { if !$0 { sharedAlert = nil } }),
+            presenting: sharedAlert
+        ) { _ in
+            Button("OK", role: .cancel) {
+                sharedAlert = nil
+                if closesAfterAlert { dismiss() }
+            }
+        } message: { alert in
+            Text(alert.message)
+        }
         .sheet(isPresented: $showingEditSheet) {
             PackFormView(viewModel: viewModel, existingPack: currentPack)
         }
@@ -395,7 +466,7 @@ struct PackDetailView: View {
         }
         .sheet(item: $detailItem) { item in
             PackItemDetailView(
-                item: item, packId: currentPack.id, viewModel: viewModel, isEditable: isOwnPack
+                item: item, packId: currentPack.id, viewModel: viewModel, isEditable: canEditItems
             )
         }
         .sheet(isPresented: $showingGapAnalysis) {
@@ -467,7 +538,7 @@ struct PackDetailView: View {
         // space in the bar.
         .background {
             Button("Add Item Manually") { showingAddItemSheet = true }
-                .disabled(!isOwnPack)
+                .disabled(!canEditItems)
                 .keyboardShortcut("i", modifiers: .command)
                 .frame(width: 0, height: 0)
                 .opacity(0)
@@ -545,6 +616,121 @@ struct PackDetailView: View {
 
     private static func itemCountPhrase(_ count: Int) -> String {
         "\(count) \(count == 1 ? "item" : "items")"
+    }
+
+    // MARK: - Shared packs
+
+    /// Member photos under the title; opens the members sheet.
+    private func membersRow(_ membership: PackMembers) -> some View {
+        Button {
+            showingMembers = true
+        } label: {
+            HStack(spacing: 10) {
+                AvatarStack(people: membership.everyone, max: 5)
+                if sharedRole == .viewer {
+                    Text("View Only")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(.quaternary, in: Capsule())
+                        .accessibilityIdentifier("pack_detail_view_only")
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(sharedRole == .viewer
+            ? "People in this pack, view only"
+            : "People in this pack")
+        .accessibilityHint("Opens sharing")
+        .accessibilityIdentifier("pack_detail_members_row")
+    }
+
+    /// The toolbar in a pack someone shares with the user.
+    @ToolbarContentBuilder
+    private var memberToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            if canEditItems {
+                Menu {
+                    addItemOptions
+                } label: {
+                    Label("Add Item", systemImage: "plus")
+                        .labelStyle(.iconOnly)
+                }
+                .accessibilityIdentifier("pack_detail_add_item_button")
+                .accessibilityLabel("Add Item")
+            }
+
+            Menu {
+                Button("Start Packing", systemImage: "checklist") {
+                    startPackingMode()
+                }
+                .accessibilityIdentifier("pack_detail_start_packing")
+
+                Divider()
+
+                Button("Weight Analysis", systemImage: "chart.bar.fill") {
+                    showingWeightAnalysis = true
+                }
+                .disabled(items.isEmpty)
+
+                Button("Share with People", systemImage: "person.2") {
+                    showingMembers = true
+                }
+                .accessibilityIdentifier("pack_detail_share_with_people")
+
+                Button(isCopying ? "Copying…" : "Copy to My Packs", systemImage: "doc.on.doc") {
+                    copyToMyPacks()
+                }
+                .disabled(isCopying)
+                .accessibilityIdentifier("pack_detail_copy_to_my_packs")
+            } label: {
+                Label("More", systemImage: "ellipsis.circle")
+                    .labelStyle(.iconOnly)
+            }
+            .accessibilityIdentifier("pack_detail_more_menu")
+            .accessibilityLabel("More")
+        }
+    }
+
+    /// Loads who is in the pack and, for a pack shared with the user, its
+    /// latest items, so other members' changes show when it opens.
+    private func refreshMembership() async {
+        guard SharedPacksStore.isAvailable else { return }
+        do {
+            let members = try await sharedStore.loadMembers(of: pack.id)
+            guard members.myRole != .owner || members.isShared else { return }
+            if members.myRole != .owner, !isOwnPack {
+                try await viewModel.loadSharedPack(pack.id)
+            }
+            sharedStore.markViewed(pack.id)
+        } catch {
+            // Someone else's public pack has no members to load; only a pack
+            // the user was in can be lost.
+            guard isMember, SharedPacksView.isGone(error) else { return }
+            viewModel.forgetSharedPack(pack.id)
+            sharedStore.forget(pack.id)
+            closesAfterAlert = true
+            sharedAlert = FeedAlert(
+                title: "Pack Unavailable",
+                message: "This pack was deleted or is no longer shared with you."
+            )
+        }
+    }
+
+    private func copyToMyPacks() {
+        isCopying = true
+        UserAction.start {
+            defer { isCopying = false }
+            do {
+                let copy = try await viewModel.copyPack(currentPack, context: modelContext)
+                statusMessage = "\u{201C}\(copy.name)\u{201D} is now in your packs."
+            } catch {
+                sharedAlert = .failure("Couldn't Copy the Pack", error)
+            }
+        }
     }
 
     // MARK: - Packing mode
@@ -729,7 +915,7 @@ struct PackDetailView: View {
         // packing — rows aren't draggable in that mode, and a stray drop
         // shouldn't recategorize gear mid-checklist.
         .dropDestination(for: String.self) { itemIds, _ in
-            guard !isPackingMode, isOwnPack,
+            guard !isPackingMode, canEditItems,
                   let itemId = itemIds.first,
                   let item = items.first(where: { $0.id == itemId }),
                   item.category != category else { return false }

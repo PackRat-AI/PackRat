@@ -327,6 +327,10 @@ struct HomeView: View {
             actions.append(HomeAction(title: "Shopping List", subtitle: "Gear to buy", symbol: "cart.fill", color: .pink) { appState.navItem = .shoppingList })
         }
 
+        if NavItem.sharedPacks.isFeatureEnabled {
+            actions.append(HomeAction(title: "Shared Packs", subtitle: "Plan gear with friends", symbol: "person.2.fill", color: .teal) { appState.navItem = .sharedPacks })
+        }
+
         return actions
     }
 

@@ -42,6 +42,14 @@ extension AppState {
             guard NavItem.feed.isFeatureEnabled else { return false }
             pendingPostLink = .publicId(publicId)
             return true
+        case .joinSharedPack(let token):
+            guard NavItem.sharedPacks.isFeatureEnabled || KeychainService.shared.sessionToken == nil else { return false }
+            pendingJoinToken = token
+            return true
+        case .sharedPacks:
+            guard NavItem.sharedPacks.isFeatureEnabled else { return false }
+            navItem = .sharedPacks
+            return true
         case .unknown:
             return false
         }

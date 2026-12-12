@@ -550,6 +550,16 @@ export const testIds = Object.freeze({
     pack: (id: string) => `pack-picker:pack-${id}`,
   }),
 
+  // ── Season Suggestions ───────────────────────────────────────────────────
+  seasonSuggestions: Object.freeze({
+    searchBar: 'season-suggestions:search-bar',
+    searchInput: 'season-suggestions:search-input',
+    searchClose: 'season-suggestions:search-close',
+    searchClear: 'season-suggestions:search-clear',
+    currentLocation: 'season-suggestions:current-location',
+    place: (id: string) => `season-suggestions:place-${id}`,
+  }),
+
   // ── Gear Inventory ────────────────────────────────────────────────────────
   gear: Object.freeze({
     screen: 'gear:screen',

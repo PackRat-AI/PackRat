@@ -650,7 +650,8 @@ final class OutboxService {
         var payload: PackItemMutationPayload = try decode(mutation.payload)
         guard PendingItemPhotos.isPending(payload.image) else { return payload }
         payload.image = try await PackItemPhotoUpload.resolve(
-            payload.image, ownerId: payload.photoOwnerId ?? mutation.ownerUserId
+            payload.image, ownerId: payload.photoOwnerId ?? mutation.ownerUserId,
+            asURL: payload.photoAsURL == true
         )
         mutation.payload = Self.encode(payload)
         return payload

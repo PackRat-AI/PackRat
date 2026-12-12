@@ -31,6 +31,9 @@ final class AppState {
     /// A pack to open over whatever is on screen, from a shared pack link to a
     /// pack that is not the user's own. `PackLinkPresenter` resolves and clears it.
     var pendingPackLink: String?
+    /// A shared-pack invite token to join, from an invite link or email.
+    /// `PackLinkPresenter` joins, opens the pack and clears it.
+    var pendingJoinToken: String?
     /// A trail report to open over its trip, from a trail-report notification
     /// tap. The trip's conditions section opens and clears it once loaded.
     var pendingTrailReport: (tripId: String, reportId: String)?

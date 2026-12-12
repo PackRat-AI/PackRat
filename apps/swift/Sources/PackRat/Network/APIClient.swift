@@ -104,6 +104,21 @@ actor APIClient {
         return try await execute(request, as: T.self, auth: .init(endpoint, sentToken: token))
     }
 
+    /// Sends and hands back the status and body even when the server refuses,
+    /// for routes whose error bodies carry a machine code the caller acts on.
+    /// A rejected sign-in still goes through the usual 401 handling.
+    func sendReturningStatus(_ endpoint: some APIEndpoint) async throws -> (status: Int, data: Data) {
+        let token = KeychainService.shared.sessionToken
+        let request = try buildRequest(endpoint, sessionToken: token)
+        let (data, response) = try await dataWithTransientRetry(for: request)
+        captureSessionTokenIfPresent(response)
+        guard let http = response as? HTTPURLResponse else { throw PackRatError.unknown }
+        if http.statusCode == 401 {
+            try await validate(response, data: data, auth: .init(endpoint, sentToken: token))
+        }
+        return (http.statusCode, data)
+    }
+
     func sendData(_ endpoint: some APIEndpoint) async throws -> Data {
         let token = KeychainService.shared.sessionToken
         let request = try buildRequest(endpoint, sessionToken: token)

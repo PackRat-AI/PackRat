@@ -10,6 +10,7 @@ struct PackLinkPresenter: ViewModifier {
     @State private var presented: PresentedPack?
     @State private var failure: FeedAlert?
     @State private var isOpening = false
+    @State private var isJoining = false
 
     private struct PresentedPack: Identifiable {
         let id = UUID()
@@ -19,9 +20,10 @@ struct PackLinkPresenter: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task(id: appState.pendingPackLink) { await resolve() }
+            .task(id: appState.pendingJoinToken) { await join() }
             .overlay {
                 if isOpening {
-                    ProgressView("Opening Pack…")
+                    ProgressView(isJoining ? "Joining the Pack…" : "Opening Pack…")
                         .padding(.horizontal, 24)
                         .padding(.vertical, 18)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
@@ -75,6 +77,44 @@ struct PackLinkPresenter: ViewModifier {
             } else {
                 failure = .failure("Couldn't Open Pack", error)
             }
+        }
+    }
+
+    /// Joins a shared pack from an invite link, then opens it. The user's own
+    /// pack, or one they are already in, simply opens.
+    private func join() async {
+        guard let token = appState.pendingJoinToken else { return }
+        defer { appState.pendingJoinToken = nil }
+
+        guard authManager.isAuthenticated else {
+            failure = FeedAlert(
+                title: "Sign In to Join This Pack",
+                message: "Sign in or create an account, then open the invite link again."
+            )
+            return
+        }
+
+        isOpening = true
+        isJoining = true
+        defer {
+            isOpening = false
+            isJoining = false
+        }
+        do {
+            let joined = try await SharedPacksStore.shared.join(token: token)
+            if joined.role == .owner, appState.packsVM.packs.contains(where: { $0.id == joined.packId }) {
+                appState.apply(.pack(id: joined.packId))
+                return
+            }
+            let pack = try await appState.packsVM.loadSharedPack(joined.packId)
+            presented = PresentedPack(pack: pack)
+        } catch let error as SharedPackRequestError where error.code == .joinLinkNotFound {
+            failure = FeedAlert(
+                title: "This Invite Link No Longer Works",
+                message: "Ask the person who shared it to send you a new link."
+            )
+        } catch {
+            failure = FeedAlert(title: "Couldn't Join This Pack", message: error.localizedDescription)
         }
     }
 

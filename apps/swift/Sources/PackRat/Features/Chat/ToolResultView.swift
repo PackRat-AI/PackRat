@@ -18,16 +18,28 @@ struct ToolInvocationsView: View {
 
 struct ToolInvocationRow: View {
     let invocation: ToolInvocation
-    @State private var expanded = false
+    @State private var expanded: Bool
+
+    init(invocation: ToolInvocation) {
+        self.invocation = invocation
+        // Weather answers are the result itself, so they open expanded.
+        _expanded = State(initialValue: Self.opensExpanded.contains(invocation.toolName))
+    }
+
+    private static let opensExpanded: Set<String> = ["getWeatherForLocation", "getWeatherForecast"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             toolHeader
             if expanded, invocation.state == .complete {
+                // Fade only: the card grows and shrinks around the result
+                // instead of the result sliding over the header.
                 toolResultBody
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .transition(.opacity)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .clipped()
         .padding(10)
         .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
     }
@@ -59,7 +71,9 @@ struct ToolInvocationRow: View {
         if let data = invocation.outputData {
             switch invocation.toolName {
             case "getWeatherForLocation":
-                WeatherToolView(data: data)
+                ChatWeatherNowView(data: data)
+            case "getWeatherForecast":
+                ChatForecastView(data: data)
             case "getCatalogItems", "catalogVectorSearch":
                 CatalogToolView(data: data)
             case "getPackDetails":
@@ -86,6 +100,7 @@ struct ToolInvocationRow: View {
         let running = invocation.state == .running
         switch invocation.toolName {
         case "getWeatherForLocation":   return running ? "Checking weather…" : "Checked weather"
+        case "getWeatherForecast":      return running ? "Checking the forecast…" : "Checked the forecast"
         case "getCatalogItems":         return running ? "Searching gear catalog…" : "Searched gear catalog"
         case "catalogVectorSearch":     return running ? "Searching gear database…" : "Searched gear database"
         case "getPackDetails":          return running ? "Looking up pack details…" : "Looked up pack details"
@@ -102,6 +117,7 @@ struct ToolInvocationRow: View {
     private var toolSymbol: String {
         switch invocation.toolName {
         case "getWeatherForLocation":   return "cloud.sun"
+        case "getWeatherForecast":      return "calendar"
         case "getCatalogItems", "catalogVectorSearch": return "magnifyingglass"
         case "getPackDetails", "getPackItemDetails", "listUserPacks": return "backpack"
         case "addItemToPack":           return "plus.circle"
@@ -114,90 +130,13 @@ struct ToolInvocationRow: View {
 
     private var toolColor: Color {
         switch invocation.toolName {
-        case "getWeatherForLocation":   return .cyan
+        case "getWeatherForLocation", "getWeatherForecast": return .cyan
         case "getCatalogItems", "catalogVectorSearch": return .blue
         case "getPackDetails", "getPackItemDetails", "listUserPacks", "addItemToPack": return .green
         case "searchPackratOutdoorGuidesRAG": return .brown
         case "webSearchTool":           return .purple
         case "executeSql":              return .orange
         default:                        return .secondary
-        }
-    }
-}
-
-// MARK: - Weather Tool Result
-
-private struct WeatherToolView: View {
-    let data: Data
-
-    private struct WeatherOutput: Decodable {
-        let success: Bool?
-        let data: WeatherData?
-
-        struct WeatherData: Decodable {
-            let location: Location?
-            let current: Current?
-
-            struct Location: Decodable { let name: String?; let country: String?; let region: String? }
-            struct Current: Decodable {
-                let tempC: Double?
-                let tempF: Double?
-                let feelslikeC: Double?
-                let humidity: Int?
-                let windKph: Double?
-                let condition: Condition?
-
-                struct Condition: Decodable { let text: String?; let icon: String? }
-
-                enum CodingKeys: String, CodingKey {
-                    case tempC = "temp_c"; case tempF = "temp_f"
-                    case feelslikeC = "feelslike_c"; case humidity
-                    case windKph = "wind_kph"; case condition
-                }
-            }
-        }
-    }
-
-    var body: some View {
-        if let result = try? JSONDecoder().decode(WeatherOutput.self, from: data),
-           result.success == true, let weather = result.data {
-            VStack(alignment: .leading, spacing: 8) {
-                if let loc = weather.location?.name {
-                    Text(loc)
-                        .font(.subheadline.bold())
-                }
-                if let current = weather.current {
-                    HStack(spacing: 16) {
-                        if let temp = current.tempC {
-                            VStack(spacing: 2) {
-                                Text(String(format: "%.0f°C", temp))
-                                    .font(.title2.bold())
-                                if let feels = current.feelslikeC {
-                                    Text("Feels \(String(format: "%.0f", feels))°")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                        VStack(alignment: .leading, spacing: 4) {
-                            if let cond = current.condition?.text {
-                                Text(cond).font(.subheadline)
-                            }
-                            if let humidity = current.humidity {
-                                Label("\(humidity)%", systemImage: "humidity")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                            if let wind = current.windKph {
-                                Label(String(format: "%.0f km/h", wind), systemImage: "wind")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-            }
-            .padding(.top, 4)
-        } else {
-            GenericToolView(data: data)
         }
     }
 }
@@ -355,7 +294,7 @@ private struct WebSearchToolView: View {
 
 // MARK: - Generic Tool Result
 
-private struct GenericToolView: View {
+struct GenericToolView: View {
     let data: Data
 
     var body: some View {

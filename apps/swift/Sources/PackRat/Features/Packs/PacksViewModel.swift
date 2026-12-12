@@ -9,6 +9,10 @@ final class PacksViewModel {
     /// Other people's packs shown in Explore. Held here rather than in the list
     /// so the Mac and iPad detail pane and pack windows can resolve them too.
     var publicPacks: [Pack] = []
+    /// Packs other people share with the user, opened this session. Never
+    /// cached or listed with the user's own packs; item edits by an Editor go
+    /// through the same paths as the user's own packs.
+    var sharedPacks: [Pack] = []
     /// The last Explore list any window fetched, so a pack window opened from
     /// Explore can show its pack at once instead of fetching it again.
     private static var lastPublicPacks: [Pack] = []
@@ -92,7 +96,72 @@ final class PacksViewModel {
     /// already holds are updated — see `PackRevisionStore.reconcile`.
     /// The user's own pack with this id, or an Explore pack if it isn't theirs.
     func pack(withId id: String) -> Pack? {
-        packs.first { $0.id == id } ?? publicPacks.first { $0.id == id } ?? lookedUpPacks[id]
+        packs.first { $0.id == id }
+            ?? sharedPacks.first { $0.id == id }
+            ?? publicPacks.first { $0.id == id }
+            ?? lookedUpPacks[id]
+    }
+
+    /// Fetches a pack someone shares with the user and keeps it for this
+    /// session, replacing any earlier copy.
+    @discardableResult
+    func loadSharedPack(_ id: String) async throws -> Pack {
+        let fresh = try await service.getPack(id)
+        if let index = sharedPacks.firstIndex(where: { $0.id == id }) {
+            sharedPacks[index] = fresh
+        } else {
+            sharedPacks.append(fresh)
+        }
+        return fresh
+    }
+
+    /// Drops a shared pack the user left or was removed from.
+    func forgetSharedPack(_ id: String) {
+        sharedPacks.removeAll { $0.id == id }
+    }
+
+    /// Makes the user's own copy of a pack someone shares with them. Photos
+    /// keep pointing at the originals, by full URL, since they live under
+    /// whoever took them.
+    func copyPack(_ source: Pack, context: ModelContext? = nil) async throws -> Pack {
+        let copy = await createPack(
+            name: "\(source.name) (Copy)", description: source.description,
+            category: source.category?.rawValue, isPublic: false, context: context
+        )
+        for item in source.activeItems {
+            let photo = item.photoReference.map { $0.contains("://") ? $0 : "\(APIClient.r2PublicURL)/\($0)" }
+            try await addItem(
+                to: copy.id, name: item.name, weight: item.weight, weightUnit: item.weightUnit.rawValue,
+                quantity: item.quantity, category: item.category, consumable: item.consumable,
+                worn: item.worn, notes: item.notes, catalogItemId: item.catalogItemId,
+                image: photo, context: context
+            )
+        }
+        return packs.first { $0.id == copy.id } ?? copy
+    }
+
+    func isSharedPack(_ id: String) -> Bool {
+        !packs.contains { $0.id == id } && sharedPacks.contains { $0.id == id }
+    }
+
+    /// Applies `change` to the user's own pack or a shared one, and saves it
+    /// where that pack lives. Returns false when neither holds the pack.
+    @discardableResult
+    private func mutatePack(_ packId: String, context: ModelContext?, _ change: (Pack) -> Pack) -> Bool {
+        if let index = packs.firstIndex(where: { $0.id == packId }) {
+            packs[index] = change(packs[index])
+            upsertCachedPack(packs[index], context: context)
+            return true
+        }
+        if let index = sharedPacks.firstIndex(where: { $0.id == packId }) {
+            sharedPacks[index] = change(sharedPacks[index])
+            return true
+        }
+        return false
+    }
+
+    private func heldPack(_ packId: String) -> Pack? {
+        packs.first { $0.id == packId } ?? sharedPacks.first { $0.id == packId }
     }
 
     /// Loads the first page of Explore for `exploreQuery`, replacing what is
@@ -331,6 +400,7 @@ final class PacksViewModel {
     func reset(context: ModelContext? = nil) {
         packs = []
         publicPacks = []
+        sharedPacks = []
         Self.lastPublicPacks = []
         exploreGeneration += 1
         exploreQuery = ExploreQuery()
@@ -585,6 +655,8 @@ final class PacksViewModel {
                  catalogItemId: Int? = nil, image: String? = nil, gearItemId: String? = nil,
                  userId: String? = nil,
                  context: ModelContext? = nil) async throws -> PackItem {
+        let isShared = isSharedPack(packId)
+        let userId = userId ?? (isShared ? AccountScope.currentOwnerId : nil)
         let localItem = makeLocalItem(
             packId: packId, name: name, weight: weight, weightUnit: weightUnit,
             quantity: quantity, category: category, consumable: consumable, worn: worn, notes: notes,
@@ -599,13 +671,15 @@ final class PacksViewModel {
             catalogItemId: catalogItemId, image: image, gearItemId: gearItemId,
             photoOwnerId: userId
         )
+        var queuedPayload = payload
+        if isShared { queuedPayload.photoAsURL = true }
         func queueCreate() {
             outbox.enqueue(
                 entityType: .packItem,
                 entityId: localItem.id,
                 operation: .create,
                 parentId: packId,
-                payload: OutboxService.encode(payload),
+                payload: OutboxService.encode(queuedPayload),
                 context: context
             )
         }
@@ -613,18 +687,15 @@ final class PacksViewModel {
         // Shown at once; the send to the server runs behind on the lane.
         var stored = localItem
         stored.gearItemId = gearItemId
-        if let idx = packs.firstIndex(where: { $0.id == packId }) {
-            var items = packs[idx].items ?? []
-            items.append(stored)
-            packs[idx] = rebuildPack(packs[idx], items: items)
-            upsertCachedPack(packs[idx], context: context)
+        mutatePack(packId, context: context) { pack in
+            rebuildPack(pack, items: (pack.items ?? []) + [stored])
         }
         lane.run { [self] in
             guard canUseRemotePersonalStore else { return queueCreate() }
             do {
                 // A photo saved on the device uploads first; without signal the
                 // whole create queues with the photo still on disk.
-                let sentImage = try await PackItemPhotoUpload.resolve(image, ownerId: userId)
+                let sentImage = try await PackItemPhotoUpload.resolve(image, ownerId: userId, asURL: isShared)
                 var saved = try await service.addItem(
                     to: packId, id: localItem.id, name: name, weight: weight, weightUnit: weightUnit,
                     quantity: quantity, category: category, consumable: consumable, worn: worn, notes: notes,
@@ -732,71 +803,76 @@ final class PacksViewModel {
                     consumable: Bool, worn: Bool, notes: String?,
                     image photoEdit: PackItemPhotoEdit = .keep, userId: String? = nil,
                     context: ModelContext? = nil) async throws {
-        if let packIdx = packs.firstIndex(where: { $0.id == packId }),
-           let itemIdx = packs[packIdx].items?.firstIndex(where: { $0.id == itemId }) {
-            let current = packs[packIdx].items?[itemIdx]
+        if let held = heldPack(packId), let current = held.items?.first(where: { $0.id == itemId }) {
+            let isShared = isSharedPack(packId)
             let image: String? = switch photoEdit {
-            case .keep: current?.image
+            case .keep: current.image
             case .set(let value): value
             case .remove: nil
             }
-            let photoOwnerId = current?.userId ?? userId
+            // The item keeps whoever added it. A new photo in a shared pack
+            // uploads under the signed-in user, who may not be that person.
+            let author = current.userId ?? userId
+            let photoOwnerId = isShared ? (AccountScope.currentOwnerId ?? userId) : author
             let localUpdated = makeLocalItem(
                 id: itemId,
                 packId: packId,
                 name: name,
-                weight: weight ?? current?.weight,
-                weightUnit: weightUnit ?? current?.weightUnit.rawValue,
-                quantity: quantity ?? current?.quantity,
-                category: category ?? current?.category,
+                weight: weight ?? current.weight,
+                weightUnit: weightUnit ?? current.weightUnit.rawValue,
+                quantity: quantity ?? current.quantity,
+                category: category ?? current.category,
                 consumable: consumable,
                 worn: worn,
-                notes: notes ?? current?.notes,
+                notes: notes ?? current.notes,
                 // Carry these over like every other field above. makeLocalItem
                 // defaults them to nil, so without this an edit to a
                 // catalog-added item erases its catalog link and image.
-                catalogItemId: current?.catalogItemId,
+                catalogItemId: current.catalogItemId,
                 image: image,
-                gearItemId: current?.gearItemId,
-                userId: photoOwnerId
+                gearItemId: current.gearItemId,
+                userId: author
             )
             let payload = PackItemMutationPayload(
                 name: name,
-                weight: weight ?? current?.weight,
-                weightUnit: weightUnit ?? current?.weightUnit.rawValue,
-                quantity: quantity ?? current?.quantity,
-                category: category ?? current?.category,
+                weight: weight ?? current.weight,
+                weightUnit: weightUnit ?? current.weightUnit.rawValue,
+                quantity: quantity ?? current.quantity,
+                category: category ?? current.category,
                 consumable: consumable,
                 worn: worn,
-                notes: notes ?? current?.notes,
-                catalogItemId: current?.catalogItemId,
+                notes: notes ?? current.notes,
+                catalogItemId: current.catalogItemId,
                 image: image,
                 clearsImage: photoEdit == .remove,
                 photoOwnerId: photoOwnerId
             )
+            var queuedPayload = payload
+            if isShared { queuedPayload.photoAsURL = true }
             func queueUpdate() {
                 outbox.enqueue(
                     entityType: .packItem,
                     entityId: itemId,
                     operation: .update,
                     parentId: packId,
-                    payload: OutboxService.encode(payload),
+                    payload: OutboxService.encode(queuedPayload),
                     context: context
                 )
             }
 
-            var items = packs[packIdx].items ?? []
             var stored = localUpdated
-            if stored.gearItemId == nil { stored.gearItemId = current?.gearItemId }
-            items[itemIdx] = stored
-            packs[packIdx] = rebuildPack(packs[packIdx], items: items)
-            upsertCachedPack(packs[packIdx], context: context)
+            if stored.gearItemId == nil { stored.gearItemId = current.gearItemId }
+            mutatePack(packId, context: context) { pack in
+                rebuildPack(pack, items: (pack.items ?? []).map { $0.id == itemId ? stored : $0 })
+            }
             lane.run { [self] in
                 guard canUseRemotePersonalStore else { return queueUpdate() }
                 do {
                     var sentEdit = photoEdit
                     if case .set(let value) = photoEdit {
-                        let sent = try await PackItemPhotoUpload.resolve(value, ownerId: photoOwnerId)
+                        let sent = try await PackItemPhotoUpload.resolve(
+                            value, ownerId: photoOwnerId, asURL: isShared
+                        )
                         sentEdit = sent.map(PackItemPhotoEdit.set) ?? .remove
                     }
                     var saved = try await service.updateItem(
@@ -805,7 +881,7 @@ final class PacksViewModel {
                         image: sentEdit
                     )
                     if sentEdit != photoEdit, case .set(let value) = photoEdit { PendingItemPhotos.remove(value) }
-                    if saved.gearItemId == nil { saved.gearItemId = current?.gearItemId }
+                    if saved.gearItemId == nil { saved.gearItemId = current.gearItemId }
                     replaceItem(saved, in: packId, ifUnchangedFrom: stored, context: context)
                 } catch {
                     queueUpdate()
@@ -817,12 +893,10 @@ final class PacksViewModel {
     /// Optimistic item delete. Like `deletePack`, a failed or offline delete stays
     /// deleted locally and is queued for replay instead of being rolled back.
     func deleteItem(_ itemId: String, from packId: String, context: ModelContext? = nil) async throws {
-        guard let packIdx = packs.firstIndex(where: { $0.id == packId }),
-              let itemIdx = packs[packIdx].items?.firstIndex(where: { $0.id == itemId }) else { return }
-        var items = packs[packIdx].items ?? []
-        items.remove(at: itemIdx)
-        packs[packIdx] = rebuildPack(packs[packIdx], items: items)
-        upsertCachedPack(packs[packIdx], context: context)
+        guard heldPack(packId)?.items?.contains(where: { $0.id == itemId }) == true else { return }
+        mutatePack(packId, context: context) { pack in
+            rebuildPack(pack, items: (pack.items ?? []).filter { $0.id != itemId })
+        }
 
         func queueDelete() {
             outbox.enqueue(
@@ -848,13 +922,11 @@ final class PacksViewModel {
     /// removed it locally while the send was in flight.
     private func replaceItem(_ saved: PackItem, in packId: String, ifUnchangedFrom sent: PackItem,
                              context: ModelContext?) {
-        guard let packIdx = packs.firstIndex(where: { $0.id == packId }),
-              let itemIdx = packs[packIdx].items?.firstIndex(where: { $0.id == saved.id }),
-              packs[packIdx].items?[itemIdx].updatedAt == sent.updatedAt else { return }
-        var items = packs[packIdx].items ?? []
-        items[itemIdx] = saved
-        packs[packIdx] = rebuildPack(packs[packIdx], items: items)
-        upsertCachedPack(packs[packIdx], context: context)
+        guard heldPack(packId)?.items?.first(where: { $0.id == saved.id })?.updatedAt == sent.updatedAt
+        else { return }
+        mutatePack(packId, context: context) { pack in
+            rebuildPack(pack, items: (pack.items ?? []).map { $0.id == saved.id ? saved : $0 })
+        }
     }
 
     private func makeLocalPack(name: String, description: String?, category: String?, isPublic: Bool) -> Pack {

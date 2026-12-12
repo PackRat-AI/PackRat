@@ -416,7 +416,7 @@ export default function SeasonSuggestionsResultsScreen() {
                   <Text className="text-base text-muted-foreground">{data.season}</Text>
                 </View>
                 <View className="mx-1 h-1 w-1 rounded-full bg-muted-foreground" />
-                <View className="flex-row items-center gap-1">
+                <View className="min-w-0 flex-1 flex-row items-center gap-1">
                   <Icon
                     namingScheme="sfSymbol"
                     name="location"
@@ -427,7 +427,9 @@ export default function SeasonSuggestionsResultsScreen() {
                     size={16}
                     color={colors.grey}
                   />
-                  <Text className="text-base text-muted-foreground">{data.location}</Text>
+                  <Text className="flex-1 text-base text-muted-foreground" numberOfLines={2}>
+                    {data.location}
+                  </Text>
                 </View>
               </View>
 
