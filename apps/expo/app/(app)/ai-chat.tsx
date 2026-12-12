@@ -20,7 +20,10 @@ import {
 } from 'expo-app/features/ai/atoms/chatStorageAtoms';
 import { ChatBubble, messageText } from 'expo-app/features/ai/components/ChatBubble';
 import { ErrorState } from 'expo-app/features/ai/components/ErrorState';
-import { LocationContext } from 'expo-app/features/ai/components/LocationContext';
+import {
+  type ChatLocation,
+  LocationContext,
+} from 'expo-app/features/ai/components/LocationContext';
 import { MessageActionsSheet } from 'expo-app/features/ai/components/MessageActionsSheet';
 import { ReportModal } from 'expo-app/features/ai/components/ReportModal';
 import { CustomChatTransport } from 'expo-app/features/ai/lib/CustomChatTransport';
@@ -46,7 +49,6 @@ import {
   prepareAddItemToPack,
 } from 'expo-app/features/packs/utils/chatPackTools';
 import { useActiveLocation } from 'expo-app/features/weather/hooks';
-import type { WeatherLocation } from 'expo-app/features/weather/types';
 import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import { authClient, getStoredSessionToken } from 'expo-app/lib/auth-client';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
@@ -94,7 +96,7 @@ export default function AIChat() {
   const textInputHeight = useSharedValue(17);
   const params = useLocalSearchParams();
   const { activeLocation } = useActiveLocation();
-  const [location, setLocation] = React.useState<WeatherLocation | null>(activeLocation);
+  const [location, setLocation] = React.useState<ChatLocation | null>(activeLocation);
   const scrollViewRef = React.useRef<ScrollViewInstance>(null);
   const { t } = useTranslation();
 
@@ -640,7 +642,7 @@ export default function AIChat() {
         >
           <View>
             <View style={{ height: HEADER_HEIGHT + insets.top }} />
-            <LocationContext location={location} onSetLocation={setLocation} />
+            <LocationContext location={location} onChangeLocation={setLocation} />
             <DateSeparator
               date={new Date().toLocaleDateString(undefined, {
                 weekday: 'short',

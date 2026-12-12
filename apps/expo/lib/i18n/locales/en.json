@@ -1493,8 +1493,9 @@
       "other": "Other"
     },
     "location": {
-      "addLocation": "Add a location",
-      "chooseLocationContext": "Choose location for AI context"
+      "addLocation": "Add location",
+      "savedLocations": "Saved locations",
+      "removeLocation": "Remove location"
     },
     "tools": {
       "initiatingWeatherFetch": "Initiating weather fetch...",

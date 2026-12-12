@@ -1,52 +1,99 @@
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
 import { useTemperatureUnit } from 'expo-app/features/auth/hooks/useTemperatureUnit';
-import { LocationPicker } from 'expo-app/features/weather/components/LocationPicker';
+import {
+  DestinationSearchView,
+  type SavedPlace,
+} from 'expo-app/features/packs/components/DestinationSearchView';
+import { useLocations } from 'expo-app/features/weather/hooks';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
+import { useCurrentPlaceName } from 'expo-app/lib/hooks/useCurrentPlaceName';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import type { WeatherLocation } from '../../weather/types';
 
-interface LocationContextProps {
-  location: WeatherLocation | null;
-  onSetLocation: (location: WeatherLocation) => void;
+/** The place the chat plans around. Saved weather locations also carry a current temperature. */
+export interface ChatLocation {
+  name: string;
+  temperature?: number;
 }
 
-export function LocationContext({ location, onSetLocation }: LocationContextProps) {
-  const { t } = useTranslation();
-  const [showLocationPicker, setShowLocationPicker] = useState(false);
-  const { displayTemperature } = useTemperatureUnit();
+interface LocationContextProps {
+  location: ChatLocation | null;
+  onChangeLocation: (location: ChatLocation | null) => void;
+}
 
-  if (!location) {
-    return (
-      <View className="flex-row px-4 pb-2 pt-2">
-        <AssistChip
-          icon="map-marker-plus-outline"
-          label={t('ai.location.addLocation')}
-          onPress={() => router.push('/weather')}
-        />
-      </View>
-    );
-  }
+export function LocationContext({ location, onChangeLocation }: LocationContextProps) {
+  const { t } = useTranslation();
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const { displayTemperature } = useTemperatureUnit();
+  const { locationsState } = useLocations();
+  const { isLocating, locateCurrentPlace } = useCurrentPlaceName({ feature: 'aiChat' });
+
+  const savedLocations = locationsState.state === 'hasData' ? locationsState.data : [];
+  const savedPlaces: SavedPlace[] = savedLocations.map((saved) => ({
+    id: String(saved.id),
+    name: saved.name,
+    supporting: `${displayTemperature(saved.temperature)} · ${saved.condition}`,
+  }));
+
+  const choose = (next: ChatLocation | null) => {
+    setIsSearchOpen(false);
+    onChangeLocation(next);
+  };
+
+  const handleCurrentLocationPress = async () => {
+    const name = await locateCurrentPlace();
+    if (name) choose({ name });
+  };
+
+  const handleSavedPlaceSelected = (place: SavedPlace) => {
+    const saved = savedLocations.find((candidate) => String(candidate.id) === place.id);
+    if (saved) choose({ name: saved.name, temperature: saved.temperature });
+  };
+
+  const label = !location
+    ? t('ai.location.addLocation')
+    : location.temperature === undefined
+      ? location.name
+      : `${location.name} · ${displayTemperature(location.temperature)}`;
 
   return (
     <>
       <View className="flex-row px-4 pb-2 pt-2">
         <AssistChip
-          icon="map-marker-radius-outline"
-          label={`${location.name} · ${displayTemperature(location.temperature)}`}
-          trailingIcon="menu-down"
-          onPress={() => setShowLocationPicker(true)}
+          icon={location ? 'map-marker-radius-outline' : 'map-marker-plus-outline'}
+          label={label}
+          trailingIcon={location ? 'menu-down' : undefined}
+          onPress={() => setIsSearchOpen(true)}
         />
       </View>
-      <LocationPicker
-        open={showLocationPicker}
-        onClose={() => setShowLocationPicker(false)}
-        subtitle={t('ai.location.chooseLocationContext')}
-        onSelect={onSetLocation}
+      <DestinationSearchView
+        visible={isSearchOpen}
+        isLocating={isLocating}
+        onClose={() => setIsSearchOpen(false)}
+        onPlaceSelected={(address) => choose({ name: address })}
+        onCurrentLocationPress={handleCurrentLocationPress}
+        savedPlaces={{
+          title: t('ai.location.savedLocations'),
+          places: savedPlaces,
+          onSelect: handleSavedPlaceSelected,
+        }}
+        removeAction={
+          location
+            ? { label: t('ai.location.removeLocation'), onPress: () => choose(null) }
+            : undefined
+        }
+        testIDs={{
+          searchInput: testIds.aiChat.locationSearchInput,
+          searchClose: testIds.aiChat.locationSearchClose,
+          searchClear: testIds.aiChat.locationSearchClear,
+          currentLocation: testIds.aiChat.locationCurrent,
+          place: testIds.aiChat.locationPlace,
+          savedPlace: testIds.aiChat.locationSaved,
+          remove: testIds.aiChat.locationRemove,
+        }}
       />
     </>
   );
