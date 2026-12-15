@@ -654,6 +654,7 @@ export const testIds = Object.freeze({
   // ── Pack templates ────────────────────────────────────────────────────────
   packTemplates: Object.freeze({
     dashboardTile: 'dashboard-tile-pack-templates',
+    list: 'pack-templates:list',
     card: (id: string | number) => `pack-templates:card-${id}`,
     officialShelf: 'pack-templates:official-shelf',
     officialSeeAll: 'pack-templates:official-see-all',

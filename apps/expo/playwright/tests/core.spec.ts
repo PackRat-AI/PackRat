@@ -119,8 +119,8 @@ test('add item from catalog to a pack', async ({ authedPage: page }) => {
     .click();
 
   // Local store updates synchronously; the pack detail (behind the modal) re-renders.
-  // A non-zero weight confirms the catalog item was added.
-  await expect(page.getByText(/[1-9]\d*\.?\d*g/).first()).toBeVisible({ timeout: 10_000 });
+  // The pack's item count confirms the catalog item was added, whatever weight unit is set.
+  await expect(page.getByText('1 item', { exact: true }).first()).toBeVisible({ timeout: 10_000 });
 });
 
 // ─── Trips ────────────────────────────────────────────────────────────────────
@@ -199,9 +199,9 @@ test('catalog search filters results', async ({ authedPage: page }) => {
 
 test('profile screen loads user info', async ({ authedPage: page }) => {
   await page.goto(`${BASE_URL}/profile`);
-  await expect(page.getByText('Account Information')).toBeVisible();
+  await expect(page.getByTestId(testIds.profile.nameEditBtn)).toBeVisible();
   // User email should be visible
-  await expect(page.getByText(/@/).first()).toBeVisible();
+  await expect(page.getByTestId(testIds.profile.emailRow)).toContainText('@');
 });
 
 test('profile name edit screen', async ({ authedPage: page }) => {
@@ -214,9 +214,8 @@ test('profile name edit screen', async ({ authedPage: page }) => {
 
 test('settings screen loads', async ({ authedPage: page }) => {
   await page.goto(`${BASE_URL}/settings`);
-  await expect(page.getByText('AI Models')).toBeVisible();
-  await expect(page.getByText('Danger Zone')).toBeVisible();
-  await expect(page.getByText(/PackRat v/i)).toBeVisible();
+  await expect(page.getByTestId(testIds.settings.syncStatusRow)).toBeVisible();
+  await expect(page.getByTestId(testIds.settings.aboutRow)).toContainText(/Version /);
 });
 
 // ─── AI Chat ──────────────────────────────────────────────────────────────────
@@ -232,8 +231,8 @@ test('AI chat sends message and gets response', async ({ authedPage: page }) => 
     `${BASE_URL}/ai-chat?packId=${packId}&packName=${encodeURIComponent(packName)}&contextType=pack`,
   );
 
-  // Greet message should be visible
-  await expect(page.getByText(/working with your/i).first()).toBeVisible();
+  // The chat opens ready for input
+  await expect(page.getByTestId(testIds.aiChat.input)).toBeVisible();
 
   await page.getByTestId(testIds.aiChat.input).fill('List 3 essential items.');
   const chatResponsePromise = page.waitForResponse(

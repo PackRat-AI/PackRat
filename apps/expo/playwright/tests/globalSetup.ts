@@ -75,7 +75,11 @@ async function setup() {
     }
 
     // The session cookie is all the app needs — on load it calls get-session
-    // with the cookie and hydrates its user store / isAuthed itself. Save it.
+    // with the cookie and hydrates its user store / isAuthed itself. Drop what
+    // the app stored while it ran signed out above: its rejected guest requests
+    // mark the sign-in as lapsed (`authSessionExpired`), and a test context that
+    // inherits that flag keeps sync paused, then ends the session it was given.
+    await page.evaluate(() => window.localStorage.clear());
     await context.storageState({ path: STORAGE_STATE });
     console.log(`[globalSetup] Signed in as ${EMAIL}; storage state saved`);
   } finally {

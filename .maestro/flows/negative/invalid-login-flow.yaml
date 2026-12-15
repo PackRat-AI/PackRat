@@ -34,6 +34,8 @@ appId: ${APP_ID}
           text: "Close"
       - waitForAnimationToEnd
 
+- runFlow: ../setup/skip-intro.yaml
+
 # Navigate to Sign In
 - extendedWaitUntil:
     visible:

@@ -152,6 +152,7 @@ appId: ${APP_ID}
                   - tapOn:
                       text: "Wait"
                   - waitForAnimationToEnd
+      - runFlow: ../setup/skip-intro.yaml
       - extendedWaitUntil:
           visible:
             id: "sign-in-email-button"

@@ -155,6 +155,7 @@ export function PackTemplateListScreen() {
       </SearchOverlay>
 
       <FlatList
+        testID={testIds.packTemplates.list}
         data={mine}
         keyExtractor={(item) => item.id}
         contentInsetAdjustmentBehavior="automatic"
