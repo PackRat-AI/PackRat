@@ -79,7 +79,9 @@ export function LeadingTile({
 }) {
   const { colors } = useColorScheme();
   const style = { width: size, height: size, borderRadius: 12 };
-  if (renderImage) return <View style={style}>{renderImage(style)}</View>;
+  // The wrapper clips too (it has no fill of its own, so no corner arc shows), keeping the tile
+  // rounded while an image is loading or when it draws without its own rounding.
+  if (renderImage) return <View style={[style, { overflow: 'hidden' }]}>{renderImage(style)}</View>;
   if (image) return <Image source={{ uri: image }} style={style} resizeMode="cover" />;
   return (
     <View

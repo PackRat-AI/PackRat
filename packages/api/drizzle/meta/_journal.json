@@ -498,6 +498,13 @@
       "when": 1796726021487,
       "tag": "0070_lovely_nova",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797065329461,
+      "tag": "0071_silky_iceman",
+      "breakpoints": true
     }
   ]
 }
