@@ -6,10 +6,12 @@ import { ThemeToggle } from 'landing-app/components/theme-toggle';
 import { siteConfig } from 'landing-app/config/site';
 import { Backpack, Menu, X } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 
 export default function MainNav() {
+  const pathname = usePathname();
   const [activeSection, setActiveSection] = useState<string>('');
   const [isScrolled, setIsScrolled] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
@@ -40,6 +42,8 @@ export default function MainNav() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  const resolveHref = (href: string) => (href.startsWith('#') ? `/${href}` : href);
+
   const scrollToSection = ({
     e,
     href,
@@ -53,15 +57,26 @@ export default function MainNav() {
       return;
     }
 
-    e.preventDefault();
-    const targetId = href.substring(1);
-    const element = document.getElementById(targetId);
+    const targetId = href.startsWith('/#')
+      ? href.slice(2)
+      : href.startsWith('#')
+        ? href.slice(1)
+        : '';
+    if (!targetId) return;
 
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-      setActiveSection(href);
-      setIsOpen(false);
+    if (pathname === '/') {
+      e.preventDefault();
+      const element = document.getElementById(targetId);
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth' });
+        window.history.pushState(null, '', `#${targetId}`);
+        setActiveSection(`#${targetId}`);
+        setIsOpen(false);
+      }
+      return;
     }
+
+    setIsOpen(false);
   };
 
   return (
@@ -88,7 +103,7 @@ export default function MainNav() {
             {siteConfig.mainNav.map((item) => (
               <Link
                 key={item.href}
-                href={item.href}
+                href={resolveHref(item.href)}
                 onClick={(e) => scrollToSection({ e, href: item.href })}
                 className={cn(
                   'px-3 py-2 text-sm font-medium rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors',
@@ -108,7 +123,7 @@ export default function MainNav() {
           <ThemeToggle />
 
           <Link
-            href={siteConfig.cta.primary.href}
+            href={resolveHref(siteConfig.cta.primary.href)}
             onClick={(e) => scrollToSection({ e, href: siteConfig.cta.primary.href })}
             className="hidden md:inline-flex items-center gap-1.5 ml-2 px-4 py-1.5 rounded-full bg-apple-blue text-white text-sm font-medium hover:bg-apple-blue/90 transition-colors"
           >
@@ -147,7 +162,7 @@ export default function MainNav() {
                   {siteConfig.mainNav.map((item) => (
                     <Link
                       key={item.href}
-                      href={item.href}
+                      href={resolveHref(item.href)}
                       onClick={(e) => scrollToSection({ e, href: item.href })}
                       className={cn(
                         'px-3 py-2 text-base font-medium rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors',
@@ -161,7 +176,7 @@ export default function MainNav() {
 
                 <div className="mt-auto mb-6">
                   <Link
-                    href={siteConfig.cta.primary.href}
+                    href={resolveHref(siteConfig.cta.primary.href)}
                     onClick={(e) => scrollToSection({ e, href: siteConfig.cta.primary.href })}
                     className="flex items-center justify-center w-full px-4 py-2.5 rounded-full bg-apple-blue text-white text-sm font-medium hover:bg-apple-blue/90 transition-colors"
                   >

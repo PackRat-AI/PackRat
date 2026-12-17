@@ -4,9 +4,13 @@ import { siteConfig } from 'landing-app/config/site';
 import { LucideIcon, TikTokIcon } from 'landing-app/lib/icons';
 import { Backpack } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import type React from 'react';
 
 export default function SiteFooter() {
+  const pathname = usePathname();
+  const resolveHref = (href: string) => (href.startsWith('#') ? `/${href}` : href);
+
   const scrollToSection = ({
     e,
     href,
@@ -14,11 +18,20 @@ export default function SiteFooter() {
     e: React.MouseEvent<HTMLAnchorElement>;
     href: string;
   }) => {
-    e.preventDefault();
-    const targetId = href.substring(1);
-    const element = document.getElementById(targetId);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
+    const targetId = href.startsWith('/#')
+      ? href.slice(2)
+      : href.startsWith('#')
+        ? href.slice(1)
+        : '';
+    if (!targetId) return;
+
+    if (pathname === '/') {
+      e.preventDefault();
+      const element = document.getElementById(targetId);
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth' });
+        window.history.pushState(null, '', `#${targetId}`);
+      }
     }
   };
 
@@ -63,10 +76,12 @@ export default function SiteFooter() {
               {siteConfig.footerLinks.product.map((item) => (
                 <li key={item.title}>
                   <Link
-                    href={item.href}
-                    onClick={(e) =>
-                      item.href.startsWith('#') && scrollToSection({ e, href: item.href })
-                    }
+                    href={resolveHref(item.href)}
+                    onClick={(e) => {
+                      if (item.href.startsWith('#')) {
+                        scrollToSection({ e, href: item.href });
+                      }
+                    }}
                     className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
                   >
                     {item.title}
@@ -83,10 +98,12 @@ export default function SiteFooter() {
               {siteConfig.footerLinks.company.map((item) => (
                 <li key={item.title}>
                   <Link
-                    href={item.href}
-                    onClick={(e) =>
-                      item.href.startsWith('#') && scrollToSection({ e, href: item.href })
-                    }
+                    href={resolveHref(item.href)}
+                    onClick={(e) => {
+                      if (item.href.startsWith('#')) {
+                        scrollToSection({ e, href: item.href });
+                      }
+                    }}
                     className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
                   >
                     {item.title}
@@ -103,10 +120,12 @@ export default function SiteFooter() {
               {siteConfig.footerLinks.legal.map((item) => (
                 <li key={item.title}>
                   <Link
-                    href={item.href}
-                    onClick={(e) =>
-                      item.href.startsWith('#') && scrollToSection({ e, href: item.href })
-                    }
+                    href={resolveHref(item.href)}
+                    onClick={(e) => {
+                      if (item.href.startsWith('#')) {
+                        scrollToSection({ e, href: item.href });
+                      }
+                    }}
                     className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
                   >
                     {item.title}
