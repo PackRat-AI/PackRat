@@ -46,7 +46,7 @@ import catalog from 'landing-app/data/mcp-catalog.json';
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'PackRat MCP Connector | PackRat',
+  title: 'MCP Connector',
   description:
     'Connect Claude or any MCP-capable client to PackRat — packs, trips, trails, gear, weather, and more — via OAuth-secured Streamable HTTP.',
   robots: { index: true, follow: true },

@@ -4,22 +4,15 @@ import { siteConfig } from 'landing-app/config/site';
 import { LucideIcon, TikTokIcon } from 'landing-app/lib/icons';
 import { Backpack } from 'lucide-react';
 import Link from 'next/link';
-import type React from 'react';
+import { usePathname } from 'next/navigation';
 
 export default function SiteFooter() {
-  const scrollToSection = ({
-    e,
-    href,
-  }: {
-    e: React.MouseEvent<HTMLAnchorElement>;
-    href: string;
-  }) => {
-    e.preventDefault();
-    const targetId = href.substring(1);
-    const element = document.getElementById(targetId);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
+  const pathname = usePathname();
+  const resolveHref = (href: string) => {
+    if (href.startsWith('#')) {
+      return pathname === '/' ? href : `/${href}`;
     }
+    return href;
   };
 
   return (
@@ -62,15 +55,21 @@ export default function SiteFooter() {
             <ul className="space-y-3">
               {siteConfig.footerLinks.product.map((item) => (
                 <li key={item.title}>
-                  <Link
-                    href={item.href}
-                    onClick={(e) =>
-                      item.href.startsWith('#') && scrollToSection({ e, href: item.href })
-                    }
-                    className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
-                  >
-                    {item.title}
-                  </Link>
+                  {item.href.startsWith('#') ? (
+                    <a
+                      href={resolveHref(item.href)}
+                      className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
+                    >
+                      {item.title}
+                    </a>
+                  ) : (
+                    <Link
+                      href={item.href}
+                      className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
+                    >
+                      {item.title}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -82,15 +81,21 @@ export default function SiteFooter() {
             <ul className="space-y-3">
               {siteConfig.footerLinks.company.map((item) => (
                 <li key={item.title}>
-                  <Link
-                    href={item.href}
-                    onClick={(e) =>
-                      item.href.startsWith('#') && scrollToSection({ e, href: item.href })
-                    }
-                    className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
-                  >
-                    {item.title}
-                  </Link>
+                  {item.href.startsWith('#') ? (
+                    <a
+                      href={resolveHref(item.href)}
+                      className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
+                    >
+                      {item.title}
+                    </a>
+                  ) : (
+                    <Link
+                      href={item.href}
+                      className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
+                    >
+                      {item.title}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -102,15 +107,21 @@ export default function SiteFooter() {
             <ul className="space-y-3">
               {siteConfig.footerLinks.legal.map((item) => (
                 <li key={item.title}>
-                  <Link
-                    href={item.href}
-                    onClick={(e) =>
-                      item.href.startsWith('#') && scrollToSection({ e, href: item.href })
-                    }
-                    className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
-                  >
-                    {item.title}
-                  </Link>
+                  {item.href.startsWith('#') ? (
+                    <a
+                      href={resolveHref(item.href)}
+                      className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
+                    >
+                      {item.title}
+                    </a>
+                  ) : (
+                    <Link
+                      href={item.href}
+                      className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
+                    >
+                      {item.title}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>

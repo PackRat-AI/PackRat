@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Account Deletion | PackRat',
+  title: 'Account Deletion',
   description: 'Instructions for deleting your PackRat account and associated data.',
 };
 

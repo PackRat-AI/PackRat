@@ -3,7 +3,7 @@ import { Backpack, Heart, Mountain, Users } from 'lucide-react';
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'About | PackRat',
+  title: 'About',
   description: 'Learn about PackRat — the team behind your ultimate outdoor adventure companion.',
 };
 
