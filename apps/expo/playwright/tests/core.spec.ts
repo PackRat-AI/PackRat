@@ -36,8 +36,11 @@ async function createPack(page: Page, packName: string) {
 // ─── Dashboard ──────────────────────────────────────────────────────────────
 
 test('authenticated packs route loads app shell', async ({ authedPage: page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
   await page.goto(`${BASE_URL}/packs`);
   await expect(visibleCreatePackButton(page)).toBeVisible();
+  expect(pageErrors).toEqual([]);
 });
 
 // ─── Packs ───────────────────────────────────────────────────────────────────
