@@ -231,6 +231,30 @@ describe('Catalog Routes', () => {
       expect(Array.isArray(data)).toBe(true);
       expect(data).toContain('Shelter');
     });
+
+    it('sorts catalog by category without 500 when a row has non-array jsonb categories', async () => {
+      await seedCatalogItem({
+        name: 'Sortable Category Tent',
+        categories: ['Shelter'],
+      });
+      const corruptItem = await seedCatalogItem({
+        name: 'Sortable Corrupt Category Item',
+        categories: ['Placeholder'],
+      });
+
+      const db = createDb();
+      await db
+        .update(catalogItems)
+        .set({ categories: sql`'null'::jsonb` })
+        .where(eq(catalogItems.id, corruptItem.id));
+
+      const sort = encodeURIComponent(JSON.stringify({ field: 'category', order: 'asc' }));
+      const res = await apiWithAuth(`/catalog?sort=${sort}`);
+
+      expect(res.status).toBe(200);
+      const data = await expectJsonResponse(res, ['items']);
+      expect(Array.isArray(data.items)).toBe(true);
+    });
   });
 
   describe('GET /catalog/:id', () => {
