@@ -9,3 +9,5 @@ export const clickable = noopModifier;
 export const width = noopModifier;
 export const height = noopModifier;
 export const size = noopModifier;
+export const selectable = noopModifier;
+export const selectableGroup = noopModifier;

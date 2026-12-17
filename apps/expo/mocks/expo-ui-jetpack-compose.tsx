@@ -50,3 +50,4 @@ export const Icon = () => null;
 export const ProgressIndicator = () => null;
 export const CircularProgressIndicator = () => null;
 export const LinearProgressIndicator = () => null;
+export const RadioButton = () => null;
