@@ -492,7 +492,7 @@ export class CatalogService {
         category: sql<string>`jsonb_array_elements_text(${catalogItems.categories})`,
       })
       .from(catalogItems)
-      .where(sql`${catalogItems.categories} IS NOT NULL`)
+      .where(sql`jsonb_typeof(${catalogItems.categories}) = 'array'`)
       .groupBy(sql`jsonb_array_elements_text(${catalogItems.categories})`)
       .orderBy(desc(sql`count(*)`))
       .limit(limit);

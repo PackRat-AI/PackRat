@@ -1,4 +1,7 @@
+import { createDb } from '@packrat/api/db';
 import { CatalogService } from '@packrat/api/services';
+import { catalogItems } from '@packrat/db/schema';
+import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { seedCatalogItem, seedFatCatalogItem } from './utils/db-helpers';
 import {
@@ -203,6 +206,30 @@ describe('Catalog Routes', () => {
       expect(res.status).toBe(200);
       const data = await expectJsonResponse(res);
       expect(Array.isArray(data) || data.categories).toBeTruthy();
+    });
+
+    it('ignores rows with non-array jsonb categories instead of returning 500', async () => {
+      await seedCatalogItem({
+        name: 'Valid Category Tent',
+        categories: ['Shelter'],
+      });
+      const corruptItem = await seedCatalogItem({
+        name: 'Corrupt Category Item',
+        categories: ['Placeholder'],
+      });
+
+      const db = createDb();
+      await db
+        .update(catalogItems)
+        .set({ categories: sql`'null'::jsonb` })
+        .where(eq(catalogItems.id, corruptItem.id));
+
+      const res = await apiWithAuth('/catalog/categories');
+
+      expect(res.status).toBe(200);
+      const data = await expectJsonResponse(res);
+      expect(Array.isArray(data)).toBe(true);
+      expect(data).toContain('Shelter');
     });
   });
 
