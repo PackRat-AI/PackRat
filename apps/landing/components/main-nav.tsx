@@ -7,7 +7,6 @@ import { siteConfig } from 'landing-app/config/site';
 import { Backpack, Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type React from 'react';
 import { useEffect, useState } from 'react';
 
 export default function MainNav() {
@@ -42,40 +41,14 @@ export default function MainNav() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const resolveHref = (href: string) => (href.startsWith('#') ? `/${href}` : href);
-
-  const scrollToSection = ({
-    e,
-    href,
-  }: {
-    e: React.MouseEvent<HTMLAnchorElement>;
-    href: string;
-  }) => {
-    if (href.startsWith('http')) {
-      e.preventDefault();
-      window.open(href, '_blank', 'noopener,noreferrer');
-      return;
+  const resolveHref = (href: string) => {
+    if (href.startsWith('#')) {
+      return pathname === '/' ? href : `/${href}`;
     }
+    return href;
+  };
 
-    const targetId = href.startsWith('/#')
-      ? href.slice(2)
-      : href.startsWith('#')
-        ? href.slice(1)
-        : '';
-    if (!targetId) return;
-
-    if (pathname === '/') {
-      e.preventDefault();
-      const element = document.getElementById(targetId);
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth' });
-        window.history.pushState(null, '', `#${targetId}`);
-        setActiveSection(`#${targetId}`);
-        setIsOpen(false);
-      }
-      return;
-    }
-
+  const handleNavClick = () => {
     setIsOpen(false);
   };
 
@@ -100,21 +73,38 @@ export default function MainNav() {
         {/* Desktop navigation – Apple style: centered, rounded-full hover */}
         <nav className="hidden md:flex flex-1 justify-center">
           <div className="flex space-x-1">
-            {siteConfig.mainNav.map((item) => (
-              <Link
-                key={item.href}
-                href={resolveHref(item.href)}
-                onClick={(e) => scrollToSection({ e, href: item.href })}
-                className={cn(
-                  'px-3 py-2 text-sm font-medium rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors',
-                  activeSection === item.href
-                    ? 'text-apple-blue font-semibold'
-                    : 'text-foreground/80',
-                )}
-              >
-                {item.title}
-              </Link>
-            ))}
+            {siteConfig.mainNav.map((item) => {
+              const className = cn(
+                'px-3 py-2 text-sm font-medium rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors',
+                activeSection === item.href
+                  ? 'text-apple-blue font-semibold'
+                  : 'text-foreground/80',
+              );
+              if (item.href.startsWith('#')) {
+                return (
+                  <a
+                    key={item.href}
+                    href={resolveHref(item.href)}
+                    onClick={handleNavClick}
+                    className={className}
+                  >
+                    {item.title}
+                  </a>
+                );
+              }
+              return (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleNavClick}
+                  className={className}
+                >
+                  {item.title}
+                </a>
+              );
+            })}
           </div>
         </nav>
 
@@ -122,13 +112,13 @@ export default function MainNav() {
         <div className="flex items-center gap-2 ml-auto">
           <ThemeToggle />
 
-          <Link
+          <a
             href={resolveHref(siteConfig.cta.primary.href)}
-            onClick={(e) => scrollToSection({ e, href: siteConfig.cta.primary.href })}
+            onClick={handleNavClick}
             className="hidden md:inline-flex items-center gap-1.5 ml-2 px-4 py-1.5 rounded-full bg-apple-blue text-white text-sm font-medium hover:bg-apple-blue/90 transition-colors"
           >
             {siteConfig.cta.primary.text}
-          </Link>
+          </a>
 
           {/* Mobile hamburger */}
           <Sheet open={isOpen} onOpenChange={setIsOpen}>
@@ -159,29 +149,46 @@ export default function MainNav() {
                 </div>
 
                 <nav className="flex flex-col gap-2">
-                  {siteConfig.mainNav.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={resolveHref(item.href)}
-                      onClick={(e) => scrollToSection({ e, href: item.href })}
-                      className={cn(
-                        'px-3 py-2 text-base font-medium rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors',
-                        activeSection === item.href ? 'text-apple-blue font-semibold' : '',
-                      )}
-                    >
-                      {item.title}
-                    </Link>
-                  ))}
+                  {siteConfig.mainNav.map((item) => {
+                    const className = cn(
+                      'px-3 py-2 text-base font-medium rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors',
+                      activeSection === item.href ? 'text-apple-blue font-semibold' : '',
+                    );
+                    if (item.href.startsWith('#')) {
+                      return (
+                        <a
+                          key={item.href}
+                          href={resolveHref(item.href)}
+                          onClick={handleNavClick}
+                          className={className}
+                        >
+                          {item.title}
+                        </a>
+                      );
+                    }
+                    return (
+                      <a
+                        key={item.href}
+                        href={item.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={handleNavClick}
+                        className={className}
+                      >
+                        {item.title}
+                      </a>
+                    );
+                  })}
                 </nav>
 
                 <div className="mt-auto mb-6">
-                  <Link
+                  <a
                     href={resolveHref(siteConfig.cta.primary.href)}
-                    onClick={(e) => scrollToSection({ e, href: siteConfig.cta.primary.href })}
+                    onClick={handleNavClick}
                     className="flex items-center justify-center w-full px-4 py-2.5 rounded-full bg-apple-blue text-white text-sm font-medium hover:bg-apple-blue/90 transition-colors"
                   >
                     {siteConfig.cta.primary.text}
-                  </Link>
+                  </a>
                 </div>
               </div>
             </SheetContent>

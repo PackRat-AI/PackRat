@@ -5,34 +5,14 @@ import { LucideIcon, TikTokIcon } from 'landing-app/lib/icons';
 import { Backpack } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type React from 'react';
 
 export default function SiteFooter() {
   const pathname = usePathname();
-  const resolveHref = (href: string) => (href.startsWith('#') ? `/${href}` : href);
-
-  const scrollToSection = ({
-    e,
-    href,
-  }: {
-    e: React.MouseEvent<HTMLAnchorElement>;
-    href: string;
-  }) => {
-    const targetId = href.startsWith('/#')
-      ? href.slice(2)
-      : href.startsWith('#')
-        ? href.slice(1)
-        : '';
-    if (!targetId) return;
-
-    if (pathname === '/') {
-      e.preventDefault();
-      const element = document.getElementById(targetId);
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth' });
-        window.history.pushState(null, '', `#${targetId}`);
-      }
+  const resolveHref = (href: string) => {
+    if (href.startsWith('#')) {
+      return pathname === '/' ? href : `/${href}`;
     }
+    return href;
   };
 
   return (
@@ -75,17 +55,21 @@ export default function SiteFooter() {
             <ul className="space-y-3">
               {siteConfig.footerLinks.product.map((item) => (
                 <li key={item.title}>
-                  <Link
-                    href={resolveHref(item.href)}
-                    onClick={(e) => {
-                      if (item.href.startsWith('#')) {
-                        scrollToSection({ e, href: item.href });
-                      }
-                    }}
-                    className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
-                  >
-                    {item.title}
-                  </Link>
+                  {item.href.startsWith('#') ? (
+                    <a
+                      href={resolveHref(item.href)}
+                      className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
+                    >
+                      {item.title}
+                    </a>
+                  ) : (
+                    <Link
+                      href={item.href}
+                      className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
+                    >
+                      {item.title}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -97,17 +81,21 @@ export default function SiteFooter() {
             <ul className="space-y-3">
               {siteConfig.footerLinks.company.map((item) => (
                 <li key={item.title}>
-                  <Link
-                    href={resolveHref(item.href)}
-                    onClick={(e) => {
-                      if (item.href.startsWith('#')) {
-                        scrollToSection({ e, href: item.href });
-                      }
-                    }}
-                    className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
-                  >
-                    {item.title}
-                  </Link>
+                  {item.href.startsWith('#') ? (
+                    <a
+                      href={resolveHref(item.href)}
+                      className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
+                    >
+                      {item.title}
+                    </a>
+                  ) : (
+                    <Link
+                      href={item.href}
+                      className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
+                    >
+                      {item.title}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -119,17 +107,21 @@ export default function SiteFooter() {
             <ul className="space-y-3">
               {siteConfig.footerLinks.legal.map((item) => (
                 <li key={item.title}>
-                  <Link
-                    href={resolveHref(item.href)}
-                    onClick={(e) => {
-                      if (item.href.startsWith('#')) {
-                        scrollToSection({ e, href: item.href });
-                      }
-                    }}
-                    className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
-                  >
-                    {item.title}
-                  </Link>
+                  {item.href.startsWith('#') ? (
+                    <a
+                      href={resolveHref(item.href)}
+                      className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
+                    >
+                      {item.title}
+                    </a>
+                  ) : (
+                    <Link
+                      href={item.href}
+                      className="text-sm text-muted-foreground hover:text-apple-blue transition-colors"
+                    >
+                      {item.title}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
