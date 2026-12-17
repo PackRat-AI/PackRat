@@ -1,0 +1,82 @@
+name: Marketing E2E
+
+on:
+  pull_request:
+    branches: [main, development]
+    paths:
+      - 'apps/landing/**'
+      - 'apps/guides/**'
+      - 'packages/web-ui/**'
+      - 'e2e/marketing/**'
+      - '.github/workflows/marketing-e2e.yml'
+  push:
+    branches: [main, development]
+    paths:
+      - 'apps/landing/**'
+      - 'apps/guides/**'
+      - 'packages/web-ui/**'
+      - 'e2e/marketing/**'
+      - '.github/workflows/marketing-e2e.yml'
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      run_external_link_checks:
+        description: 'Run live external HTTP link checks'
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  marketing-e2e:
+    name: Playwright Marketing E2E
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        env:
+          PACKRAT_NATIVEWIND_UI_GITHUB_TOKEN: ${{ secrets.PACKRAT_NATIVEWIND_UI_GITHUB_TOKEN }}
+        run: bun install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+      - name: Install Playwright Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Build landing static export
+        run: bun run --cwd apps/landing build
+
+      - name: Build guides static export
+        run: bun run --cwd apps/guides build
+
+      - name: Run Playwright Marketing E2E
+        env:
+          RUN_EXTERNAL_LINK_CHECKS: ${{ (github.event_name == 'schedule' || inputs.run_external_link_checks) && '1' || '0' }}
+        run: bun run test:e2e:marketing
+
+      - name: Upload Playwright test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marketing-e2e-results
+          path: e2e/marketing/test-results
+          retention-days: 7
