@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, MapPin, PackageOpen } from 'lucide-react';
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Blog | PackRat',
+  title: 'Blog',
   description:
     'Tips, guides, and stories for outdoor adventurers. Explore hiking tips, gear reviews, and trail guides from the PackRat team.',
 };
