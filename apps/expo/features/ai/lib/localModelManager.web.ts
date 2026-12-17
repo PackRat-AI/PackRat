@@ -8,6 +8,10 @@ export function isAppleIntelligenceAvailable(): boolean {
   return false;
 }
 
+export function isSlowInferenceDevice(): boolean {
+  return false;
+}
+
 export function getLocalModel(): null {
   return null;
 }
