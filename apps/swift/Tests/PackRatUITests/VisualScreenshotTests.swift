@@ -1119,14 +1119,14 @@ final class VisualScreenshotTests: XCTestCase {
     }
 
     private func captureSeasonSuggestionsResult(name: String) {
-        let field = app.textFields["season_suggestions_location"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "Expected Season Suggestions location field for \(name)")
+        #if os(macOS)
+        let field = app.textFields["sheet_search_field"].firstMatch
+        #else
+        let field = app.searchFields.firstMatch
+        #endif
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Expected Season Suggestions destination search for \(name)")
         activate(field)
-        field.typeText("Leavenworth, WA")
-
-        let submit = app.buttons["season_suggestions_submit"].firstMatch
-        XCTAssertTrue(submit.waitForExistence(timeout: 5), "Expected Season Suggestions submit button for \(name)")
-        activate(submit)
+        field.typeText("Leavenworth, WA" + XCUIKeyboardKey.return.rawValue)
 
         let results = app.descendants(matching: .any)
             .matching(identifier: "season_suggestions_results")
