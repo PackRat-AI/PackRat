@@ -10,7 +10,7 @@ import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useCurrentPlaceName } from 'expo-app/lib/hooks/useCurrentPlaceName';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 /** The place the chat plans around. Saved weather locations also carry a current temperature. */
@@ -38,14 +38,23 @@ export function LocationContext({ location, onChangeLocation }: LocationContextP
     supporting: `${displayTemperature(saved.temperature)} · ${saved.condition}`,
   }));
 
-  const choose = (next: ChatLocation | null) => {
+  // Bumped on every close or choice so a current-location lookup that resolves late is dropped.
+  const lookupId = useRef(0);
+
+  const closeSearch = () => {
+    lookupId.current += 1;
     setIsSearchOpen(false);
+  };
+
+  const choose = (next: ChatLocation | null) => {
+    closeSearch();
     onChangeLocation(next);
   };
 
   const handleCurrentLocationPress = async () => {
+    const id = ++lookupId.current;
     const name = await locateCurrentPlace();
-    if (name) choose({ name });
+    if (name && id === lookupId.current) choose({ name });
   };
 
   const handleSavedPlaceSelected = (place: SavedPlace) => {
@@ -66,14 +75,14 @@ export function LocationContext({ location, onChangeLocation }: LocationContextP
           icon={location ? 'map-marker-radius-outline' : 'map-marker-plus-outline'}
           label={label}
           onPress={() => setIsSearchOpen(true)}
-          onRemove={location ? () => onChangeLocation(null) : undefined}
+          onRemove={location ? () => choose(null) : undefined}
           removeLabel={t('ai.location.removeLocation')}
         />
       </View>
       <DestinationSearchView
         visible={isSearchOpen}
         isLocating={isLocating}
-        onClose={() => setIsSearchOpen(false)}
+        onClose={closeSearch}
         onPlaceSelected={(address) => choose({ name: address })}
         onCurrentLocationPress={handleCurrentLocationPress}
         savedPlaces={{
