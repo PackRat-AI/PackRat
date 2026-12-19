@@ -22,6 +22,7 @@ struct TripFormView: View {
     @State private var locationLat: Double = 0
     @State private var locationLon: Double = 0
     @State private var selectedPackId: String? = nil
+    @State private var activity: TripActivity?
     @State private var isLoading = false
     @State private var error: String?
     @State private var showingLocationSearch = false
@@ -69,6 +70,7 @@ struct TripFormView: View {
                         .accessibilityIdentifier("trip_description")
                 }
 
+                activitySection
                 whereSection
                 whenSection
                 packSection
@@ -145,6 +147,19 @@ struct TripFormView: View {
     private var destination: CLLocationCoordinate2D? {
         guard locationLat != 0 || locationLon != 0 else { return nil }
         return CLLocationCoordinate2D(latitude: locationLat, longitude: locationLon)
+    }
+
+    private var activitySection: some View {
+        Section("Activity") {
+            ChoiceChipGrid(
+                options: TripActivity.plannable,
+                selection: $activity,
+                allowsNone: true,
+                label: \.label,
+                symbol: \.symbol,
+                identifier: { "trip_activity_\($0.rawValue)" }
+            )
+        }
     }
 
     private var whereSection: some View {
@@ -299,6 +314,7 @@ struct TripFormView: View {
         locationLat = trip.location?.latitude ?? 0
         locationLon = trip.location?.longitude ?? 0
         selectedPackId = trip.packId
+        activity = trip.plannedActivity
         if let s = trip.startDate, let d = s.toDate() { startDate = d; hasDates = true }
         if let e = trip.endDate, let d = e.toDate() { endDate = d }
     }
@@ -342,6 +358,7 @@ struct TripFormView: View {
                         notes: notes.isEmpty ? nil : notes,
                         packId: selectedPackId,
                         trail: trail,
+                        activity: activity,
                         context: modelContext
                     )
                 } else {
@@ -354,6 +371,7 @@ struct TripFormView: View {
                         notes: notes.isEmpty ? nil : notes,
                         packId: selectedPackId,
                         trail: trail,
+                        activity: activity,
                         context: modelContext
                     )
                 }

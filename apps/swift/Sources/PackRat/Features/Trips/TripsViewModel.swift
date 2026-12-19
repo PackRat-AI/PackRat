@@ -173,6 +173,7 @@ final class TripsViewModel {
     func createTrip(name: String, description: String?, startDate: Date?, endDate: Date?,
                     location: TripLocationBody?, notes: String?, packId: String?,
                     trail: (id: String, name: String)? = nil,
+                    activity: TripActivity? = nil,
                     context: ModelContext? = nil) async {
         var localTrip = makeLocalTrip(
             name: name, description: description, startDate: startDate, endDate: endDate,
@@ -180,6 +181,7 @@ final class TripsViewModel {
         )
         localTrip.trailId = trail?.id
         localTrip.trailName = trail?.name
+        localTrip.activity = activity?.rawValue
         var payload = TripMutationPayload(
             name: name,
             description: description,
@@ -193,6 +195,7 @@ final class TripsViewModel {
         )
         payload.trailId = trail?.id
         payload.trailName = trail?.name
+        payload.activity = activity?.rawValue
         func queueCreate() {
             outbox.enqueue(
                 entityType: .trip,
@@ -211,7 +214,8 @@ final class TripsViewModel {
                     id: localTrip.id,
                     name: name, description: description, startDate: startDate, endDate: endDate,
                     location: location, notes: notes, packId: packId,
-                    trailId: trail?.id, trailName: trail?.name
+                    trailId: trail?.id, trailName: trail?.name,
+                    activity: activity?.rawValue
                 )
             } catch {
                 trip = localTrip
@@ -228,6 +232,7 @@ final class TripsViewModel {
     func updateTrip(_ tripId: String, name: String, description: String?, startDate: Date?,
                     endDate: Date?, location: TripLocationBody?, notes: String?, packId: String?,
                     trail: (id: String, name: String)?,
+                    activity: TripActivity?,
                     context: ModelContext? = nil) async throws {
         guard let existing = trips.first(where: { $0.id == tripId }) else { return }
         var localUpdated = rebuildTrip(
@@ -244,6 +249,7 @@ final class TripsViewModel {
         )
         localUpdated.trailId = trail?.id
         localUpdated.trailName = trail?.name
+        localUpdated.activity = activity?.rawValue
         await pushUpdate(localUpdated, context: context)
     }
 
@@ -295,6 +301,7 @@ final class TripsViewModel {
         payload.carryLifecycle(of: localUpdated)
         payload.trailId = localUpdated.trailId
         payload.trailName = localUpdated.trailName
+        payload.activity = localUpdated.activity
         func queueUpdate() {
             outbox.enqueue(
                 entityType: .trip,
@@ -328,7 +335,8 @@ final class TripsViewModel {
                         notes: localUpdated.notes, packId: localUpdated.packId,
                         checklist: localUpdated.checklist, log: localUpdated.log, excludedFromStats: localUpdated.isExcludedFromStats,
                         weatherAlerts: localUpdated.sendsWeatherAlerts,
-                        trailId: localUpdated.trailId, trailName: localUpdated.trailName
+                        trailId: localUpdated.trailId, trailName: localUpdated.trailName,
+                        activity: localUpdated.activity
                     )
                 } catch {
                     updated = localUpdated
@@ -575,7 +583,8 @@ final class TripsViewModel {
             excludedFromStats: trip.excludedFromStats,
             weatherAlerts: trip.weatherAlerts,
             trailId: trip.trailId,
-            trailName: trip.trailName
+            trailName: trip.trailName,
+            activity: trip.activity
         )
     }
 

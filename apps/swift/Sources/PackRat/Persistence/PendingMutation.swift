@@ -338,6 +338,8 @@ struct TripMutationPayload: Codable, Sendable {
     /// Optional so payloads queued before trips named a trail still decode.
     var trailId: String? = nil
     var trailName: String? = nil
+    /// Optional so payloads queued before trips carried an activity still decode.
+    var activity: String? = nil
 
     var location: TripLocationBody? {
         guard let latitude, let longitude else { return nil }
