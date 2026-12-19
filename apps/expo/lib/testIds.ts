@@ -759,6 +759,10 @@ export const testIds = Object.freeze({
   // ── Weather ───────────────────────────────────────────────────────────────
   weather: Object.freeze({
     searchInput: 'weather:search-input',
+    searchClose: 'weather:search-close',
+    searchClear: 'weather:search-clear',
+    searchCurrentLocation: 'weather:search-current-location',
+    recentSearch: (term: string) => `weather:recent-search-${term}`,
     addLocationBtn: 'weather:add-location',
     location: (id: string | number) => `weather:location-${id}`,
     newAlertDot: (id: string | number) => `weather:new-alert-${id}`,

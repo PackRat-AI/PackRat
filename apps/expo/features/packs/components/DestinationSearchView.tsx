@@ -51,7 +51,7 @@ interface DestinationSearchViewProps {
 
 /**
  * MD3 full-screen search view, the pattern Google Maps and Google Weather use for picking a place:
- * a 72dp header with back arrow, input and clear button over a list whose first row is the
+ * {@link PlaceSearchHeader} over a list whose first row is the
  * device's location, followed by place matches as the user types.
  */
 export function DestinationSearchView({
@@ -91,50 +91,13 @@ export function DestinationSearchView({
       navigationBarTranslucent
     >
       <View style={[styles.root, { backgroundColor: colors.background }]}>
-        <View style={{ paddingTop: insets.top, backgroundColor: colors.popover }}>
-          <View style={styles.header}>
-            <Pressable
-              onPress={close}
-              hitSlop={4}
-              style={styles.iconButton}
-              accessibilityRole="button"
-              accessibilityLabel={t('seasons.closeSearch')}
-              testID={testIDs.searchClose}
-              android_ripple={{ color: colors.grey5, borderless: true, radius: 20 }}
-            >
-              <Icon name="arrow-left" size={24} color={colors.foreground} />
-            </Pressable>
-            <TextInput
-              autoFocus
-              value={query}
-              onChangeText={setQuery}
-              placeholder={t('seasons.searchPlacePlaceholder')}
-              placeholderTextColor={colors.grey2}
-              returnKeyType="search"
-              autoCorrect={false}
-              style={[styles.input, { color: colors.foreground }]}
-              testID={testIDs.searchInput}
-            />
-            {isSearching ? (
-              <View style={styles.iconButton}>
-                <ActivityIndicator size="small" color={colors.primary} />
-              </View>
-            ) : query.length > 0 ? (
-              <Pressable
-                onPress={() => setQuery('')}
-                hitSlop={4}
-                style={styles.iconButton}
-                accessibilityRole="button"
-                accessibilityLabel={t('seasons.clearSearch')}
-                testID={testIDs.searchClear}
-                android_ripple={{ color: colors.grey5, borderless: true, radius: 20 }}
-              >
-                <Icon name="close" size={24} color={colors.grey2} />
-              </Pressable>
-            ) : null}
-          </View>
-          <View style={[styles.divider, { backgroundColor: colors.grey4 }]} />
-        </View>
+        <PlaceSearchHeader
+          query={query}
+          onChangeQuery={setQuery}
+          onClose={close}
+          isSearching={isSearching}
+          testIDs={testIDs}
+        />
 
         <FlatList
           data={results}
@@ -193,6 +156,76 @@ export function DestinationSearchView({
         />
       </View>
     </Modal>
+  );
+}
+
+/**
+ * The MD3 search view header: a 72dp bar under the status bar with a back arrow, the input, and a
+ * spinner while searching or a clear button once there is text, over a hairline divider.
+ */
+export function PlaceSearchHeader({
+  query,
+  onChangeQuery,
+  onClose,
+  isSearching,
+  placeholder,
+  testIDs,
+}: {
+  query: string;
+  onChangeQuery: (query: string) => void;
+  onClose: () => void;
+  isSearching: boolean;
+  placeholder?: string;
+  testIDs: Pick<DestinationSearchTestIds, 'searchInput' | 'searchClose' | 'searchClear'>;
+}) {
+  const { colors } = useColorScheme();
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ paddingTop: insets.top, backgroundColor: colors.popover }}>
+      <View style={styles.header}>
+        <Pressable
+          onPress={onClose}
+          hitSlop={4}
+          style={styles.iconButton}
+          accessibilityRole="button"
+          accessibilityLabel={t('seasons.closeSearch')}
+          testID={testIDs.searchClose}
+          android_ripple={{ color: colors.grey5, borderless: true, radius: 20 }}
+        >
+          <Icon name="arrow-left" size={24} color={colors.foreground} />
+        </Pressable>
+        <TextInput
+          autoFocus
+          value={query}
+          onChangeText={onChangeQuery}
+          placeholder={placeholder ?? t('seasons.searchPlacePlaceholder')}
+          placeholderTextColor={colors.grey2}
+          returnKeyType="search"
+          autoCorrect={false}
+          style={[styles.input, { color: colors.foreground }]}
+          testID={testIDs.searchInput}
+        />
+        {isSearching ? (
+          <View style={styles.iconButton}>
+            <ActivityIndicator size="small" color={colors.primary} />
+          </View>
+        ) : query.length > 0 ? (
+          <Pressable
+            onPress={() => onChangeQuery('')}
+            hitSlop={4}
+            style={styles.iconButton}
+            accessibilityRole="button"
+            accessibilityLabel={t('seasons.clearSearch')}
+            testID={testIDs.searchClear}
+            android_ripple={{ color: colors.grey5, borderless: true, radius: 20 }}
+          >
+            <Icon name="close" size={24} color={colors.grey2} />
+          </Pressable>
+        ) : null}
+      </View>
+      <View style={[styles.divider, { backgroundColor: colors.grey4 }]} />
+    </View>
   );
 }
 
