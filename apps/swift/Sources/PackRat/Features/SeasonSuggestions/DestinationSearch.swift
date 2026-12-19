@@ -79,6 +79,10 @@ final class CurrentPlaceLocator: NSObject, CLLocationManagerDelegate {
 
     private let manager = CLLocationManager()
     private var continuation: CheckedContinuation<CLLocation, Error>?
+    private var timeout: Task<Void, Never>?
+    /// Long enough for a cold Wi-Fi or GPS fix, short enough that a prompt the
+    /// system never shows doesn't leave the row spinning.
+    private static let fixTimeout: Duration = .seconds(20)
 
     override init() {
         super.init()
@@ -99,6 +103,12 @@ final class CurrentPlaceLocator: NSObject, CLLocationManagerDelegate {
         continuation?.resume(throwing: CancellationError())
         return try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation
+            timeout?.cancel()
+            timeout = Task { [weak self] in
+                try? await Task.sleep(for: Self.fixTimeout)
+                guard !Task.isCancelled else { return }
+                self?.finish(.failure(Failure.unavailable))
+            }
             requestForCurrentAuthorization()
         }
     }
@@ -110,11 +120,22 @@ final class CurrentPlaceLocator: NSObject, CLLocationManagerDelegate {
         case .denied, .restricted:
             finish(.failure(Failure.denied))
         default:
+            #if os(macOS)
+            // One-shot requestLocation often never calls back on the Mac;
+            // streaming and stopping at the first fix is reliable there.
+            manager.startUpdatingLocation()
+            #else
             manager.requestLocation()
+            #endif
         }
     }
 
     private func finish(_ result: Result<CLLocation, Error>) {
+        timeout?.cancel()
+        timeout = nil
+        #if os(macOS)
+        manager.stopUpdatingLocation()
+        #endif
         guard let continuation else { return }
         self.continuation = nil
         continuation.resume(with: result)
