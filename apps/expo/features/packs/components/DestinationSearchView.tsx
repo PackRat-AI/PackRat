@@ -25,7 +25,6 @@ export interface DestinationSearchTestIds {
   currentLocation: string;
   place: (id: string) => string;
   savedPlace?: (id: string) => string;
-  remove?: string;
 }
 
 /** A place the user already keeps, offered for a one-tap pick before they type. */
@@ -47,8 +46,6 @@ interface DestinationSearchViewProps {
     places: readonly SavedPlace[];
     onSelect: (place: SavedPlace) => void;
   };
-  /** A destructive row that clears the current choice, shown while the query is empty. */
-  removeAction?: { label: string; onPress: () => void };
   testIDs?: DestinationSearchTestIds;
 }
 
@@ -64,7 +61,6 @@ export function DestinationSearchView({
   onPlaceSelected,
   onCurrentLocationPress,
   savedPlaces,
-  removeAction,
   testIDs = testIds.seasonSuggestions,
 }: DestinationSearchViewProps) {
   const { colors } = useColorScheme();
@@ -177,18 +173,6 @@ export function DestinationSearchView({
                     />
                   ))}
                 </>
-              ) : null}
-              {removeAction && !isActive ? (
-                <ListRow
-                  icon="map-marker-remove-outline"
-                  tone="error"
-                  title={removeAction.label}
-                  onPress={() => {
-                    setQuery('');
-                    removeAction.onPress();
-                  }}
-                  testID={testIDs.remove}
-                />
               ) : null}
             </>
           }

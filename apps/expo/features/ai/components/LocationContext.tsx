@@ -65,8 +65,9 @@ export function LocationContext({ location, onChangeLocation }: LocationContextP
         <AssistChip
           icon={location ? 'map-marker-radius-outline' : 'map-marker-plus-outline'}
           label={label}
-          trailingIcon={location ? 'menu-down' : undefined}
           onPress={() => setIsSearchOpen(true)}
+          onRemove={location ? () => onChangeLocation(null) : undefined}
+          removeLabel={t('ai.location.removeLocation')}
         />
       </View>
       <DestinationSearchView
@@ -80,11 +81,6 @@ export function LocationContext({ location, onChangeLocation }: LocationContextP
           places: savedPlaces,
           onSelect: handleSavedPlaceSelected,
         }}
-        removeAction={
-          location
-            ? { label: t('ai.location.removeLocation'), onPress: () => choose(null) }
-            : undefined
-        }
         testIDs={{
           searchInput: testIds.aiChat.locationSearchInput,
           searchClose: testIds.aiChat.locationSearchClose,
@@ -92,41 +88,57 @@ export function LocationContext({ location, onChangeLocation }: LocationContextP
           currentLocation: testIds.aiChat.locationCurrent,
           place: testIds.aiChat.locationPlace,
           savedPlace: testIds.aiChat.locationSaved,
-          remove: testIds.aiChat.locationRemove,
         }}
       />
     </>
   );
 }
 
-/** MD3 assist chip: 32dp, 8dp corners, outlined, an 18dp leading icon in primary. */
+/**
+ * MD3 chip, 32dp with 8dp corners: an assist chip until a place is set, then an input chip whose
+ * trailing close icon clears it, as Material's input chips do.
+ */
 function AssistChip({
   icon,
   label,
-  trailingIcon,
   onPress,
+  onRemove,
+  removeLabel,
 }: {
   icon: string;
   label: string;
-  trailingIcon?: string;
   onPress: () => void;
+  onRemove?: () => void;
+  removeLabel: string;
 }) {
   const { colors } = useColorScheme();
   return (
-    <View className="overflow-hidden rounded-lg border border-border">
+    <View className="h-8 flex-row items-center overflow-hidden rounded-lg border border-border">
       <Pressable
         onPress={onPress}
         android_ripple={{ color: colors.grey5 }}
         accessibilityRole="button"
         testID={testIds.aiChat.locationChip}
-        className="h-8 flex-row items-center gap-2 pl-2 pr-4"
+        className={`h-8 shrink flex-row items-center gap-2 pl-2 ${onRemove ? 'pr-1' : 'pr-4'}`}
       >
         <Icon name={icon} size={18} color={colors.primary} />
-        <Text variant="subhead" className="font-medium" numberOfLines={1}>
+        <Text variant="subhead" className="shrink font-medium" numberOfLines={1}>
           {label}
         </Text>
-        {trailingIcon ? <Icon name={trailingIcon} size={18} color={colors.grey} /> : null}
       </Pressable>
+      {onRemove ? (
+        <Pressable
+          onPress={onRemove}
+          hitSlop={8}
+          android_ripple={{ color: colors.grey5, borderless: true, radius: 14 }}
+          accessibilityRole="button"
+          accessibilityLabel={removeLabel}
+          testID={testIds.aiChat.locationRemove}
+          className="h-8 items-center justify-center pl-1 pr-2"
+        >
+          <Icon name="close" size={18} color={colors.grey} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

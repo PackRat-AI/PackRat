@@ -22,7 +22,7 @@ The search is the same one used to pick a place for season suggestions, so it lo
 
 ## What the chip shows
 
-Once a place is set, the chip shows its name, and the current temperature when it is known. Tapping it reopens the same search, which then also offers to remove the location.
+Once a place is set, the chip shows its name, and the current temperature when it is known. Tapping it reopens the same search, and the close icon on the chip removes the location.
 
 ## How the assistant uses it
 
