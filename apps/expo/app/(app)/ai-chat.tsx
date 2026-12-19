@@ -116,6 +116,11 @@ export default function AIChat() {
     }),
     [params.itemId, params.itemName, params.packId, params.packName, params.contextType, location],
   );
+  // History is keyed by conversation, not location: changing the place must not reload or drop it.
+  const storageContext = React.useMemo(
+    () => ({ contextType: context.contextType, itemId: context.itemId, packId: context.packId }),
+    [context.contextType, context.itemId, context.packId],
+  );
   const locationRef = React.useRef(context.location);
   locationRef.current = context.location;
 
@@ -457,12 +462,12 @@ export default function AIChat() {
     },
   });
 
-  // Load persisted messages on mount and when context changes
+  // Load persisted messages on mount and when the conversation changes
   React.useEffect(() => {
     let isMounted = true;
     isLoadingPersistedRef.current = true;
 
-    loadChatMessages(context)
+    loadChatMessages(storageContext)
       .then((persisted) => {
         if (isMounted && persisted && persisted.length > 0) {
           setMessages(persisted);
@@ -480,7 +485,7 @@ export default function AIChat() {
     return () => {
       isMounted = false;
     };
-  }, [context, setMessages]);
+  }, [storageContext, setMessages]);
 
   // Save messages whenever they change with debouncing to reduce storage I/O
   React.useEffect(() => {
@@ -489,11 +494,11 @@ export default function AIChat() {
     }
 
     const timeoutId = setTimeout(() => {
-      saveChatMessages({ context, messages });
+      saveChatMessages({ context: storageContext, messages });
     }, 500);
 
     return () => clearTimeout(timeoutId);
-  }, [messages, context]);
+  }, [messages, storageContext]);
 
   const isLoading = status === 'submitted' || status === 'streaming';
 
@@ -535,9 +540,9 @@ export default function AIChat() {
   };
 
   const handleClear = React.useCallback(async () => {
-    await clearChatMessages(context);
+    await clearChatMessages(storageContext);
     setMessages(initialMessages);
-  }, [context, initialMessages, setMessages]);
+  }, [storageContext, initialMessages, setMessages]);
 
   const confirmClear = () =>
     showAlert({
