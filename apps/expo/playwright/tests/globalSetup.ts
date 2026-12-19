@@ -32,8 +32,9 @@ async function setup() {
     const context = await browser.newContext();
     const page = await context.newPage();
 
-    // Establish the web origin so the session cookie is scoped to it.
-    await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+    // Establish the web origin so the session cookie is scoped to it without
+    // booting the unauthenticated app (which would persist authSessionExpired).
+    await page.goto(`${BASE_URL}/favicon.ico`, { waitUntil: 'domcontentloaded' });
 
     // Sign in from the page context so the browser stores the session cookie.
     // Retry transient 5xx — a local wrangler dev worker talking to a raw

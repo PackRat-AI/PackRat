@@ -37,6 +37,10 @@ const WEB_STUBS = {
   // nothing, so callers import lib/DateTimePicker, whose .web variant renders a date input.
   // expo-file-system throws UnavailabilityError on web; stub all ops as no-ops
   'expo-file-system/legacy': 'mocks/expo-file-system-legacy.ts',
+  // @expo/ui/jetpack-compose runs MaterialSymbolsAssetsTransformer.fx.js at import time,
+  // which crashes on react-native-web where Image.resolveAssetSource is undefined.
+  '@expo/ui/jetpack-compose': 'mocks/expo-ui-jetpack-compose.tsx',
+  '@expo/ui/jetpack-compose/modifiers': 'mocks/expo-ui-jetpack-compose-modifiers.ts',
 };
 
 const originalResolveRequest = config.resolver?.resolveRequest;

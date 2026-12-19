@@ -36,8 +36,11 @@ async function createPack(page: Page, packName: string) {
 // ─── Dashboard ──────────────────────────────────────────────────────────────
 
 test('authenticated packs route loads app shell', async ({ authedPage: page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
   await page.goto(`${BASE_URL}/packs`);
   await expect(visibleCreatePackButton(page)).toBeVisible();
+  expect(pageErrors).toEqual([]);
 });
 
 // ─── Packs ───────────────────────────────────────────────────────────────────
@@ -120,7 +123,9 @@ test('add item from catalog to a pack', async ({ authedPage: page }) => {
 
   // Local store updates synchronously; the pack detail (behind the modal) re-renders.
   // A non-zero weight confirms the catalog item was added.
-  await expect(page.getByText(/[1-9]\d*\.?\d*g/).first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/[1-9]\d*\.?\d*\s*(g|kg|oz|lb)/i).first()).toBeVisible({
+    timeout: 10_000,
+  });
 });
 
 // ─── Trips ────────────────────────────────────────────────────────────────────
@@ -199,7 +204,7 @@ test('catalog search filters results', async ({ authedPage: page }) => {
 
 test('profile screen loads user info', async ({ authedPage: page }) => {
   await page.goto(`${BASE_URL}/profile`);
-  await expect(page.getByText('Account Information')).toBeVisible();
+  await expect(page.getByText('Account', { exact: true })).toBeVisible();
   // User email should be visible
   await expect(page.getByText(/@/).first()).toBeVisible();
 });
@@ -214,9 +219,9 @@ test('profile name edit screen', async ({ authedPage: page }) => {
 
 test('settings screen loads', async ({ authedPage: page }) => {
   await page.goto(`${BASE_URL}/settings`);
-  await expect(page.getByText('AI Models')).toBeVisible();
-  await expect(page.getByText('Danger Zone')).toBeVisible();
-  await expect(page.getByText(/PackRat v/i)).toBeVisible();
+  await expect(page.getByText('On-device AI')).toBeVisible();
+  await expect(page.getByText('Advanced')).toBeVisible();
+  await expect(page.getByText(/Version \d+\.\d+/i)).toBeVisible();
 });
 
 // ─── AI Chat ──────────────────────────────────────────────────────────────────
@@ -233,7 +238,7 @@ test('AI chat sends message and gets response', async ({ authedPage: page }) => 
   );
 
   // Greet message should be visible
-  await expect(page.getByText(/working with your/i).first()).toBeVisible();
+  await expect(page.getByText(/I can see what.s in/i).first()).toBeVisible();
 
   await page.getByTestId(testIds.aiChat.input).fill('List 3 essential items.');
   const chatResponsePromise = page.waitForResponse(

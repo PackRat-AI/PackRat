@@ -177,10 +177,17 @@ struct ChatForecastView: View {
 
     private func dayRow(_ day: Output.Day, units: ChatWeatherUnits) -> some View {
         let precipChance = max(day.chanceOfRain, day.chanceOfSnow)
-        return HStack(spacing: 10) {
-            Text(Self.dayLabel(day.date))
-                .font(.subheadline)
-                .frame(width: 72, alignment: .leading)
+        return HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Self.dayLabel(day.date))
+                    .font(.subheadline)
+                Label(units.wind(mph: day.maxWindMph), systemImage: "wind")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .labelStyle(.titleAndIcon)
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: ChatWeatherSymbol.symbol(for: day.condition))
                 .symbolRenderingMode(.multicolor)
                 .frame(width: 24)
@@ -192,11 +199,6 @@ struct ChatForecastView: View {
                     .monospacedDigit()
                     .accessibilityLabel("\(Int(precipChance)) percent chance of \(day.chanceOfSnow > day.chanceOfRain ? "snow" : "rain")")
             }
-            Spacer(minLength: 4)
-            Label(units.wind(mph: day.maxWindMph), systemImage: "wind")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .labelStyle(.titleAndIcon)
             Text(units.temperature(fahrenheit: day.lowF, celsius: day.lowC))
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
@@ -228,7 +230,10 @@ struct ChatForecastView: View {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(identifier: "UTC") ?? .gmt
         let parts = utc.dateComponents([.year, .month, .day], from: date)
-        guard let local = calendar.date(from: parts) else { return isoDate }
+        // Rebuild with a Gregorian calendar in the user's zone; the components are Gregorian.
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        guard let local = gregorian.date(from: parts) else { return isoDate }
         if calendar.isDate(local, inSameDayAs: now) { return "Today" }
         if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now),
            calendar.isDate(local, inSameDayAs: tomorrow) { return "Tomorrow" }

@@ -109,6 +109,7 @@ struct PackMembersSheet: View {
             leaveOrStopSection(members, permissions: permissions)
         }
         .packRatFormStyle()
+        .readableWidth()
         .confirmationDialog(
             "Leave \(packName)?",
             isPresented: $confirmingLeave,
@@ -143,9 +144,7 @@ struct PackMembersSheet: View {
             isPresented: $confirmingTurnOffLink,
             titleVisibility: .visible
         ) {
-            Button("Turn Off Link", role: .destructive) {
-                run("Couldn't Turn Off the Link") { try await store.turnOffInviteLink(for: packId) }
-            }
+            Button("Turn Off Link", role: .destructive) { turnOffLink() }
         } message: {
             Text("The link stops working. You can create a new one at any time.")
         }
@@ -309,6 +308,21 @@ struct PackMembersSheet: View {
                 try await store.setInviteLink(for: packId, role: role)
             } catch {
                 alert = FeedAlert(title: "Couldn't Update the Link", message: error.localizedDescription)
+            }
+        }
+    }
+
+    /// Keeps the link controls busy until the link is off, so a new link
+    /// can't be created while the old one is still being removed.
+    private func turnOffLink() {
+        isWorkingOnLink = true
+        didCopyLink = false
+        Task {
+            defer { isWorkingOnLink = false }
+            do {
+                try await store.turnOffInviteLink(for: packId)
+            } catch {
+                alert = FeedAlert(title: "Couldn't Turn Off the Link", message: error.localizedDescription)
             }
         }
     }
