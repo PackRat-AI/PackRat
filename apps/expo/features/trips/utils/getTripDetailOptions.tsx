@@ -2,8 +2,11 @@ import { use$ } from '@legendapp/state/react';
 import { Button } from '@packrat/ui/src/button';
 import { appAlert } from 'expo-app/app/_layout';
 import { Icon } from 'expo-app/components/Icon';
-import { OverflowMenu } from 'expo-app/components/md3';
+import { type OverflowAction, OverflowMenu } from 'expo-app/components/md3';
+import { isAuthed } from 'expo-app/features/auth/store';
+import { useDetailedPacks } from 'expo-app/features/packs/hooks/useDetailedPacks';
 import { safetyStore } from 'expo-app/features/safety-check-in/store/safetyCheckIn';
+import { isTripFinished } from 'expo-app/features/trip-stats/components/TripLogSection';
 import { useTripDetailsFromStore } from 'expo-app/features/trips/hooks/useTripDetailsFromStore';
 import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
@@ -15,7 +18,7 @@ import { useState } from 'react';
 import { Platform, Share, View } from 'react-native';
 import { useDeleteTrip } from '../hooks';
 
-/** Trip app bar, like a pack's: Edit one tap away, Share and Delete behind ⋮. */
+/** Trip app bar, like a pack's: Edit one tap away, Find missing gear, Share and Delete behind ⋮. */
 export function getTripDetailOptions(id: string) {
   return {
     title: t('trips.tripDetails'),
@@ -28,6 +31,23 @@ export function getTripDetailOptions(id: string) {
       const [isDeleting, setIsDeleting] = useState(false);
       const enableSafetyCheckIn = useFeatureFlag('enableSafetyCheckIn');
       const safetyActive = use$(() => Boolean(safetyStore.active.get()[id]));
+      const packs = useDetailedPacks();
+      const pack = trip?.packId ? packs.find((p) => p.id === trip.packId) : undefined;
+      const canFindMissingGear = Boolean(trip && !isTripFinished(trip));
+
+      const findMissingGear = () => {
+        // Without a pack the dialog opens on an empty state that says so, as an empty pack's does.
+        if (!pack) {
+          router.push({ pathname: '/trip/[id]/gap-analysis', params: { id } });
+        } else if (isAuthed.peek()) {
+          router.push({ pathname: '/pack/[id]/gap-analysis', params: { id: pack.id, tripId: id } });
+        } else {
+          router.push({
+            pathname: '/auth',
+            params: { redirectTo: `/trip/${id}`, showSignInCopy: 'true' },
+          });
+        }
+      };
 
       const handleShare = async () => {
         if (!trip) return;
@@ -108,6 +128,16 @@ export function getTripDetailOptions(id: string) {
           <View className="pr-2">
             <OverflowMenu
               actions={[
+                ...(canFindMissingGear
+                  ? ([
+                      {
+                        key: 'findMissingGear',
+                        icon: 'bag-checked',
+                        title: t('trips.findMissingGear'),
+                        onPress: findMissingGear,
+                      },
+                    ] satisfies OverflowAction[])
+                  : []),
                 {
                   key: 'share',
                   icon: 'share-variant-outline',
