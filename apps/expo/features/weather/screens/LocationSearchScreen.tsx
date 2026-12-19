@@ -67,14 +67,24 @@ export default function LocationSearchScreen() {
     void loadRecentSearches();
   }, []);
 
+  // Latest list and a write queue, so overlapping saves neither drop a term nor persist out of order.
+  const recentSearchesRef = useRef<string[]>([]);
+  recentSearchesRef.current = recentSearches;
+  const recentWrite = useRef<Promise<void>>(Promise.resolve());
+
   const saveToRecentSearches = async (searchTerm: string) => {
-    const updated = [searchTerm, ...recentSearches.filter((term) => term !== searchTerm)].slice(
-      0,
-      MAX_RECENT_SEARCHES,
-    );
+    const updated = [
+      searchTerm,
+      ...recentSearchesRef.current.filter((term) => term !== searchTerm),
+    ].slice(0, MAX_RECENT_SEARCHES);
+    recentSearchesRef.current = updated;
     setRecentSearches(updated);
+    const write = recentWrite.current.then(() =>
+      AsyncStorage.setItem(RECENT_SEARCHES_KEY, safeJsonStringify(updated)),
+    );
+    recentWrite.current = write.catch(() => undefined);
     try {
-      await AsyncStorage.setItem(RECENT_SEARCHES_KEY, safeJsonStringify(updated));
+      await write;
     } catch (err) {
       Sentry.captureException(err, {
         tags: { feature: 'weather', action: 'saveToRecentSearches' },
