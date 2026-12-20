@@ -8,18 +8,24 @@ appId: ${APP_ID}
 # map starts at its coded default (off), so the auth screen can render first and
 # then switch to the intro once the server's flags arrive.
 #
-# 1. Wait until either the auth entry screen or the intro is on screen.
+# 1. Wait until either the auth entry screen or the intro is on screen. An ANR
+#    dialog can cover both, so dismiss one before each attempt.
 # 2. Give the flag fetch a short window to switch the screen to the intro.
 # 3. Tap Skip if the intro is showing.
-- extendedWaitUntil:
-    visible:
-      id: "sign-in-email-button|intro:skip"
-    timeout: 35000
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow: dismiss-anr.yaml
+      - extendedWaitUntil:
+          visible:
+            id: "sign-in-email-button|intro:skip"
+          timeout: 15000
 - extendedWaitUntil:
     visible:
       id: "intro:skip"
     timeout: 5000
     optional: true
+- runFlow: dismiss-anr.yaml
 - runFlow:
     when:
       visible:
