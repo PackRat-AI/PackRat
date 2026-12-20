@@ -40,7 +40,13 @@ function normalizeBaseUrl(raw: string): string {
   return raw.endsWith('/') ? raw.slice(0, -1) : raw;
 }
 
-function isAllowedHostname(hostname: string, targetOriginHostname: string): boolean {
+function isAllowedHostname({
+  hostname,
+  targetOriginHostname,
+}: {
+  hostname: string;
+  targetOriginHostname: string;
+}): boolean {
   if (hostname === targetOriginHostname) return true;
   return ALLOWED_PUBLIC_DOMAINS.some(
     (domain) => hostname === domain || hostname.endsWith(`.${domain}`),
@@ -85,10 +91,13 @@ class CheckRunner {
     this.now = options.now;
   }
 
-  async request(
-    path: string,
-    init?: RequestInit,
-  ): Promise<{ response: Response; elapsedMs: number }> {
+  async request({
+    path,
+    init,
+  }: {
+    path: string;
+    init?: RequestInit;
+  }): Promise<{ response: Response; elapsedMs: number }> {
     const start = this.now();
     const response = await this.fetchImpl(`${this.baseUrl}${path}`, init);
     const elapsedMs = Math.max(0, this.now() - start);
@@ -138,7 +147,7 @@ async function checkHealth({
   const latencies: number[] = [];
 
   await runner.run('A1. GET / returns plain-text running banner', async () => {
-    const { response } = await runner.request('/');
+    const { response } = await runner.request({ path: '/' });
     assertStatus({ actual: response.status, expected: 200, label: 'GET /' });
     const contentType = response.headers.get('content-type') ?? '';
     if (!contentType.includes('text/plain')) {
@@ -154,7 +163,7 @@ async function checkHealth({
     'A1. GET /health returns ok JSON, x-request-id, and meets p95 budget',
     async () => {
       for (let i = 0; i < samples; i++) {
-        const { response, elapsedMs } = await runner.request('/health');
+        const { response, elapsedMs } = await runner.request({ path: '/health' });
         latencies.push(elapsedMs);
         assertStatus({ actual: response.status, expected: 200, label: `GET /health #${i + 1}` });
         const requestId = response.headers.get('x-request-id');
@@ -177,13 +186,19 @@ async function checkHealth({
   return computeP95(latencies);
 }
 
-async function checkOpenApi(runner: CheckRunner, baseUrl: string): Promise<void> {
+async function checkOpenApi({
+  runner,
+  baseUrl,
+}: {
+  runner: CheckRunner;
+  baseUrl: string;
+}): Promise<void> {
   const targetOrigin = new URL(baseUrl);
 
   await runner.run(
     'A2. GET /doc exposes valid public OpenAPI without admin/ETL/backfill leaks',
     async () => {
-      const { response } = await runner.request('/doc');
+      const { response } = await runner.request({ path: '/doc' });
       assertStatus({ actual: response.status, expected: 200, label: 'GET /doc' });
       const contentType = response.headers.get('content-type') ?? '';
       if (!contentType.includes('application/json')) {
@@ -225,7 +240,12 @@ async function checkOpenApi(runner: CheckRunner, baseUrl: string): Promise<void>
         throw new Error('GET /doc servers[0].url missing');
       }
       const firstServerHost = new URL(firstServer.url).hostname;
-      if (!isAllowedHostname(firstServerHost, targetOrigin.hostname)) {
+      if (
+        !isAllowedHostname({
+          hostname: firstServerHost,
+          targetOriginHostname: targetOrigin.hostname,
+        })
+      ) {
         throw new Error(`GET /doc servers[0].url host not PackRat-owned: ${firstServer.url}`);
       }
 
@@ -235,19 +255,25 @@ async function checkOpenApi(runner: CheckRunner, baseUrl: string): Promise<void>
       const contactEmail = contact.email;
       if (
         !isString(contactUrl) ||
-        !isAllowedHostname(new URL(contactUrl).hostname, targetOrigin.hostname)
+        !isAllowedHostname({
+          hostname: new URL(contactUrl).hostname,
+          targetOriginHostname: targetOrigin.hostname,
+        })
       ) {
         throw new Error(`GET /doc info.contact.url not PackRat-owned: ${String(contactUrl)}`);
       }
       const emailDomain = isString(contactEmail) ? (contactEmail.split('@').at(1) ?? '') : '';
-      if (!emailDomain || !isAllowedHostname(emailDomain, targetOrigin.hostname)) {
+      if (
+        !emailDomain ||
+        !isAllowedHostname({ hostname: emailDomain, targetOriginHostname: targetOrigin.hostname })
+      ) {
         throw new Error(`GET /doc info.contact.email not PackRat-owned: ${String(contactEmail)}`);
       }
     },
   );
 
   await runner.run('A2. GET /scalar returns PackRat API HTML without /api/admin', async () => {
-    const { response } = await runner.request('/scalar');
+    const { response } = await runner.request({ path: '/scalar' });
     assertStatus({ actual: response.status, expected: 200, label: 'GET /scalar' });
     const html = await response.text();
     if (!html.includes('<title>PackRat API</title>')) {
@@ -259,7 +285,13 @@ async function checkOpenApi(runner: CheckRunner, baseUrl: string): Promise<void>
   });
 }
 
-async function checkOAuthAndAuthDiscovery(runner: CheckRunner, baseUrl: string): Promise<void> {
+async function checkOAuthAndAuthDiscovery({
+  runner,
+  baseUrl,
+}: {
+  runner: CheckRunner;
+  baseUrl: string;
+}): Promise<void> {
   const origin = new URL(baseUrl).origin;
   const expectedIssuer = `${origin}/api/auth`;
 
@@ -268,7 +300,7 @@ async function checkOAuthAndAuthDiscovery(runner: CheckRunner, baseUrl: string):
     '/.well-known/openid-configuration',
   ]) {
     await runner.run(`A3. GET ${path} returns valid OAuth discovery metadata`, async () => {
-      const { response } = await runner.request(path);
+      const { response } = await runner.request({ path });
       assertStatus({ actual: response.status, expected: 200, label: `GET ${path}` });
       const body = await parseJsonObject(response);
       if (!body) throw new Error(`GET ${path} body is not an object`);
@@ -289,7 +321,7 @@ async function checkOAuthAndAuthDiscovery(runner: CheckRunner, baseUrl: string):
   }
 
   await runner.run('A3. GET /api/auth/ok returns { ok: true }', async () => {
-    const { response } = await runner.request('/api/auth/ok');
+    const { response } = await runner.request({ path: '/api/auth/ok' });
     assertStatus({ actual: response.status, expected: 200, label: 'GET /api/auth/ok' });
     const body = await parseJsonObject(response);
     if (!body || body.ok !== true) {
@@ -298,7 +330,7 @@ async function checkOAuthAndAuthDiscovery(runner: CheckRunner, baseUrl: string):
   });
 
   await runner.run('A3. GET /api/auth/get-session unauthenticated returns null', async () => {
-    const { response } = await runner.request('/api/auth/get-session');
+    const { response } = await runner.request({ path: '/api/auth/get-session' });
     assertStatus({ actual: response.status, expected: 200, label: 'GET /api/auth/get-session' });
     const body = await parseJsonSafe(response);
     if (body !== null) {
@@ -307,7 +339,7 @@ async function checkOAuthAndAuthDiscovery(runner: CheckRunner, baseUrl: string):
   });
 
   await runner.run('A3. GET /api/auth/sign-in returns HTML', async () => {
-    const { response } = await runner.request('/api/auth/sign-in');
+    const { response } = await runner.request({ path: '/api/auth/sign-in' });
     assertStatus({ actual: response.status, expected: 200, label: 'GET /api/auth/sign-in' });
     const contentType = response.headers.get('content-type') ?? '';
     if (!contentType.includes('text/html')) {
@@ -318,7 +350,7 @@ async function checkOAuthAndAuthDiscovery(runner: CheckRunner, baseUrl: string):
 
 async function checkPublicEndpoints(runner: CheckRunner): Promise<void> {
   await runner.run('A4. GET /api/feature-flags returns boolean flags', async () => {
-    const { response } = await runner.request('/api/feature-flags');
+    const { response } = await runner.request({ path: '/api/feature-flags' });
     assertStatus({ actual: response.status, expected: 200, label: 'GET /api/feature-flags' });
     const body = await parseJsonObject(response);
     if (!body || !isBoolean(body.enableOAuth) || !isBoolean(body.enableTrips)) {
@@ -327,7 +359,7 @@ async function checkPublicEndpoints(runner: CheckRunner): Promise<void> {
   });
 
   await runner.run('A4. GET /api/feature-access returns key/label/description array', async () => {
-    const { response } = await runner.request('/api/feature-access');
+    const { response } = await runner.request({ path: '/api/feature-access' });
     assertStatus({ actual: response.status, expected: 200, label: 'GET /api/feature-access' });
     const body = await parseJsonSafe(response);
     if (!Array.isArray(body)) {
@@ -356,7 +388,7 @@ async function checkAuthGating(runner: CheckRunner): Promise<void> {
 
   for (const path of protectedGets) {
     await runner.run(`A5. GET ${path} unauthenticated returns 401`, async () => {
-      const { response } = await runner.request(path);
+      const { response } = await runner.request({ path });
       assertStatus({ actual: response.status, expected: 401, label: `GET ${path}` });
       const body = await parseJsonObject(response);
       if (!body || body.error !== 'Unauthorized') {
@@ -367,8 +399,9 @@ async function checkAuthGating(runner: CheckRunner): Promise<void> {
     });
 
     await runner.run(`A5. GET ${path} with invalid bearer returns 401`, async () => {
-      const { response } = await runner.request(path, {
-        headers: { Authorization: 'Bearer invalid' },
+      const { response } = await runner.request({
+        path,
+        init: { headers: { Authorization: 'Bearer invalid' } },
       });
       assertStatus({
         actual: response.status,
@@ -380,7 +413,7 @@ async function checkAuthGating(runner: CheckRunner): Promise<void> {
 
   for (const adminPath of ['/api/admin/stats', '/api/admin/login']) {
     await runner.run(`A5. GET ${adminPath} unauthenticated never returns 200`, async () => {
-      const { response } = await runner.request(adminPath, { redirect: 'manual' });
+      const { response } = await runner.request({ path: adminPath, init: { redirect: 'manual' } });
       if (response.status !== 302 && response.status !== 401) {
         throw new Error(`GET ${adminPath} expected 302 or 401, got ${response.status}`);
       }
@@ -394,10 +427,13 @@ async function checkAuthGating(runner: CheckRunner): Promise<void> {
     '/api/emergency-contacts/',
   ]) {
     await runner.run(`A5. POST ${writePath} unauthenticated with {} returns 401`, async () => {
-      const { response } = await runner.request(writePath, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
+      const { response } = await runner.request({
+        path: writePath,
+        init: {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        },
       });
       assertStatus({ actual: response.status, expected: 401, label: `POST ${writePath}` });
       const body = await parseJsonObject(response);
@@ -409,13 +445,16 @@ async function checkAuthGating(runner: CheckRunner): Promise<void> {
     });
 
     await runner.run(`A5. POST ${writePath} invalid bearer with {} returns 401`, async () => {
-      const { response } = await runner.request(writePath, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer invalid',
+      const { response } = await runner.request({
+        path: writePath,
+        init: {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer invalid',
+          },
+          body: '{}',
         },
-        body: '{}',
       });
       assertStatus({
         actual: response.status,
@@ -430,13 +469,16 @@ async function checkSignInErrors(runner: CheckRunner): Promise<void> {
   await runner.run(
     'A6. Sign-in with nonexistent email returns 401 INVALID_EMAIL_OR_PASSWORD',
     async () => {
-      const { response } = await runner.request('/api/auth/sign-in/email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: safeJsonStringify({
-          email: 'qa-nonexistent@example.invalid',
-          password: 'wrong-password-123',
-        }),
+      const { response } = await runner.request({
+        path: '/api/auth/sign-in/email',
+        init: {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: safeJsonStringify({
+            email: 'qa-nonexistent@example.invalid',
+            password: 'wrong-password-123',
+          }),
+        },
       });
       assertStatus({
         actual: response.status,
@@ -451,10 +493,13 @@ async function checkSignInErrors(runner: CheckRunner): Promise<void> {
   );
 
   await runner.run('A6. Sign-in with malformed JSON returns 400 BAD_REQUEST', async () => {
-    const { response } = await runner.request('/api/auth/sign-in/email', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: '{bad',
+    const { response } = await runner.request({
+      path: '/api/auth/sign-in/email',
+      init: {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{bad',
+      },
     });
     assertStatus({
       actual: response.status,
@@ -468,16 +513,19 @@ async function checkSignInErrors(runner: CheckRunner): Promise<void> {
   });
 
   await runner.run('A6. Sign-in from evil origin returns 403 INVALID_ORIGIN', async () => {
-    const { response } = await runner.request('/api/auth/sign-in/email', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Origin: 'https://evil.example.com',
+    const { response } = await runner.request({
+      path: '/api/auth/sign-in/email',
+      init: {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://evil.example.com',
+        },
+        body: safeJsonStringify({
+          email: 'qa-nonexistent@example.invalid',
+          password: 'wrong-password-123',
+        }),
       },
-      body: safeJsonStringify({
-        email: 'qa-nonexistent@example.invalid',
-        password: 'wrong-password-123',
-      }),
     });
     assertStatus({
       actual: response.status,
@@ -491,18 +539,24 @@ async function checkSignInErrors(runner: CheckRunner): Promise<void> {
   });
 }
 
-async function checkSignedInHappyPath(
-  runner: CheckRunner,
-  credentials: { email: string; password: string },
-): Promise<void> {
+async function checkSignedInHappyPath({
+  runner,
+  credentials,
+}: {
+  runner: CheckRunner;
+  credentials: { email: string; password: string };
+}): Promise<void> {
   await runner.run('A7. Signed-in happy path (sign-in, profile, pack CRUD, sign-out)', async () => {
-    const signInRes = await runner.request('/api/auth/sign-in/email', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Origin: 'packrat://',
+    const signInRes = await runner.request({
+      path: '/api/auth/sign-in/email',
+      init: {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'packrat://',
+        },
+        body: safeJsonStringify(credentials),
       },
-      body: safeJsonStringify(credentials),
     });
     assertStatus({ actual: signInRes.response.status, expected: 200, label: 'A7 sign-in' });
     const signInBody = await parseJsonObject(signInRes.response);
@@ -516,7 +570,10 @@ async function checkSignedInHappyPath(
       'Content-Type': 'application/json',
     };
 
-    const profileRes = await runner.request('/api/user/profile', { headers: authHeaders });
+    const profileRes = await runner.request({
+      path: '/api/user/profile',
+      init: { headers: authHeaders },
+    });
     assertStatus({
       actual: profileRes.response.status,
       expected: 200,
@@ -535,16 +592,19 @@ async function checkSignedInHappyPath(
     let createdItem = false;
 
     try {
-      const createPackRes = await runner.request('/api/packs/', {
-        method: 'POST',
-        headers: authHeaders,
-        body: safeJsonStringify({
-          id: packId,
-          name: 'QA Deployed Smoke Pack',
-          category: 'custom',
-          localCreatedAt: nowIso,
-          localUpdatedAt: nowIso,
-        }),
+      const createPackRes = await runner.request({
+        path: '/api/packs/',
+        init: {
+          method: 'POST',
+          headers: authHeaders,
+          body: safeJsonStringify({
+            id: packId,
+            name: 'QA Deployed Smoke Pack',
+            category: 'custom',
+            localCreatedAt: nowIso,
+            localUpdatedAt: nowIso,
+          }),
+        },
       });
       assertStatus({
         actual: createPackRes.response.status,
@@ -553,16 +613,19 @@ async function checkSignedInHappyPath(
       });
       createdPack = true;
 
-      const addItemRes = await runner.request(`/api/packs/${packId}/items`, {
-        method: 'POST',
-        headers: authHeaders,
-        body: safeJsonStringify({
-          id: itemId,
-          name: 'QA Headlamp',
-          weight: 85,
-          weightUnit: 'g',
-          quantity: 1,
-        }),
+      const addItemRes = await runner.request({
+        path: `/api/packs/${packId}/items`,
+        init: {
+          method: 'POST',
+          headers: authHeaders,
+          body: safeJsonStringify({
+            id: itemId,
+            name: 'QA Headlamp',
+            weight: 85,
+            weightUnit: 'g',
+            quantity: 1,
+          }),
+        },
       });
       assertStatus({
         actual: addItemRes.response.status,
@@ -571,7 +634,10 @@ async function checkSignedInHappyPath(
       });
       createdItem = true;
 
-      const getPackRes = await runner.request(`/api/packs/${packId}`, { headers: authHeaders });
+      const getPackRes = await runner.request({
+        path: `/api/packs/${packId}`,
+        init: { headers: authHeaders },
+      });
       assertStatus({
         actual: getPackRes.response.status,
         expected: 200,
@@ -583,29 +649,41 @@ async function checkSignedInHappyPath(
       }
     } finally {
       if (createdItem) {
-        await runner.request(`/api/packs/items/${itemId}`, {
-          method: 'DELETE',
-          headers: authHeaders,
+        await runner.request({
+          path: `/api/packs/items/${itemId}`,
+          init: {
+            method: 'DELETE',
+            headers: authHeaders,
+          },
         });
       }
       if (createdPack) {
-        await runner.request(`/api/packs/${packId}`, {
-          method: 'DELETE',
-          headers: authHeaders,
+        await runner.request({
+          path: `/api/packs/${packId}`,
+          init: {
+            method: 'DELETE',
+            headers: authHeaders,
+          },
         });
       }
     }
 
-    const afterDeleteRes = await runner.request(`/api/packs/${packId}`, { headers: authHeaders });
+    const afterDeleteRes = await runner.request({
+      path: `/api/packs/${packId}`,
+      init: { headers: authHeaders },
+    });
     assertStatus({
       actual: afterDeleteRes.response.status,
       expected: 404,
       label: `A7 GET deleted /api/packs/${packId}`,
     });
 
-    const signOutRes = await runner.request('/api/auth/sign-out', {
-      method: 'POST',
-      headers: authHeaders,
+    const signOutRes = await runner.request({
+      path: '/api/auth/sign-out',
+      init: {
+        method: 'POST',
+        headers: authHeaders,
+      },
     });
     assertStatus({
       actual: signOutRes.response.status,
@@ -613,7 +691,10 @@ async function checkSignedInHappyPath(
       label: 'A7 POST /api/auth/sign-out',
     });
 
-    const postSignOutPacks = await runner.request('/api/packs', { headers: authHeaders });
+    const postSignOutPacks = await runner.request({
+      path: '/api/packs',
+      init: { headers: authHeaders },
+    });
     assertStatus({
       actual: postSignOutPacks.response.status,
       expected: 401,
@@ -625,7 +706,7 @@ async function checkSignedInHappyPath(
 async function checkErrorsAnd404(runner: CheckRunner): Promise<void> {
   for (const path of ['/nope', '/api', '/api/nope']) {
     await runner.run(`A8. GET ${path} returns 404 JSON`, async () => {
-      const { response } = await runner.request(path);
+      const { response } = await runner.request({ path });
       assertStatus({ actual: response.status, expected: 404, label: `GET ${path}` });
       const body = await parseJsonObject(response);
       if (!body || body.error !== 'Not found' || !isString(body.requestId)) {
@@ -638,7 +719,7 @@ async function checkErrorsAnd404(runner: CheckRunner): Promise<void> {
 
   for (const path of ['/api/feed/public/doesnotexist', '/api/safety/invalidtoken']) {
     await runner.run(`A8. GET ${path} returns 400 Validation failed`, async () => {
-      const { response } = await runner.request(path);
+      const { response } = await runner.request({ path });
       assertStatus({ actual: response.status, expected: 400, label: `GET ${path}` });
       const body = await parseJsonObject(response);
       if (!body || body.error !== 'Validation failed') {
@@ -652,11 +733,14 @@ async function checkErrorsAnd404(runner: CheckRunner): Promise<void> {
 
 async function checkCors(runner: CheckRunner): Promise<void> {
   await runner.run('A9. OPTIONS /api/packs allows https://app.packratai.com', async () => {
-    const { response } = await runner.request('/api/packs', {
-      method: 'OPTIONS',
-      headers: {
-        Origin: 'https://app.packratai.com',
-        'Access-Control-Request-Method': 'GET',
+    const { response } = await runner.request({
+      path: '/api/packs',
+      init: {
+        method: 'OPTIONS',
+        headers: {
+          Origin: 'https://app.packratai.com',
+          'Access-Control-Request-Method': 'GET',
+        },
       },
     });
     assertStatus({
@@ -677,11 +761,14 @@ async function checkCors(runner: CheckRunner): Promise<void> {
   });
 
   await runner.run('A9. OPTIONS /api/packs rejects https://evil.example.com', async () => {
-    const { response } = await runner.request('/api/packs', {
-      method: 'OPTIONS',
-      headers: {
-        Origin: 'https://evil.example.com',
-        'Access-Control-Request-Method': 'GET',
+    const { response } = await runner.request({
+      path: '/api/packs',
+      init: {
+        method: 'OPTIONS',
+        headers: {
+          Origin: 'https://evil.example.com',
+          'Access-Control-Request-Method': 'GET',
+        },
       },
     });
     const allowOrigin = response.headers.get('access-control-allow-origin');
@@ -691,16 +778,19 @@ async function checkCors(runner: CheckRunner): Promise<void> {
   });
 
   await runner.run('A9. POST /api/auth/sign-in/email exposes set-auth-token header', async () => {
-    const { response } = await runner.request('/api/auth/sign-in/email', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Origin: 'https://app.packratai.com',
+    const { response } = await runner.request({
+      path: '/api/auth/sign-in/email',
+      init: {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://app.packratai.com',
+        },
+        body: safeJsonStringify({
+          email: 'qa-nonexistent@example.invalid',
+          password: 'wrong-password-123',
+        }),
       },
-      body: safeJsonStringify({
-        email: 'qa-nonexistent@example.invalid',
-        password: 'wrong-password-123',
-      }),
     });
     const exposeHeaders = response.headers.get('access-control-expose-headers') ?? '';
     if (!exposeHeaders.toLowerCase().includes('set-auth-token')) {
@@ -724,13 +814,16 @@ export async function runDeployedApiChecks(
     samples: options.healthSamples ?? DEFAULT_HEALTH_SAMPLES,
     p95BudgetMs: options.healthP95BudgetMs ?? DEFAULT_HEALTH_P95_BUDGET_MS,
   });
-  await checkOpenApi(runner, baseUrl);
-  await checkOAuthAndAuthDiscovery(runner, baseUrl);
+  await checkOpenApi({ runner, baseUrl });
+  await checkOAuthAndAuthDiscovery({ runner, baseUrl });
   await checkPublicEndpoints(runner);
   await checkAuthGating(runner);
   await checkSignInErrors(runner);
   if (options.email && options.password) {
-    await checkSignedInHappyPath(runner, { email: options.email, password: options.password });
+    await checkSignedInHappyPath({
+      runner,
+      credentials: { email: options.email, password: options.password },
+    });
   }
   await checkErrorsAnd404(runner);
   await checkCors(runner);
