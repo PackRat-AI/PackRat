@@ -49,6 +49,12 @@ if (!appId) {
 }
 
 await waitForReadyDevice();
+// The CI emulator is slow enough that the launcher and the app trip "isn't responding"
+// dialogs mid-suite, covering whatever the flow is waiting for. Hide crash/ANR dialogs
+// for the whole run; the processes keep running either way.
+await run(['adb', 'shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1'], {
+  allowFailure: true,
+});
 await run(['adb', 'install', '-r', '-d', 'apps/expo/build/PackRat.apk']);
 await waitForReadyDevice();
 await run(['adb', 'shell', 'pm', 'path', appId]);
