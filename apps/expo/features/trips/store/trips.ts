@@ -12,10 +12,11 @@ import { restoreTripDateStrings } from '../utils/tripStoreDates';
 export const tripsStore = observable<Record<string, TripInStore>>({});
 
 const listTrips = async () => {
+  const listedAt = Date.now();
   const { data, error } = await apiClient.trips.get({ query: { includePublic: 0 } });
   if (error) throw new Error(`Failed to list trips: ${error.value}`);
   const remote = TripSchema.array().parse(data);
-  return reconcileFullList({ store: tripsStore, remote });
+  return reconcileFullList({ store: tripsStore, remote, listedAt });
 };
 
 const createTrip = async (tripData: TripInStore) => {

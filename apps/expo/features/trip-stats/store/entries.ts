@@ -24,10 +24,11 @@ function entryBody(entry: TripStatsEntry) {
 }
 
 const listEntries = async () => {
+  const listedAt = Date.now();
   const { data, error } = await apiClient['trip-stats'].entries.get();
   if (error) throw new Error(`Failed to list trip stats entries: ${error.value}`);
   const remote = TripStatsEntrySchema.array().parse(data);
-  return reconcileFullList({ store: tripStatsEntriesStore, remote });
+  return reconcileFullList({ store: tripStatsEntriesStore, remote, listedAt });
 };
 
 const createEntry = async (entry: TripStatsEntry) => {

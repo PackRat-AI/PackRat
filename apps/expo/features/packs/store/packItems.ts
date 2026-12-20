@@ -14,13 +14,14 @@ import { uploadImage } from '../utils';
 export const packItemsStore = observable<Record<string, PackItem>>({});
 
 const listAllPackItems = async (): Promise<PackItem[] | null> => {
+  const listedAt = Date.now();
   const { data, error } = await apiClient.packs.get({ query: { includePublic: 0 } });
   if (error) throw new Error(`Failed to list packitems: ${error.value}`);
   const remote = PackWithWeightsSchema.array()
     .parse(data)
     // safe-cast: Zod parse validates the shape; PackItem extends the Zod-inferred type
     .flatMap((pack) => pack.items ?? []) as unknown as PackItem[];
-  return reconcileFullList({ store: packItemsStore, remote });
+  return reconcileFullList({ store: packItemsStore, remote, listedAt });
 };
 
 const createPackItem = async ({ packId, ...data }: PackItem): Promise<PackItem | null> => {

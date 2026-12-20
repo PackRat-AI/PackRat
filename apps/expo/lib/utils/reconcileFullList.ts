@@ -11,6 +11,42 @@ function wasAcknowledged(row: SyncedRow): boolean {
   return row.createdAt != null && row.createdAt !== '';
 }
 
+function stampTime(value: unknown): number | undefined {
+  if (value instanceof Date) {
+    const time = value.getTime();
+    return Number.isNaN(time) ? undefined : time;
+  }
+  if (!isString(value) || value === '') return undefined;
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? undefined : time;
+}
+
+/** Later of the client stamp and the server stamp. Either can be missing. */
+function bornAt(row: SyncedRow): number | undefined {
+  const local = stampTime(toRecord(row).localCreatedAt);
+  const created = stampTime(row.createdAt);
+  if (local === undefined) return created;
+  if (created === undefined) return local;
+  return Math.max(local, created);
+}
+
+/**
+ * `listedAt` is captured before the request. A row born at or after that
+ * instant was acknowledged while the request was already in flight, so a
+ * payload that omits it did not see a delete.
+ */
+function bornDuringList({
+  row,
+  listedAt,
+}: {
+  row: SyncedRow;
+  listedAt: number | undefined;
+}): boolean {
+  if (listedAt === undefined) return false;
+  const born = bornAt(row);
+  return born !== undefined && born >= listedAt;
+}
+
 function isLocalRow<Local extends SyncedRow>(value: unknown): value is Local {
   return isString(toRecord(value).id);
 }
@@ -32,14 +68,17 @@ function cacheRows<Local extends SyncedRow>(value: unknown): Record<string, Loca
  *
  * Rows the server omitted, and has already acknowledged (`createdAt`), come
  * back with `deleted: true` so Legend State removes them. A pending create
- * has no `createdAt` yet and stays.
+ * has no `createdAt` yet and stays. Pass `listedAt` from before the request
+ * so a create that landed during that request is not treated as a delete.
  */
 export function tombstoneOmittedRows<Local extends SyncedRow, Remote extends SyncedRow>({
   local,
   remote,
+  listedAt,
 }: {
   local: Record<string, Local> | null | undefined;
   remote: readonly Remote[];
+  listedAt?: number;
 }): Array<Remote | (Local & { deleted: true })> {
   const remoteIds = new Set<string>();
   for (const row of remote) {
@@ -49,6 +88,7 @@ export function tombstoneOmittedRows<Local extends SyncedRow, Remote extends Syn
   if (local) {
     for (const row of Object.values(local)) {
       if (!row?.id || remoteIds.has(row.id) || !wasAcknowledged(row)) continue;
+      if (bornDuringList({ row, listedAt })) continue;
       tombstones.push({ ...row, deleted: true });
     }
   }
@@ -64,10 +104,12 @@ export function tombstoneOmittedRows<Local extends SyncedRow, Remote extends Syn
 export async function reconcileFullList<Local extends SyncedRow, Remote extends SyncedRow>({
   store,
   remote,
+  listedAt,
 }: {
   store: Observable<Record<string, Local>>;
   remote: readonly Remote[];
+  listedAt?: number;
 }): Promise<Array<Remote | (Local & { deleted: true })>> {
   await when(syncState(store).isPersistLoaded);
-  return tombstoneOmittedRows({ local: cacheRows<Local>(store.peek()), remote });
+  return tombstoneOmittedRows({ local: cacheRows<Local>(store.peek()), remote, listedAt });
 }

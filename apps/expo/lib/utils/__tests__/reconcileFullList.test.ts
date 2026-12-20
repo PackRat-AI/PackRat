@@ -91,6 +91,62 @@ describe('reconcileFullList', () => {
     expect(rows[pendingCreate.id]?.name).toBe(pendingCreate.name);
   });
 
+  it('keeps a trip the server acknowledged while this list request was already in flight', () => {
+    const createdDuringList = {
+      id: 'trip-new',
+      name: 'E2E-Trip-new',
+      createdAt: '2026-12-20T20:55:40.000Z',
+      localCreatedAt: '2026-12-20T20:55:39.000Z',
+      deleted: false,
+    };
+    const listedAt = new Date('2026-12-20T20:55:30.000Z').getTime();
+    expect(
+      tombstoneOmittedRows({
+        local: { [createdDuringList.id]: createdDuringList },
+        remote: [],
+        listedAt,
+      }),
+    ).toEqual([]);
+  });
+
+  it('keeps a row when the client stamp is during the list and the server clock is behind', () => {
+    const skewed = {
+      id: 'trip-skew',
+      name: 'Skew',
+      createdAt: '2026-12-20T20:55:20.000Z',
+      localCreatedAt: '2026-12-20T20:55:39.000Z',
+      deleted: false,
+    };
+    const listedAt = new Date('2026-12-20T20:55:30.000Z').getTime();
+    expect(
+      tombstoneOmittedRows({
+        local: { [skewed.id]: skewed },
+        remote: [],
+        listedAt,
+      }),
+    ).toEqual([]);
+  });
+
+  it('still tombstones an acknowledged row whose stamps are before this list', () => {
+    const listedAt = new Date('2026-12-20T20:55:30.000Z').getTime();
+    const dated: Row = {
+      id: 'trip-dated',
+      name: 'Dated',
+      createdAt: new Date('2026-12-01T00:00:00.000Z'),
+      deleted: false,
+    };
+    expect(
+      tombstoneOmittedRows({
+        local: { [deletedOnServer.id]: deletedOnServer, [dated.id]: dated },
+        remote: [],
+        listedAt,
+      }),
+    ).toEqual([
+      { ...deletedOnServer, deleted: true },
+      { ...dated, deleted: true },
+    ]);
+  });
+
   it('tombstones only rows the server has acknowledged and then omitted', () => {
     const dated: Row = {
       id: 'trip-dated',

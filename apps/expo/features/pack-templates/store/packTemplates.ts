@@ -11,12 +11,13 @@ import type { PackTemplate, PackTemplateInStore } from '../types';
 export const packTemplatesStore = observable<Record<string, PackTemplateInStore>>({});
 
 const listPackTemplates = async (): Promise<PackTemplateInStore[] | null> => {
+  const listedAt = Date.now();
   const { data, error } = await apiClient['pack-templates'].get();
   if (error) throw new Error(`Failed to list pack templates: ${error.value}`);
   const parsed = PackTemplateWithItemsSchema.array().parse(data);
   // safe-cast: Zod parse validates the shape; PackTemplateInStore extends the Zod-inferred type
   const remote = parsed as unknown as PackTemplateInStore[];
-  return reconcileFullList({ store: packTemplatesStore, remote });
+  return reconcileFullList({ store: packTemplatesStore, remote, listedAt });
 };
 
 const createPackTemplate = async (

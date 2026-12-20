@@ -26,10 +26,11 @@ function goalBody(goal: TripGoal) {
 }
 
 const listGoals = async () => {
+  const listedAt = Date.now();
   const { data, error } = await apiClient['trip-stats'].goals.get();
   if (error) throw new Error(`Failed to list trip goals: ${error.value}`);
   const remote = TripGoalSchema.array().parse(data);
-  return reconcileFullList({ store: tripGoalsStore, remote });
+  return reconcileFullList({ store: tripGoalsStore, remote, listedAt });
 };
 
 const createGoal = async (goal: TripGoal) => {

@@ -11,11 +11,12 @@ import type { PackInStore } from '../types';
 export const packsStore = observable<Record<string, PackInStore>>({});
 
 const listPacks = async (): Promise<PackInStore[] | null> => {
+  const listedAt = Date.now();
   const { data, error } = await apiClient.packs.get({ query: { includePublic: 0 } });
   if (error) throw new Error(`Failed to list packs: ${error.value}`);
   // safe-cast: Zod parse validates the shape; PackInStore extends the Zod-inferred type with local store fields
   const remote = PackWithWeightsSchema.array().parse(data) as unknown as PackInStore[];
-  return reconcileFullList({ store: packsStore, remote });
+  return reconcileFullList({ store: packsStore, remote, listedAt });
 };
 
 const createPack = async (packData: PackInStore): Promise<PackInStore | null> => {

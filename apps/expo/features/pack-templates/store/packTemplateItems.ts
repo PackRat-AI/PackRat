@@ -14,13 +14,14 @@ import type { PackTemplateItem } from '../types';
 export const packTemplateItemsStore = observable<Record<string, PackTemplateItem>>({});
 
 const listAllPackTemplateItems = async (): Promise<PackTemplateItem[]> => {
+  const listedAt = Date.now();
   const { data, error } = await apiClient['pack-templates'].get();
   if (error) throw new Error(`Failed to list PackTemplateItems: ${error.value}`);
   const remote = PackTemplateWithItemsSchema.array()
     .parse(data)
     // safe-cast: Zod parse validates the shape; PackTemplateItem extends the Zod-inferred type
     .flatMap((template) => template.items) as unknown as PackTemplateItem[];
-  return reconcileFullList({ store: packTemplateItemsStore, remote });
+  return reconcileFullList({ store: packTemplateItemsStore, remote, listedAt });
 };
 
 const createPackTemplateItem = async (item: PackTemplateItem): Promise<PackTemplateItem> => {
