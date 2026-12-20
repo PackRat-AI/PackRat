@@ -77,7 +77,10 @@ appId: ${APP_ID}
 - hideKeyboard
 - waitForAnimationToEnd
 
-# --- Start Date ---
+# --- Dates ---
+# Android: one "Dates" row opens the Material 3 date range picker, a scrolling
+# list of months where both dates are picked in the same dialog. Day cells are
+# labelled like "Sunday, December 27, 2026".
 - tapOn:
     id: "trips:start-date-btn"
 - waitForAnimationToEnd
@@ -85,13 +88,18 @@ appId: ${APP_ID}
     when:
       platform: Android
     commands:
-      - repeat:
-          times: ${START_TAPS}
-          commands:
-            - tapOn:
-                text: "Next Month"
+      - scrollUntilVisible:
+          element:
+            text: ".*${START_MONTH} ${START_DAY}, ${START_YEAR}.*"
+          direction: DOWN
       - tapOn:
-          text: "${START_DAY} ${START_MONTH} ${START_YEAR}"
+          text: ".*${START_MONTH} ${START_DAY}, ${START_YEAR}.*"
+      - scrollUntilVisible:
+          element:
+            text: ".*${END_MONTH} ${END_DAY}, ${END_YEAR}.*"
+          direction: DOWN
+      - tapOn:
+          text: ".*${END_MONTH} ${END_DAY}, ${END_YEAR}.*"
       - tapOn:
           text: "OK"
 - runFlow:
@@ -106,29 +114,11 @@ appId: ${APP_ID}
       - waitForAnimationToEnd
       - tapOn:
           point: "50%,90%"
-- waitForAnimationToEnd
-
-# --- End Date ---
-- tapOn:
-    id: "trips:end-date-btn"
-- waitForAnimationToEnd
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - repeat:
-          times: ${END_TAPS}
-          commands:
-            - tapOn:
-                text: "Next Month"
+      - waitForAnimationToEnd
+      # iOS keeps a separate end date button
       - tapOn:
-          text: "${END_DAY} ${END_MONTH} ${END_YEAR}"
-      - tapOn:
-          text: "OK"
-- runFlow:
-    when:
-      platform: iOS
-    commands:
+          id: "trips:end-date-btn"
+      - waitForAnimationToEnd
       - tapOn:
           text: "${TODAY_DATE}"
       - waitForAnimationToEnd
