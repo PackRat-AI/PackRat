@@ -23,8 +23,9 @@ export function PackTemplateItemImage({ item, ...imageProps }: PackTemplateItemI
       </View>
     );
 
-  // Catalog items and gear added with a catalog or retailer photo hold a full URL.
-  if (item.catalogItemId || isRemoteUrl(item.image)) {
+  // A catalog or retailer photo is a full URL. An uploaded photo is a file name, even on an item
+  // linked to the catalog (gear whose catalog photo the user replaced).
+  if (isRemoteUrl(item.image)) {
     return <CatalogItemImage imageUrl={item.image} {...imageProps} />;
   }
 

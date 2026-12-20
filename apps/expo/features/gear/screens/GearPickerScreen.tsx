@@ -74,13 +74,16 @@ export function GearPickerScreen() {
       return next;
     });
 
-  const confirm = () => {
-    if (selected.size === 0) return;
+  const [isAdding, setIsAdding] = useState(false);
+
+  const confirm = async () => {
+    if (selected.size === 0 || isAdding) return;
     const picked = active.filter((item) => selected.has(item.id));
     if (packId) {
       addGearToPack({ gear: picked, packId });
     } else if (packTemplateId) {
-      const count = addGearToPackTemplate({ gear: picked, packTemplateId });
+      setIsAdding(true);
+      const count = await addGearToPackTemplate({ gear: picked, packTemplateId });
       const itemWord = count === 1 ? t('packTemplates.item') : t('packTemplates.items');
       Burnt.toast({ title: t('packTemplates.addedItems', { count, itemWord }), preset: 'done' });
     } else {
@@ -183,7 +186,7 @@ export function GearPickerScreen() {
             <Button
               variant="filled"
               onPress={confirm}
-              disabled={count === 0}
+              disabled={count === 0 || isAdding}
               testID={testIds.gear.pickerConfirm}
             >
               <Text>
