@@ -23,6 +23,9 @@ struct GapAnalysisSheet: View {
     }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    /// True while a linked pack outside the loaded list is fetched by id.
+    @State private var isLookingUpPack = false
     @State private var path: [Route] = []
     @State private var context: GapTripContext
     @State private var plannedTrip: Trip?
@@ -54,14 +57,14 @@ struct GapAnalysisSheet: View {
         self.tripsViewModel = tripsViewModel
         self.trip = trip
         self.onAdded = onAdded
-        let pack = packId.flatMap { id in packsViewModel.packs.first { $0.id == id } }
+        let pack = packId.flatMap(packsViewModel.pack(withId:))
         let base = GapTripContext(pack: pack)
         _context = State(initialValue: trip.map(base.applying) ?? base)
         _plannedTrip = State(initialValue: trip)
     }
 
     private var pack: Pack? {
-        packId.flatMap { id in packsViewModel.packs.first { $0.id == id } }
+        packId.flatMap(packsViewModel.pack(withId:))
     }
 
     private var hasItems: Bool { !(pack?.items ?? []).filter { !$0.deleted }.isEmpty }
@@ -71,7 +74,10 @@ struct GapAnalysisSheet: View {
     var body: some View {
         NavigationStack(path: $path) {
             Group {
-                if pack == nil {
+                if pack == nil, isLookingUpPack {
+                    ProgressView()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if pack == nil {
                     emptyState(
                         title: "This Trip Has No Pack Yet",
                         symbol: "backpack",
@@ -126,7 +132,17 @@ struct GapAnalysisSheet: View {
                 selected.insert(gap.id)
             }
         }
-        .onAppear {
+        .task {
+            // A linked pack beyond the first page of packs is fetched by id
+            // before the sheet decides the trip has none.
+            guard let packId, pack == nil else { return }
+            isLookingUpPack = true
+            await packsViewModel.lookUpPack(packId)
+            isLookingUpPack = false
+        }
+        .task(id: hasItems) {
+            // Opened from a trip, the check runs once the pack's gear is known,
+            // which can be after the sheet appears while packs still load.
             if trip != nil, hasItems, case .idle = phase { run() }
         }
         .onDisappear { runTask?.cancel() }
@@ -181,7 +197,7 @@ struct GapAnalysisSheet: View {
             Section("Your Trips") {
                 ForEach(upcomingTrips) { trip in
                     Button {
-                        pick(trip)
+                        UserAction.start { pick(trip) }
                     } label: {
                         chooserRow(
                             symbol: trip.plannedActivity?.symbol ?? "map",
@@ -295,7 +311,7 @@ struct GapAnalysisSheet: View {
             bottomBar {
                 Button {
                     plannedTrip = nil
-                    run()
+                    UserAction.start { run() }
                 } label: {
                     Label("Find Missing Gear", systemImage: "sparkles")
                         .frame(maxWidth: .infinity)
@@ -333,7 +349,7 @@ struct GapAnalysisSheet: View {
                     } description: {
                         Text("Check your connection and try again.")
                     } actions: {
-                        Button("Try Again") { run() }
+                        Button("Try Again") { UserAction.start { run() } }
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("gap_retry")
                     }
@@ -528,7 +544,9 @@ struct GapAnalysisSheet: View {
 
     private func pick(_ trip: Trip) {
         plannedTrip = trip
-        context = context.applying(trip)
+        // Built from the pack's defaults, not the last trip picked, so nothing
+        // from an earlier choice carries over.
+        context = GapTripContext(pack: pack).applying(trip)
         run()
     }
 
@@ -557,8 +575,8 @@ struct GapAnalysisSheet: View {
                     destination: context.destination,
                     tripType: context.activity.rawValue,
                     duration: context.tripLength.days,
-                    startDate: source?.startDate.map { String($0.prefix(10)) } ?? Self.today(),
-                    endDate: source?.endDate.map { String($0.prefix(10)) }
+                    startDate: Self.localDay(source?.startDate) ?? Self.localDay(.now),
+                    endDate: Self.localDay(source?.endDate)
                 )
                 guard !Task.isCancelled else { return }
                 selected = Set(result.gaps.filter { $0.section == .mustHave }.map(\.id))
@@ -570,11 +588,17 @@ struct GapAnalysisSheet: View {
         }
     }
 
-    private static func today() -> String {
+    /// The calendar day, YYYY-MM-DD, of a stored trip date in the user's time zone.
+    private static func localDay(_ iso: String?) -> String? {
+        iso.flatMap(GapTripLength.tripDate).map(localDay)
+    }
+
+    private static func localDay(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .current
         formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: .now)
+        return formatter.string(from: date)
     }
 
     /// Finds catalog gear for every suggestion at once.
@@ -613,7 +637,8 @@ struct GapAnalysisSheet: View {
                     worn: gap.worn,
                     notes: nil,
                     catalogItemId: item.id,
-                    image: item.primaryImage
+                    image: item.primaryImage,
+                    context: modelContext
                 )
                 addedSoFar.append(added.id)
             } catch {

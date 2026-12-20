@@ -71,7 +71,8 @@ final class TripService: Sendable {
         weatherAlerts: Bool = true,
         trailId: String? = nil,
         trailName: String? = nil,
-        activity: String? = nil
+        /// `.none` leaves the server's activity as is; `.some(nil)` clears it.
+        activity: String?? = .none
     ) async throws -> Trip {
         let body = UpdateTripRequest(
             name: name,

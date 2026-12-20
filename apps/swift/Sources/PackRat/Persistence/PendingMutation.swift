@@ -330,6 +330,8 @@ struct TripMutationPayload: Codable, Sendable {
         completedAt = trip.completedAt
         plannedRoute = trip.plannedRoute
         weatherAlerts = trip.weatherAlerts
+        activity = trip.activity
+        carriesActivity = true
     }
     var log: TripLog? = nil
     var excludedFromStats: Bool? = nil
@@ -340,6 +342,10 @@ struct TripMutationPayload: Codable, Sendable {
     var trailName: String? = nil
     /// Optional so payloads queued before trips carried an activity still decode.
     var activity: String? = nil
+    /// True when `activity` is the trip's real value, nil included. Payloads
+    /// queued before trips had an activity decode as nil here, so replaying
+    /// them leaves the server's activity alone instead of clearing it.
+    var carriesActivity: Bool? = nil
 
     var location: TripLocationBody? {
         guard let latitude, let longitude else { return nil }

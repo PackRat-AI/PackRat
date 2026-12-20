@@ -28,8 +28,8 @@ enum GapTripLength: String, CaseIterable, Identifiable, Sendable {
 
     /// The length a trip's dates add up to, by nights away. Nil without a start date.
     static func forDates(start: String?, end: String?, calendar: Calendar = .current) -> GapTripLength? {
-        guard let startDate = start.flatMap(dayOnly) else { return nil }
-        let endDate = end.flatMap(dayOnly) ?? startDate
+        guard let startDate = start.flatMap(tripDate).map(calendar.startOfDay(for:)) else { return nil }
+        let endDate = end.flatMap(tripDate).map(calendar.startOfDay(for:)) ?? startDate
         let nights = max(0, calendar.dateComponents([.day], from: startDate, to: endDate).day ?? 0)
         switch nights {
         case 0: return .day
@@ -39,16 +39,17 @@ enum GapTripLength: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// The calendar day of an ISO date or date-time, read as written so a
-    /// timezone shift can't move it.
-    private static func dayOnly(_ iso: String) -> Date? {
+    /// A stored trip date as an instant: an ISO date-time, or a bare
+    /// YYYY-MM-DD read as that day in the user's time zone.
+    static func tripDate(_ iso: String) -> Date? {
+        if let date = iso.toDate() { return date }
         let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = .current
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.date(from: String(iso.prefix(10)))
     }
+
 }
 
 /// The trip a pack is checked against.

@@ -471,7 +471,7 @@ final class OutboxService {
                     weatherAlerts: payload.weatherAlerts ?? true,
                     trailId: payload.trailId,
                     trailName: payload.trailName,
-                    activity: payload.activity
+                    activity: payload.carriesActivity == true ? .some(payload.activity) : .none
                 )
             case (.trip, .delete):
                 try await tripService.deleteTrip(mutation.entityId)

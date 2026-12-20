@@ -275,6 +275,7 @@ extension View {
 private struct GapAdditionConfirmation: ViewModifier {
     @Binding var addition: GapAddition?
     let packsViewModel: PacksViewModel
+    @Environment(\.modelContext) private var modelContext
     @State private var undoFailed = false
 
     func body(content: Content) -> some View {
@@ -323,7 +324,7 @@ private struct GapAdditionConfirmation: ViewModifier {
         UserAction.start {
             do {
                 for id in shown.itemIds {
-                    try await packsViewModel.deleteItem(id, from: shown.packId)
+                    try await packsViewModel.deleteItem(id, from: shown.packId, context: modelContext)
                 }
             } catch {
                 undoFailed = true

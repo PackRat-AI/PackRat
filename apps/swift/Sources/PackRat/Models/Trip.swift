@@ -236,8 +236,9 @@ struct UpdateTripRequest: Encodable {
     /// Always sent, like `packId`: nil clears the trip's trail.
     var trailId: String? = nil
     var trailName: String? = nil
-    /// Always sent, like `packId`: nil clears the trip's activity.
-    var activity: String? = nil
+    /// `.none` omits the key so the server keeps its activity; `.some(nil)`
+    /// sends null, which clears it.
+    var activity: String?? = .none
     let log: TripLog?
     let excludedFromStats: Bool
     var weatherAlerts: Bool = true
@@ -278,7 +279,9 @@ struct UpdateTripRequest: Encodable {
         }
         try container.encode(trailId, forKey: .trailId)
         try container.encodeIfPresent(trailName, forKey: .trailName)
-        try container.encode(activity, forKey: .activity)
+        if case .some(let activity) = activity {
+            try container.encode(activity, forKey: .activity)
+        }
         try container.encode(log, forKey: .log)
         try container.encode(excludedFromStats, forKey: .excludedFromStats)
         try container.encode(weatherAlerts, forKey: .weatherAlerts)

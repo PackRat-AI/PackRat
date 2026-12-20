@@ -301,7 +301,6 @@ final class TripsViewModel {
         payload.carryLifecycle(of: localUpdated)
         payload.trailId = localUpdated.trailId
         payload.trailName = localUpdated.trailName
-        payload.activity = localUpdated.activity
         func queueUpdate() {
             outbox.enqueue(
                 entityType: .trip,
@@ -336,7 +335,7 @@ final class TripsViewModel {
                         checklist: localUpdated.checklist, log: localUpdated.log, excludedFromStats: localUpdated.isExcludedFromStats,
                         weatherAlerts: localUpdated.sendsWeatherAlerts,
                         trailId: localUpdated.trailId, trailName: localUpdated.trailName,
-                        activity: localUpdated.activity
+                        activity: .some(localUpdated.activity)
                     )
                 } catch {
                     updated = localUpdated
