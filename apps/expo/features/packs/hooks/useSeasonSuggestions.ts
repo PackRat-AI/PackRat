@@ -2,25 +2,19 @@ import { isString, toRecord } from '@packrat/guards';
 import * as Sentry from '@sentry/react-native';
 import { useMutation } from '@tanstack/react-query';
 import { apiClient } from 'expo-app/lib/api/packrat';
-import type { PackInput, PackItemInput } from '../types';
 
 export interface SeasonSuggestionsRequest {
   location: string;
   date: string;
 }
 
-export type SeasonSuggestionItem = PackItemInput & { id: string };
+export type SeasonSuggestionsResponse = NonNullable<
+  Awaited<ReturnType<(typeof apiClient)['season-suggestions']['post']>>['data']
+>;
 
-export type PackSuggestion = PackInput & {
-  items: SeasonSuggestionItem[];
-};
+export type PackSuggestion = SeasonSuggestionsResponse['suggestions'][number];
 
-export interface SeasonSuggestionsResponse {
-  suggestions: PackSuggestion[];
-  totalInventoryItems: number;
-  location: string;
-  season: string;
-}
+export type SeasonSuggestionItem = PackSuggestion['items'][number];
 
 export class SeasonSuggestionsError extends Error {
   readonly httpStatus: number;
@@ -61,8 +55,10 @@ const generateSeasonSuggestions = async (
     });
     throw err;
   }
-  // safe-cast: treaty response shape matches SeasonSuggestionsResponse as validated by the API schema
-  return result as unknown as SeasonSuggestionsResponse;
+  if (!result) {
+    throw new Error('Empty response from season suggestions');
+  }
+  return result;
 };
 
 export function useSeasonSuggestions() {

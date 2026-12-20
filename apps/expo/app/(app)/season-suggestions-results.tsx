@@ -1,6 +1,8 @@
+import { PackCategorySchema } from '@packrat/schemas/constants';
 import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { Text } from '@packrat/ui/src/text';
+import { parseWeightUnit } from '@packrat/units';
 import * as Burnt from 'burnt';
 import { Icon } from 'expo-app/components/Icon';
 import { PackItemImage } from 'expo-app/features/packs/components/PackItemImage';
@@ -362,7 +364,18 @@ export default function SeasonSuggestionsResultsScreen() {
     suggestion: PackSuggestion;
     index: number;
   }) => {
-    const packId = createPackWithItems(suggestion);
+    const parsedCategory = PackCategorySchema.safeParse(suggestion.category);
+    const packId = createPackWithItems({
+      ...suggestion,
+      category: parsedCategory.success ? parsedCategory.data : 'custom',
+      isPublic: false,
+      items: suggestion.items.map((item) => ({
+        ...item,
+        category: item.category ?? undefined,
+        weightUnit: parseWeightUnit({ value: item.weightUnit }),
+        catalogItemId: item.catalogItemId ?? undefined,
+      })),
+    });
     setCreatedPacks((prev) => ({ ...prev, [index]: packId }));
     Burnt.toast({ title: t('seasons.packCreated'), preset: 'done' });
   };
@@ -492,7 +505,7 @@ export default function SeasonSuggestionsResultsScreen() {
                               id: item.id,
                               name: item.name,
                               weight: item.weight,
-                              weightUnit: item.weightUnit,
+                              weightUnit: parseWeightUnit({ value: item.weightUnit }),
                               quantity: item.quantity,
                               category: item.category ?? '',
                               consumable: item.consumable,
@@ -500,7 +513,7 @@ export default function SeasonSuggestionsResultsScreen() {
                               image: item.image,
                               description: item.description ?? undefined,
                               notes: item.notes,
-                              catalogItemId: item.catalogItemId,
+                              catalogItemId: item.catalogItemId ?? undefined,
                               packId: '',
                               deleted: false,
                               isAIGenerated: false,
