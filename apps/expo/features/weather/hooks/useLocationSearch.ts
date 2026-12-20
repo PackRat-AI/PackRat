@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react-native';
 import {
   formatWeatherData,
   getWeatherData,
@@ -31,7 +32,7 @@ export function useLocationSearch() {
       const searchResults = await searchLocations(query);
       if (requestId === latestRequest.current) setResults(searchResults);
     } catch (err) {
-      console.error('Error searching locations:', err);
+      Sentry.captureException(err, { tags: { feature: 'weather', action: 'searchLocations' } });
       if (requestId === latestRequest.current) {
         setError('Failed to search locations. Please try again.');
       }
@@ -61,7 +62,9 @@ export function useLocationSearch() {
         setResults(searchResults);
       }
     } catch (err) {
-      console.error('Error searching locations by coordinates:', err);
+      Sentry.captureException(err, {
+        tags: { feature: 'weather', action: 'searchLocationsByCoordinates' },
+      });
       if (requestId === latestRequest.current) {
         setError('Failed to find locations near you. Please try again or search manually.');
       }
@@ -87,7 +90,7 @@ export function useLocationSearch() {
         return false;
       }
     } catch (err) {
-      console.error('Error adding location:', err);
+      Sentry.captureException(err, { tags: { feature: 'weather', action: 'addLocation' } });
       setError('Failed to add location. Please try again.');
       return false;
     } finally {

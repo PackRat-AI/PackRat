@@ -44,7 +44,12 @@ export class AIService {
       return { answer: resp.text, sources: resp.sources ?? [] };
     } catch (error) {
       console.error('Search error:', error);
-      throw new Error(`Search failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      throw new Error(
+        `Search failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        {
+          cause: error,
+        },
+      );
     }
   }
 

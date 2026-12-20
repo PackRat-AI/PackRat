@@ -3,6 +3,7 @@ import { isFunction } from '@packrat/guards';
 import { useActionSheet } from '@packrat/ui/src/action-sheet';
 import { Sheet, SheetView } from '@packrat/ui/src/bottom-sheet';
 import { Text } from '@packrat/ui/src/text';
+import * as Sentry from '@sentry/react-native';
 import * as Burnt from 'burnt';
 import { appAlert } from 'expo-app/app/_layout';
 import { Icon } from 'expo-app/components/Icon';
@@ -110,7 +111,9 @@ export default React.forwardRef<BottomSheetModal, AddPackTemplateItemActionsProp
             }
           } catch (err) {
             if (handlePermissionDenied(err)) return;
-            console.error('Error handling image:', err);
+            Sentry.captureException(err, {
+              tags: { feature: 'packTemplates', action: 'addItemFromImage' },
+            });
             appAlert.current?.alert({
               title: t('packTemplates.error'),
               message: t('packTemplates.failedToProcessImage'),
