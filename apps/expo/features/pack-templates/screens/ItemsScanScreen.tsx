@@ -135,6 +135,8 @@ export function ItemsScanScreen() {
     data?.flatMap((item) =>
       item.catalogMatches.map((match) => ({
         ...match,
+        createdAt: String(match.createdAt),
+        updatedAt: String(match.updatedAt),
         description: match.description || item.detected.description,
         similarity: match.similarity * item.detected.confidence,
         quantity: item.detected.quantity,

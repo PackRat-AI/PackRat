@@ -55,8 +55,11 @@ function todayLabel() {
   }).format(d);
 }
 
-const startDate = dateOffset(7);
-const endDate = dateOffset(14);
+// The trips list leads with the soonest start date. A start a week out ties
+// with every earlier E2E trip and falls below the first screen. Today is
+// sooner than those, so the new row is the first one.
+const startDate = dateOffset(0);
+const endDate = dateOffset(7);
 const today = new Date();
 const startTaps =
   (startDate.getUTCFullYear() - today.getFullYear()) * 12 +

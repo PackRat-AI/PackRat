@@ -10,18 +10,11 @@ export interface GapAnalysisRequest {
   endDate?: string;
 }
 
-export interface GapAnalysisItem {
-  suggestion: string;
-  reason: string;
-  consumable?: boolean;
-  worn?: boolean;
-  priority?: 'must-have' | 'nice-to-have' | 'optional';
-}
+export type GapAnalysisResponse = NonNullable<
+  Awaited<ReturnType<ReturnType<typeof apiClient.packs>['gap-analysis']['post']>>['data']
+>;
 
-export interface GapAnalysisResponse {
-  gaps: GapAnalysisItem[];
-  summary?: string;
-}
+export type GapAnalysisItem = GapAnalysisResponse['gaps'][number];
 
 export const analyzePackGaps = async ({
   packId,
@@ -39,8 +32,10 @@ export const analyzePackGaps = async ({
     });
     throw err;
   }
-  // safe-cast: treaty response shape matches GapAnalysisResponse as validated by the API schema
-  return data as unknown as GapAnalysisResponse;
+  if (!data) {
+    throw new Error('Empty response from gap analysis');
+  }
+  return data;
 };
 
 export function usePackGapAnalysis() {

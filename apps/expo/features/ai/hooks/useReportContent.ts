@@ -11,10 +11,9 @@ type ReportContentPayload = {
   userComment?: string | null;
 };
 
-type ReportContentResponse = {
-  success: boolean;
-  reportId: string;
-};
+type ReportContentResponse = NonNullable<
+  Awaited<ReturnType<typeof apiClient.chat.reports.post>>['data']
+>;
 
 export const reportContent = async (
   payload: ReportContentPayload,
@@ -32,8 +31,10 @@ export const reportContent = async (
     });
     throw err;
   }
-  // safe-cast: treaty response shape matches ReportContentResponse as validated by the API schema
-  return data as unknown as ReportContentResponse;
+  if (!data) {
+    throw new Error('Empty response from reportContent');
+  }
+  return data;
 };
 
 export function useReportContent() {
