@@ -15,15 +15,12 @@ appId: ${APP_ID}
     text: "Trips"
 - waitForAnimationToEnd
 
-# Tap into the trip created earlier in this run
-- scrollUntilVisible:
-    element:
+# Tap into the trip created earlier in this run. It starts today, so it is
+# the first row.
+- extendedWaitUntil:
+    visible:
       id: "trips:list-item-${TRIP_NAME}"
-    direction: DOWN
-    timeout: 15000
-    speed: 40
-    visibilityPercentage: 50
-    waitToSettleTimeoutMs: 500
+    timeout: 20000
 - tapOn:
     id: "trips:list-item-${TRIP_NAME}"
 - waitForAnimationToEnd

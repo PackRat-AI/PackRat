@@ -151,18 +151,15 @@ appId: ${APP_ID}
       - waitForAnimationToEnd
 
 # Assert we are back on the trips list (not still on the form) by checking
-# for the header create button, then verify the new trip appears
+# for the header create button, then verify the new trip appears.
+# The list leads with the soonest start date. This trip starts today, so it
+# is the first row. Scrolling down walks into older trips and the virtualized
+# list drops it.
 - extendedWaitUntil:
     visible:
       id: "create-trip-button"
     timeout: 15000
-- scrollUntilVisible:
-    element:
+- extendedWaitUntil:
+    visible:
       id: "trips:list-item-${TRIP_NAME}"
-    direction: DOWN
-    timeout: 15000
-    speed: 40
-    visibilityPercentage: 50
-    waitToSettleTimeoutMs: 500
-- assertVisible:
-    id: "trips:list-item-${TRIP_NAME}"
+    timeout: 20000

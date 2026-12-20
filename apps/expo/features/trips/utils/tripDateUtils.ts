@@ -74,21 +74,26 @@ export function splitTripsByTiming<T extends DatedTrip>({
   now?: Date;
 }): { upcoming: T[]; past: T[] } {
   const today = startOfToday(now);
-  const upcoming: T[] = [];
-  const past: T[] = [];
-  for (const trip of trips) {
+  const upcoming: Array<{ trip: T; index: number }> = [];
+  const past: Array<{ trip: T; index: number }> = [];
+  for (const [index, trip] of trips.entries()) {
     const last = lastTripDay(trip);
-    if (last && last < today) past.push(trip);
-    else upcoming.push(trip);
+    if (last && last < today) past.push({ trip, index });
+    else upcoming.push({ trip, index });
   }
   const startTime = (trip: T) => parseLocalDate(trip.startDate ?? '')?.getTime();
+  // Same start day keeps the caller's order. useTrips passes newest first.
   upcoming.sort((a, b) => {
-    const ta = startTime(a);
-    const tb = startTime(b);
-    if (ta === undefined) return tb === undefined ? 0 : 1;
+    const ta = startTime(a.trip);
+    const tb = startTime(b.trip);
+    if (ta === undefined) return tb === undefined ? a.index - b.index : 1;
     if (tb === undefined) return -1;
-    return ta - tb;
+    if (ta !== tb) return ta - tb;
+    return a.index - b.index;
   });
-  past.sort((a, b) => (lastTripDay(b)?.getTime() ?? 0) - (lastTripDay(a)?.getTime() ?? 0));
-  return { upcoming, past };
+  past.sort((a, b) => {
+    const diff = (lastTripDay(b.trip)?.getTime() ?? 0) - (lastTripDay(a.trip)?.getTime() ?? 0);
+    return diff === 0 ? a.index - b.index : diff;
+  });
+  return { upcoming: upcoming.map((item) => item.trip), past: past.map((item) => item.trip) };
 }
