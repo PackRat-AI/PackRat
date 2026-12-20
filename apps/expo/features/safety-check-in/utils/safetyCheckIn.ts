@@ -38,12 +38,15 @@ export function defaultExpectedReturn({
   return fallback;
 }
 
-/** Start Trip shows from the trip's start day on, or any time for an undated trip. */
+/**
+ * Start Trip shows from the trip's start day through its last day, or any time for an undated
+ * trip. Once the last day has passed the trip can only be logged.
+ */
 export function canStartTrip({
   trip,
   now,
 }: {
-  trip: { status?: string | null; startDate?: string | null };
+  trip: { status?: string | null; startDate?: string | null; endDate?: string | null };
   now: Date;
 }): boolean {
   if ((trip.status ?? 'planned') !== 'planned') return false;
@@ -51,7 +54,10 @@ export function canStartTrip({
   if (!start) return true;
   const startDay = new Date(start);
   startDay.setHours(0, 0, 0, 0);
-  return startDay.getTime() <= now.getTime();
+  const dayAfterLast = new Date(tripDate(trip.endDate) ?? start);
+  dayAfterLast.setHours(0, 0, 0, 0);
+  dayAfterLast.setDate(dayAfterLast.getDate() + 1);
+  return startDay.getTime() <= now.getTime() && now.getTime() < dayAfterLast.getTime();
 }
 
 const IDENTIFYING_KINDS: readonly { keywords: readonly string[]; rank: number }[] = Object.freeze([
