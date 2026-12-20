@@ -2,12 +2,7 @@ appId: ${APP_ID}
 ---
 # Pack Edit & Share Flow: Tests BUG-5 — edit and share buttons non-functional
 # This test documents that edit/share buttons don't respond (GH issue #1948)
-- launchApp
-- waitForAnimationToEnd
-- extendedWaitUntil:
-    visible:
-      text: "Packs"
-    timeout: 30000
+- runFlow: ../helpers/launch-to-packs.yaml
 
 # Navigate to Packs tab
 - tapOn:
