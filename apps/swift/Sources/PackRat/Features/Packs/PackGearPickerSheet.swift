@@ -6,8 +6,24 @@ import SwiftUI
 /// as added; the rest can be ticked, and the button counts the selection.
 /// Retired gear is not offered. See docs/features/gear-inventory.md.
 struct PackGearPickerSheet: View {
-    let packId: String
+    /// Where the picked gear goes. A pack links each entry to its inventory
+    /// item and shows gear it already carries as added; a template just lists it.
+    enum Destination {
+        case pack(String)
+        case template(addGear: ([GearItem]) async -> (added: Int, failed: Int))
+    }
+
+    let destination: Destination
     let onAdded: (_ added: Int, _ failed: Int) -> Void
+
+    init(destination: Destination, onAdded: @escaping (_ added: Int, _ failed: Int) -> Void) {
+        self.destination = destination
+        self.onAdded = onAdded
+    }
+
+    init(packId: String, onAdded: @escaping (_ added: Int, _ failed: Int) -> Void) {
+        self.init(destination: .pack(packId), onAdded: onAdded)
+    }
 
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
@@ -17,7 +33,10 @@ struct PackGearPickerSheet: View {
     @State private var selected = Set<String>()
     @State private var isAdding = false
 
-    private var packItems: [PackItem] { appState.packsVM.pack(withId: packId)?.activeItems ?? [] }
+    private var packItems: [PackItem] {
+        guard case .pack(let packId) = destination else { return [] }
+        return appState.packsVM.pack(withId: packId)?.activeItems ?? []
+    }
 
     private var sections: [GearSection] {
         var q = query
@@ -145,10 +164,16 @@ struct PackGearPickerSheet: View {
         let gear = appState.gearVM.items.filter { selected.contains($0.id) }
         isAdding = true
         UserAction.start {
-            let result = await GearPacking.add(
-                gear, to: packId, packs: appState.packsVM, inventory: appState.gearVM, context: modelContext
-            )
-            onAdded(result.added.count, result.failed)
+            switch destination {
+            case .pack(let packId):
+                let result = await GearPacking.add(
+                    gear, to: packId, packs: appState.packsVM, inventory: appState.gearVM, context: modelContext
+                )
+                onAdded(result.added.count, result.failed)
+            case .template(let addGear):
+                let result = await addGear(gear)
+                onAdded(result.added, result.failed)
+            }
             dismiss()
         }
     }

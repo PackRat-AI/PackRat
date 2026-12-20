@@ -136,9 +136,24 @@ final class PackItemsScanViewModel {
 }
 
 struct PackItemsScanSheet: View {
-    let packId: String
-    let packsViewModel: PacksViewModel
+    /// Adds the chosen detections wherever the sheet was opened from (a pack or a template).
+    let addDetections: ([DetectedItemWithMatches]) async -> (added: Int, failed: Int)
     var onAdded: ((_ added: Int, _ failed: Int) -> Void)?
+
+    init(
+        addDetections: @escaping ([DetectedItemWithMatches]) async -> (added: Int, failed: Int),
+        onAdded: ((_ added: Int, _ failed: Int) -> Void)? = nil
+    ) {
+        self.addDetections = addDetections
+        self.onAdded = onAdded
+    }
+
+    init(packId: String, packsViewModel: PacksViewModel, onAdded: ((_ added: Int, _ failed: Int) -> Void)? = nil) {
+        self.init(
+            addDetections: { await packsViewModel.addDetectedItems($0, to: packId) },
+            onAdded: onAdded
+        )
+    }
 
     @Environment(\.dismiss) private var dismiss
     @Environment(AuthManager.self) private var authManager
@@ -401,7 +416,7 @@ struct PackItemsScanSheet: View {
         let selections = viewModel.resolvedSelection()
         guard !selections.isEmpty else { return }
         viewModel.isAdding = true
-        let result = await packsViewModel.addDetectedItems(selections, to: packId)
+        let result = await addDetections(selections)
         viewModel.isAdding = false
 
         if result.failed > 0 && result.added == 0 {

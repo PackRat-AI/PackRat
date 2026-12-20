@@ -84,6 +84,7 @@ export const CreatePackTemplateItemRequestSchema = z.object({
   worn: z.boolean().optional(),
   image: z.string().nullish(),
   notes: z.string().optional(),
+  catalogItemId: z.number().int().nullish(),
 });
 
 export const UpdatePackTemplateItemRequestSchema = z.object({

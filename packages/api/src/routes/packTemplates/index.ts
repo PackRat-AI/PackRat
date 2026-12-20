@@ -445,6 +445,7 @@ export const packTemplatesRoutes = new Elysia({ prefix: '/pack-templates' })
           worn: data.worn ?? false,
           image: data.image,
           notes: data.notes,
+          catalogItemId: data.catalogItemId ?? null,
           userId: user.userId,
         })
         .returning();

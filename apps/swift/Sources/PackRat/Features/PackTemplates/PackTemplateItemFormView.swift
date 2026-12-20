@@ -6,6 +6,8 @@ struct PackTemplateItemFormView: View {
     var existingItem: PackTemplateItem? = nil
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(AuthManager.self) private var authManager
+    @State private var photo: ItemPhotoDraft
     @State private var name: String
     @State private var weightText: String
     @State private var weightUnit: String
@@ -33,16 +35,22 @@ struct PackTemplateItemFormView: View {
         _consumable = State(initialValue: existingItem?.consumable ?? false)
         _worn = State(initialValue: existingItem?.worn ?? false)
         _notes = State(initialValue: existingItem?.notes ?? "")
+        _photo = State(initialValue: ItemPhotoDraft(savedPhoto: existingItem?.photoReference))
     }
 
     var body: some View {
         NavigationStack {
             Form {
+                ItemPhotoSection(draft: photo, name: $name, focus: $isInputFocused, identifierPrefix: "template_item")
+
                 Section("Item") {
+                    #if os(iOS)
                     TextField("Name", text: $name)
                         .focused($isInputFocused)
                         .submitLabel(.done)
                         .onSubmit { isInputFocused = false }
+                        .accessibilityIdentifier("template_item_name")
+                    #endif
                     TextField("Notes", text: $notes, prompt: Text("Notes"), axis: .vertical)
                         .lineLimit(2...3)
                         .formMultilineField()
@@ -81,11 +89,12 @@ struct PackTemplateItemFormView: View {
                 } footer: {
                     Text("Worn and consumable items are excluded from base weight totals.")
                 }
-                if let error {
+                if let error = error ?? photo.error {
                     InlineErrorView(message: error).listRowBackground(Color.clear)
                 }
             }
             .packRatFormStyle()
+            .itemPhotoSources(photo)
             .dismissesKeyboardOnScroll()
             .keyboardDoneButton(isFocused: $isInputFocused)
             .navigationTitle(isEditing ? "Edit Item" : "Add Item")
@@ -116,16 +125,21 @@ struct PackTemplateItemFormView: View {
         let catOpt = category.trimmingCharacters(in: .whitespaces).isEmpty ? nil : category.trimmingCharacters(in: .whitespaces)
         let notesOpt = notes.trimmingCharacters(in: .whitespaces).isEmpty ? nil : notes.trimmingCharacters(in: .whitespaces)
         do {
+            let photoEdit = try photo.resolveEdit()
+            let ownerId = authManager.currentUser?.id
             if let item = existingItem {
                 try await viewModel.updateItem(
                     inTemplate: templateId, itemId: item.id,
                     name: trimmedName, weight: weight, weightUnit: weightUnit,
-                    quantity: quantity, category: catOpt, consumable: consumable, worn: worn, notes: notesOpt
+                    quantity: quantity, category: catOpt, consumable: consumable, worn: worn, notes: notesOpt,
+                    image: photoEdit, ownerId: ownerId
                 )
             } else {
+                let image: String? = if case .set(let value) = photoEdit { value } else { nil }
                 _ = try await viewModel.addItem(
                     toTemplate: templateId, name: trimmedName, weight: weight, weightUnit: weightUnit,
-                    quantity: quantity, category: catOpt, consumable: consumable, worn: worn, notes: notesOpt
+                    quantity: quantity, category: catOpt, consumable: consumable, worn: worn, notes: notesOpt,
+                    image: image, ownerId: ownerId
                 )
             }
             dismiss()
