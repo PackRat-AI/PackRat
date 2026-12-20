@@ -34,10 +34,13 @@ function cacheRows<Local extends SyncedRow>(value: unknown): Record<string, Loca
  * back with `deleted: true` so Legend State removes them. A pending create
  * has no `createdAt` yet and stays.
  */
-export function tombstoneOmittedRows<Local extends SyncedRow, Remote extends SyncedRow>(
-  local: Record<string, Local> | null | undefined,
-  remote: readonly Remote[],
-): Array<Remote | (Local & { deleted: true })> {
+export function tombstoneOmittedRows<Local extends SyncedRow, Remote extends SyncedRow>({
+  local,
+  remote,
+}: {
+  local: Record<string, Local> | null | undefined;
+  remote: readonly Remote[];
+}): Array<Remote | (Local & { deleted: true })> {
   const remoteIds = new Set<string>();
   for (const row of remote) {
     if (row?.id) remoteIds.add(row.id);
@@ -58,10 +61,13 @@ export function tombstoneOmittedRows<Local extends SyncedRow, Remote extends Syn
  * before reading the cache, or the tombstones miss the rows that cache is
  * about to merge back in.
  */
-export async function reconcileFullList<Local extends SyncedRow, Remote extends SyncedRow>(
-  store: Observable<Record<string, Local>>,
-  remote: readonly Remote[],
-): Promise<Array<Remote | (Local & { deleted: true })>> {
+export async function reconcileFullList<Local extends SyncedRow, Remote extends SyncedRow>({
+  store,
+  remote,
+}: {
+  store: Observable<Record<string, Local>>;
+  remote: readonly Remote[];
+}): Promise<Array<Remote | (Local & { deleted: true })>> {
   await when(syncState(store).isPersistLoaded);
-  return tombstoneOmittedRows(cacheRows<Local>(store.peek()), remote);
+  return tombstoneOmittedRows({ local: cacheRows<Local>(store.peek()), remote });
 }

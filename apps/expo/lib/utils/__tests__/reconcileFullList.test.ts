@@ -68,7 +68,7 @@ async function reloadFromCache(remote: readonly Row[], delayMs: number) {
         ),
         name: `reconcile-${delayMs}-${remote.length}`,
       },
-      list: () => reconcileFullList(store, remote),
+      list: () => reconcileFullList({ store, remote }),
     }),
   );
   await when(syncState(store).isLoaded);
@@ -101,17 +101,17 @@ describe('reconcileFullList', () => {
     const blankStamp: Row = { id: 'trip-blank', name: 'Blank', createdAt: '', deleted: false };
     const noId: Row = { id: '', name: 'No id', deleted: false };
 
-    expect(tombstoneOmittedRows(undefined, [dated])).toEqual([dated]);
+    expect(tombstoneOmittedRows({ local: undefined, remote: [dated] })).toEqual([dated]);
     expect(
-      tombstoneOmittedRows(
-        {
+      tombstoneOmittedRows({
+        local: {
           [dated.id]: dated,
           [blankStamp.id]: blankStamp,
           [pendingCreate.id]: pendingCreate,
           '': noId,
         },
-        [noId],
-      ),
+        remote: [noId],
+      }),
     ).toEqual([noId, { ...dated, deleted: true }]);
   });
 });

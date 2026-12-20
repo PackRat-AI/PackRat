@@ -27,7 +27,7 @@ const listEntries = async () => {
   const { data, error } = await apiClient['trip-stats'].entries.get();
   if (error) throw new Error(`Failed to list trip stats entries: ${error.value}`);
   const remote = TripStatsEntrySchema.array().parse(data);
-  return reconcileFullList(tripStatsEntriesStore, remote);
+  return reconcileFullList({ store: tripStatsEntriesStore, remote });
 };
 
 const createEntry = async (entry: TripStatsEntry) => {

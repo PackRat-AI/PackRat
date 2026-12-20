@@ -15,7 +15,7 @@ const listPacks = async (): Promise<PackInStore[] | null> => {
   if (error) throw new Error(`Failed to list packs: ${error.value}`);
   // safe-cast: Zod parse validates the shape; PackInStore extends the Zod-inferred type with local store fields
   const remote = PackWithWeightsSchema.array().parse(data) as unknown as PackInStore[];
-  return reconcileFullList(packsStore, remote);
+  return reconcileFullList({ store: packsStore, remote });
 };
 
 const createPack = async (packData: PackInStore): Promise<PackInStore | null> => {

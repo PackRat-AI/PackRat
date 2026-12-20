@@ -20,7 +20,7 @@ const listAllPackItems = async (): Promise<PackItem[] | null> => {
     .parse(data)
     // safe-cast: Zod parse validates the shape; PackItem extends the Zod-inferred type
     .flatMap((pack) => pack.items ?? []) as unknown as PackItem[];
-  return reconcileFullList(packItemsStore, remote);
+  return reconcileFullList({ store: packItemsStore, remote });
 };
 
 const createPackItem = async ({ packId, ...data }: PackItem): Promise<PackItem | null> => {

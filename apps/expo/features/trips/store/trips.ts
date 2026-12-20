@@ -15,7 +15,7 @@ const listTrips = async () => {
   const { data, error } = await apiClient.trips.get({ query: { includePublic: 0 } });
   if (error) throw new Error(`Failed to list trips: ${error.value}`);
   const remote = TripSchema.array().parse(data);
-  return reconcileFullList(tripsStore, remote);
+  return reconcileFullList({ store: tripsStore, remote });
 };
 
 const createTrip = async (tripData: TripInStore) => {

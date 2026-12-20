@@ -16,7 +16,7 @@ const listPackTemplates = async (): Promise<PackTemplateInStore[] | null> => {
   const parsed = PackTemplateWithItemsSchema.array().parse(data);
   // safe-cast: Zod parse validates the shape; PackTemplateInStore extends the Zod-inferred type
   const remote = parsed as unknown as PackTemplateInStore[];
-  return reconcileFullList(packTemplatesStore, remote);
+  return reconcileFullList({ store: packTemplatesStore, remote });
 };
 
 const createPackTemplate = async (
