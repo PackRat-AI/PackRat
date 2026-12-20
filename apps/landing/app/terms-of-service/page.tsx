@@ -24,7 +24,7 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Terms of Service | PackRat',
+  title: 'Terms of Service',
   description:
     'The terms that govern your use of PackRat, including outdoor adventure planning features and MCP connector access.',
   // TEMPLATE pending legal review (see file header) — keep out of search

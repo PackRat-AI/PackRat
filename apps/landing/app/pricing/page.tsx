@@ -3,7 +3,7 @@ import { Check } from 'lucide-react';
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Pricing | PackRat',
+  title: 'Pricing',
   description: 'PackRat is 100% free — no subscriptions, no hidden fees, no ads.',
 };
 

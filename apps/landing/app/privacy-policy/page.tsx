@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Privacy Policy | PackRat',
+  title: 'Privacy Policy',
   description: 'Our privacy policy explains how we collect, use, and protect your information.',
 };
 

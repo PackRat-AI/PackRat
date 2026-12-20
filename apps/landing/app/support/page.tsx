@@ -2,7 +2,7 @@ import { siteConfig } from 'landing-app/config/site';
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Support | PackRat',
+  title: 'Support',
   description:
     'Get help with PackRat — the mobile app, your account, and the Claude and ChatGPT connectors.',
 };
