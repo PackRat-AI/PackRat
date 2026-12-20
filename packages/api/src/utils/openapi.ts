@@ -82,8 +82,8 @@ export const packratOpenApi = new Elysia({ name: 'packrat-openapi' })
             'PackRat is a comprehensive outdoor adventure planning platform that helps users organize and manage their packing lists for trips.',
           contact: {
             name: 'PackRat Support',
-            email: 'support@packrat.app',
-            url: 'https://packrat.app',
+            email: 'support@packratai.com',
+            url: 'https://packratai.com',
           },
           license: {
             name: 'MIT',
@@ -91,8 +91,8 @@ export const packratOpenApi = new Elysia({ name: 'packrat-openapi' })
           },
         },
         servers: [
-          { url: 'https://api.packrat.app', description: 'Production server' },
-          { url: 'https://staging-api.packrat.app', description: 'Staging server' },
+          { url: 'https://api.packratai.com', description: 'Production server' },
+          { url: 'https://api-dev.packratai.com', description: 'Staging server' },
           { url: 'http://localhost:8787', description: 'Local development server' },
         ],
         components: {
