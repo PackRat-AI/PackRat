@@ -1,7 +1,8 @@
-import type { CatalogItemSchema } from '@packrat/schemas/catalog';
+import type { CatalogItemOffer, CatalogItemSchema } from '@packrat/schemas/catalog';
 import type { z } from 'zod';
 import type { PackItemInput } from '../packs/input';
 
+export type { CatalogItemOffer };
 export type CatalogItem = z.infer<typeof CatalogItemSchema>;
 
 export type CatalogItemWithQuantity = CatalogItem & { quantity?: number };
