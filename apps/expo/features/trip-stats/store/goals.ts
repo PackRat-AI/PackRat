@@ -5,6 +5,7 @@ import { type TripGoal, TripGoalSchema } from '@packrat/schemas/tripStats';
 import { canSync } from 'expo-app/features/auth/store';
 import { apiClient } from 'expo-app/lib/api/packrat';
 import { persistPlugin } from 'expo-app/lib/persist-plugin';
+import { reconcileFullList } from 'expo-app/lib/utils/reconcileFullList';
 
 export const tripGoalsStore = observable<Record<string, TripGoal>>({});
 
@@ -27,7 +28,8 @@ function goalBody(goal: TripGoal) {
 const listGoals = async () => {
   const { data, error } = await apiClient['trip-stats'].goals.get();
   if (error) throw new Error(`Failed to list trip goals: ${error.value}`);
-  return TripGoalSchema.array().parse(data);
+  const remote = TripGoalSchema.array().parse(data);
+  return reconcileFullList(tripGoalsStore, remote);
 };
 
 const createGoal = async (goal: TripGoal) => {

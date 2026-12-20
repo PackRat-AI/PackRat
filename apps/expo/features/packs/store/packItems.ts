@@ -7,18 +7,20 @@ import { canSync } from 'expo-app/features/auth/store';
 import { apiClient } from 'expo-app/lib/api/packrat';
 import { persistPlugin } from 'expo-app/lib/persist-plugin';
 import ImageCacheManager from 'expo-app/lib/utils/ImageCacheManager';
+import { reconcileFullList } from 'expo-app/lib/utils/reconcileFullList';
 import type { PackItem } from '../types';
 import { uploadImage } from '../utils';
+
+export const packItemsStore = observable<Record<string, PackItem>>({});
 
 const listAllPackItems = async (): Promise<PackItem[] | null> => {
   const { data, error } = await apiClient.packs.get({ query: { includePublic: 0 } });
   if (error) throw new Error(`Failed to list packitems: ${error.value}`);
-  return (
-    PackWithWeightsSchema.array()
-      .parse(data)
-      // safe-cast: Zod parse validates the shape; PackItem extends the Zod-inferred type
-      .flatMap((pack) => pack.items ?? []) as unknown as PackItem[]
-  );
+  const remote = PackWithWeightsSchema.array()
+    .parse(data)
+    // safe-cast: Zod parse validates the shape; PackItem extends the Zod-inferred type
+    .flatMap((pack) => pack.items ?? []) as unknown as PackItem[];
+  return reconcileFullList(packItemsStore, remote);
 };
 
 const createPackItem = async ({ packId, ...data }: PackItem): Promise<PackItem | null> => {
@@ -48,8 +50,6 @@ const updatePackItem = async ({ id, ...data }: PackItem): Promise<PackItem | nul
   // safe-cast: Zod parse validates the shape; PackItem extends the Zod-inferred type
   return PackItemSchema.parse(result) as unknown as PackItem;
 };
-
-export const packItemsStore = observable<Record<string, PackItem>>({});
 
 syncObservable(
   packItemsStore,

@@ -5,13 +5,18 @@ import { PackTemplateSchema, PackTemplateWithItemsSchema } from '@packrat/schema
 import { canSync } from 'expo-app/features/auth/store';
 import { apiClient } from 'expo-app/lib/api/packrat';
 import { persistPlugin } from 'expo-app/lib/persist-plugin';
+import { reconcileFullList } from 'expo-app/lib/utils/reconcileFullList';
 import type { PackTemplate, PackTemplateInStore } from '../types';
+
+export const packTemplatesStore = observable<Record<string, PackTemplateInStore>>({});
 
 const listPackTemplates = async (): Promise<PackTemplateInStore[] | null> => {
   const { data, error } = await apiClient['pack-templates'].get();
   if (error) throw new Error(`Failed to list pack templates: ${error.value}`);
+  const parsed = PackTemplateWithItemsSchema.array().parse(data);
   // safe-cast: Zod parse validates the shape; PackTemplateInStore extends the Zod-inferred type
-  return PackTemplateWithItemsSchema.array().parse(data) as unknown as PackTemplateInStore[];
+  const remote = parsed as unknown as PackTemplateInStore[];
+  return reconcileFullList(packTemplatesStore, remote);
 };
 
 const createPackTemplate = async (
@@ -58,8 +63,6 @@ const updatePackTemplate = async ({
   // safe-cast: Zod parse validates the shape; PackTemplateInStore extends the Zod-inferred type
   return PackTemplateSchema.parse(result) as unknown as PackTemplateInStore;
 };
-
-export const packTemplatesStore = observable<Record<string, PackTemplateInStore>>({});
 
 syncObservable(
   packTemplatesStore,

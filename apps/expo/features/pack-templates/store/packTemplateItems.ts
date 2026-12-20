@@ -8,17 +8,19 @@ import {
 import { canSync } from 'expo-app/features/auth/store';
 import { apiClient } from 'expo-app/lib/api/packrat';
 import { persistPlugin } from 'expo-app/lib/persist-plugin';
+import { reconcileFullList } from 'expo-app/lib/utils/reconcileFullList';
 import type { PackTemplateItem } from '../types';
+
+export const packTemplateItemsStore = observable<Record<string, PackTemplateItem>>({});
 
 const listAllPackTemplateItems = async (): Promise<PackTemplateItem[]> => {
   const { data, error } = await apiClient['pack-templates'].get();
   if (error) throw new Error(`Failed to list PackTemplateItems: ${error.value}`);
-  return (
-    PackTemplateWithItemsSchema.array()
-      .parse(data)
-      // safe-cast: Zod parse validates the shape; PackTemplateItem extends the Zod-inferred type
-      .flatMap((template) => template.items) as unknown as PackTemplateItem[]
-  );
+  const remote = PackTemplateWithItemsSchema.array()
+    .parse(data)
+    // safe-cast: Zod parse validates the shape; PackTemplateItem extends the Zod-inferred type
+    .flatMap((template) => template.items) as unknown as PackTemplateItem[];
+  return reconcileFullList(packTemplateItemsStore, remote);
 };
 
 const createPackTemplateItem = async (item: PackTemplateItem): Promise<PackTemplateItem> => {
@@ -70,10 +72,6 @@ const updatePackTemplateItem = async ({
   return PackTemplateItemSchema.parse(result) as unknown as PackTemplateItem;
 };
 
-// Local observable store
-export const packTemplateItemsStore = observable<Record<string, PackTemplateItem>>({});
-
-// Synchronize observable store with server
 syncObservable(
   packTemplateItemsStore,
   syncedCrud({

@@ -5,13 +5,17 @@ import { PackWithWeightsSchema } from '@packrat/schemas/packs';
 import { canSync } from 'expo-app/features/auth/store';
 import { apiClient } from 'expo-app/lib/api/packrat';
 import { persistPlugin } from 'expo-app/lib/persist-plugin';
+import { reconcileFullList } from 'expo-app/lib/utils/reconcileFullList';
 import type { PackInStore } from '../types';
+
+export const packsStore = observable<Record<string, PackInStore>>({});
 
 const listPacks = async (): Promise<PackInStore[] | null> => {
   const { data, error } = await apiClient.packs.get({ query: { includePublic: 0 } });
   if (error) throw new Error(`Failed to list packs: ${error.value}`);
   // safe-cast: Zod parse validates the shape; PackInStore extends the Zod-inferred type with local store fields
-  return PackWithWeightsSchema.array().parse(data) as unknown as PackInStore[];
+  const remote = PackWithWeightsSchema.array().parse(data) as unknown as PackInStore[];
+  return reconcileFullList(packsStore, remote);
 };
 
 const createPack = async (packData: PackInStore): Promise<PackInStore | null> => {
@@ -46,8 +50,6 @@ const updatePack = async ({ id, ...data }: Partial<PackInStore>): Promise<PackIn
   // safe-cast: Zod parse validates the shape; PackInStore extends the Zod-inferred type with local store fields
   return PackWithWeightsSchema.parse(result) as unknown as PackInStore;
 };
-
-export const packsStore = observable<Record<string, PackInStore>>({});
 
 syncObservable(
   packsStore,
