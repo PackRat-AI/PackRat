@@ -41,13 +41,17 @@ struct ChatRequest: Encodable {
     let contextType: String?
     let packId: String?
     let itemId: String?
+    /// Read by the API into the system prompt ("The current location of the
+    /// user is: …"). Omitted from the JSON when the user has no location set.
+    let location: String?
 
-    init(messages: [ChatMessage], context: ChatContext = .general) {
+    init(messages: [ChatMessage], context: ChatContext = .general, location: ChatLocation? = nil) {
         self.messages = messages.map { ChatUIMessage(from: $0) }
         self.date = ISO8601DateFormatter().string(from: Date())
         self.contextType = context.contextType
         self.packId = context.packId
         self.itemId = context.itemId
+        self.location = location?.promptDescription
     }
 }
 
