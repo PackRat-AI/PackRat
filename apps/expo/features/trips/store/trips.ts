@@ -5,7 +5,7 @@ import { TripSchema } from '@packrat/schemas/trips';
 import { canSync } from 'expo-app/features/auth/store';
 import { apiClient } from 'expo-app/lib/api/packrat';
 import { persistPlugin } from 'expo-app/lib/persist-plugin';
-import { reconcileFullList } from 'expo-app/lib/utils/reconcileFullList';
+import { reconcileFullList, withLocalAck } from 'expo-app/lib/utils/reconcileFullList';
 import type { TripInStore } from '../types';
 import { restoreTripDateStrings } from '../utils/tripStoreDates';
 
@@ -42,7 +42,7 @@ const createTrip = async (tripData: TripInStore) => {
     localUpdatedAt: tripData.localUpdatedAt ?? new Date().toISOString(),
   });
   if (error) throw new Error(`Failed to create trip: ${error.value}`);
-  return TripSchema.parse(data);
+  return withLocalAck(TripSchema.parse(data));
 };
 
 const updateTrip = async ({ id, ...data }: Partial<TripInStore>) => {

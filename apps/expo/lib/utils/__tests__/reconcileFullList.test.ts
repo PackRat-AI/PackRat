@@ -127,6 +127,44 @@ describe('reconcileFullList', () => {
     ).toEqual([]);
   });
 
+  it('keeps a trip when this list started before the create response landed', () => {
+    const created = {
+      id: 'trip-ack',
+      name: 'Ack',
+      createdAt: '2026-12-20T20:55:20.000Z',
+      localCreatedAt: '2026-12-20T20:55:19.000Z',
+      localAcknowledgedAt: '2026-12-20T20:55:40.000Z',
+      deleted: false,
+    };
+    const listedAt = new Date('2026-12-20T20:55:30.000Z').getTime();
+    expect(
+      tombstoneOmittedRows({
+        local: { [created.id]: created },
+        remote: [],
+        listedAt,
+      }),
+    ).toEqual([]);
+  });
+
+  it('tombstones a trip once a list starts after the create response', () => {
+    const created = {
+      id: 'trip-acked-earlier',
+      name: 'Earlier',
+      createdAt: '2026-12-20T20:55:20.000Z',
+      localCreatedAt: '2026-12-20T20:55:19.000Z',
+      localAcknowledgedAt: '2026-12-20T20:55:25.000Z',
+      deleted: false,
+    };
+    const listedAt = new Date('2026-12-20T20:55:30.000Z').getTime();
+    expect(
+      tombstoneOmittedRows({
+        local: { [created.id]: created },
+        remote: [],
+        listedAt,
+      }),
+    ).toEqual([{ ...created, deleted: true }]);
+  });
+
   it('still tombstones an acknowledged row whose stamps are before this list', () => {
     const listedAt = new Date('2026-12-20T20:55:30.000Z').getTime();
     const dated: Row = {

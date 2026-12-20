@@ -31,8 +31,19 @@ function bornAt(row: SyncedRow): number | undefined {
 }
 
 /**
- * `listedAt` is captured before the request. A row born at or after that
- * instant was acknowledged while the request was already in flight, so a
+ * When the create response was applied, on the client clock. That is later
+ * than the server `createdAt`, which is assigned before the commit is visible
+ * to the list query that was already in flight.
+ */
+function acknowledgedAt(row: SyncedRow): number | undefined {
+  const acked = stampTime(toRecord(row).localAcknowledgedAt);
+  if (acked !== undefined) return acked;
+  return bornAt(row);
+}
+
+/**
+ * `listedAt` is captured before the request. A row acknowledged at or after
+ * that instant was committed while this request was already in flight, so a
  * payload that omits it did not see a delete.
  */
 function bornDuringList({
@@ -43,8 +54,13 @@ function bornDuringList({
   listedAt: number | undefined;
 }): boolean {
   if (listedAt === undefined) return false;
-  const born = bornAt(row);
+  const born = acknowledgedAt(row);
   return born !== undefined && born >= listedAt;
+}
+
+/** Stamp a create response so a list that started earlier does not drop the row. */
+export function withLocalAck<T extends object>(row: T): T & { localAcknowledgedAt: string } {
+  return { ...row, localAcknowledgedAt: new Date().toISOString() };
 }
 
 function isLocalRow<Local extends SyncedRow>(value: unknown): value is Local {
@@ -69,7 +85,7 @@ function cacheRows<Local extends SyncedRow>(value: unknown): Record<string, Loca
  * Rows the server omitted, and has already acknowledged (`createdAt`), come
  * back with `deleted: true` so Legend State removes them. A pending create
  * has no `createdAt` yet and stays. Pass `listedAt` from before the request
- * so a create that landed during that request is not treated as a delete.
+ * so a create whose response landed during that request is not treated as a delete.
  */
 export function tombstoneOmittedRows<Local extends SyncedRow, Remote extends SyncedRow>({
   local,
