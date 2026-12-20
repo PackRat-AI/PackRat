@@ -45,7 +45,8 @@
     "test": "vitest run",
     "test:unit": "vitest run --config vitest.unit.config.ts",
     "test:unit:coverage": "vitest run --config vitest.unit.config.ts --coverage",
-    "validate:cloudflare-env": "bun scripts/validate-cloudflare-api-env.ts"
+    "validate:cloudflare-env": "bun scripts/validate-cloudflare-api-env.ts",
+    "verify:deployed": "bun run scripts/verify-deployed-api.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.129",
