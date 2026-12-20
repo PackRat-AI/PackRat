@@ -12,6 +12,8 @@ appId: ${APP_ID}
 #    dialog can cover both, so dismiss one before each attempt.
 # 2. Give the flag fetch a short window to switch the screen to the intro.
 # 3. Tap Skip if the intro is showing.
+# 4. Wait for the auth entry screen, again dismissing any ANR dialog between
+#    attempts, so callers can tap sign-in-email-button straight away.
 - retry:
     maxRetries: 3
     commands:
@@ -34,3 +36,11 @@ appId: ${APP_ID}
       - tapOn:
           id: "intro:skip"
       - waitForAnimationToEnd
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow: dismiss-anr.yaml
+      - extendedWaitUntil:
+          visible:
+            id: "sign-in-email-button"
+          timeout: 10000
