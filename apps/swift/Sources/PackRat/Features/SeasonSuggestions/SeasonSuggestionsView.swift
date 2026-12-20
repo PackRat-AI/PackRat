@@ -88,6 +88,12 @@ final class SeasonSuggestionsViewModel {
 /// screen, and Apple's guidance keeps navigation out of sheets.
 struct SeasonSuggestionsView: View {
     @State private var viewModel = SeasonSuggestionsViewModel()
+    @State private var destinationQuery = ""
+    @State private var completer = DestinationCompleter()
+    @State private var locator = CurrentPlaceLocator()
+    @State private var isLocating = false
+    @State private var showingLocationDenied = false
+    @State private var showingLocationUnavailable = false
     @Environment(AuthManager.self) private var authManager
 
     var body: some View {
@@ -126,22 +132,16 @@ struct SeasonSuggestionsView: View {
         }
     }
 
+    /// The destination search: the user's current location first, then place
+    /// matches as they type. Return searches for exactly what was typed.
     private var locationForm: some View {
-        Form {
+        List {
             Section {
-                TextField(
-                    "Destination",
-                    text: $viewModel.location,
-                    prompt: Text("e.g. Yosemite, Pacific Crest Trail…")
-                )
-                    .formMultilineField()
-                    .submitLabel(.go)
-                    .onSubmit { UserAction.start { await viewModel.load() } }
-                    .accessibilityIdentifier("season_suggestions_location")
-            } header: {
-                Text("Destination")
+                currentLocationRow
             } footer: {
-                Text("Enter a trail, park, city, or region to get season-aware packing guidance.")
+                if destinationQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Text("Search for a trail, park, city or region.")
+                }
             }
 
             if let error = viewModel.error {
@@ -150,22 +150,98 @@ struct SeasonSuggestionsView: View {
                 }
             }
 
-            Section {
-                Button {
-                    UserAction.start { await viewModel.load() }
-                } label: {
-                    Label("Get Suggestions", systemImage: "sparkles")
+            if !completer.results.isEmpty {
+                Section {
+                    ForEach(Array(completer.results.enumerated()), id: \.element.id) { index, place in
+                        Button {
+                            choose(place.destination)
+                        } label: {
+                            DestinationRow(
+                                title: place.title,
+                                subtitle: place.subtitle,
+                                systemImage: "mappin.circle.fill"
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("season_suggestions_place_\(index)")
+                    }
                 }
-                .accessibilityIdentifier("season_suggestions_submit")
-                .disabled(viewModel.location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || viewModel.isLoading)
+            } else if completer.isSearching {
+                Section {
+                    HStack { Spacer(); ProgressView().inlineSpinnerSize(); Spacer() }
+                }
             }
         }
-        .packRatFormStyle()
         #if os(iOS)
         .listStyle(.insetGrouped)
+        .searchable(
+            text: $destinationQuery,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: "Where are you going?"
+        )
+        .onSubmit(of: .search) { choose(destinationQuery) }
         #else
-        .readableWidth(760)
+        .macReadableList()
+        .sheetSearchField(text: $destinationQuery, prompt: "Where are you going?", onSubmit: {
+            choose(destinationQuery)
+        })
         #endif
+        .onChange(of: destinationQuery) { _, query in completer.update(query) }
+        .accessibilityIdentifier("season_suggestions_search")
+        .alert("Location Is Off", isPresented: $showingLocationDenied) {
+            Button("Open Settings") { PermissionSettings.open() }
+            Button("Not Now", role: .cancel) {}
+        } message: {
+            Text("Turn on location for PackRat in Settings to get suggestions for where you are.")
+        }
+        .alert("Can\u{2019}t Find Your Location", isPresented: $showingLocationUnavailable) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Search for a place instead.")
+        }
+    }
+
+    private var currentLocationRow: some View {
+        Button {
+            useCurrentLocation()
+        } label: {
+            HStack {
+                DestinationRow(
+                    title: "Current Location",
+                    subtitle: isLocating ? "Finding your location\u{2026}" : nil,
+                    systemImage: "location.circle.fill"
+                )
+                if isLocating {
+                    ProgressView().inlineSpinnerSize()
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(isLocating)
+        .accessibilityIdentifier("season_suggestions_current_location")
+    }
+
+    private func choose(_ destination: String) {
+        let trimmed = destination.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        viewModel.location = trimmed
+        UserAction.start { await viewModel.load() }
+    }
+
+    private func useCurrentLocation() {
+        isLocating = true
+        Task {
+            defer { isLocating = false }
+            do {
+                choose(try await locator.currentPlaceName())
+            } catch CurrentPlaceLocator.Failure.denied {
+                showingLocationDenied = true
+            } catch is CancellationError {
+                return
+            } catch {
+                showingLocationUnavailable = true
+            }
+        }
     }
 
     private var suggestionsTitle: String {
@@ -204,6 +280,40 @@ struct SeasonSuggestionsView: View {
         #else
         .macReadableList()
         #endif
+    }
+}
+
+// MARK: - Destination row
+
+/// One row of the destination search: a place, or the user's current location.
+private struct DestinationRow: View {
+    let title: String
+    let subtitle: String?
+    let systemImage: String
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: systemImage)
+                .font(.title2)
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, Color.accentColor)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        // Plain buttons only hit-test their glyphs; make the whole row tappable.
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
