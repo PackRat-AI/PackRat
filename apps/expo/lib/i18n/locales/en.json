@@ -1403,6 +1403,8 @@
     "shareMessage": "{{name}} on PackRat",
     "moreActions": "More actions",
     "whereToBuy": "Where to buy",
+    "availableFromStores": "Available from {{count}} stores",
+    "availableFromStoresFromPrice": "Available from {{count}} stores, from {{price}}",
     "sellerFallback": "Retailer",
     "visitSite": "Visit Site",
     "description": "Description",

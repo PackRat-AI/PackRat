@@ -13,6 +13,10 @@ import { useWeightUnit } from 'expo-app/features/auth/hooks/useWeightUnit';
 import { ItemLinks } from 'expo-app/features/catalog/components/ItemLinks';
 import { ItemReviews } from 'expo-app/features/catalog/components/ItemReviews';
 import { SimilarItems } from 'expo-app/features/catalog/components/SimilarItems';
+import {
+  formatOfferSubtitle,
+  summarizeCatalogOffers,
+} from 'expo-app/features/catalog/utils/offers';
 import { newGearId, useGearItems, useGearMutations } from 'expo-app/features/gear/hooks/useGear';
 import { formatPrice } from 'expo-app/features/gear/lib/format';
 import { findGearForCatalogItem } from 'expo-app/features/gear/utils/gearInventory';
@@ -518,26 +522,58 @@ export function CatalogItemDetailScreen() {
           ) : null}
 
           {/* Where to buy */}
-          {item.productUrl ? (
-            <View className="mb-4 gap-1">
-              <Text variant="callout" className="font-medium" accessibilityRole="header">
-                {t('catalog.whereToBuy')}
-              </Text>
-              <StatsRow
-                inset={false}
-                icon="storefront-outline"
-                title={item.seller || item.brand || t('catalog.sellerFallback')}
-                subtitle={
-                  item.price != null
-                    ? formatPrice({ value: item.price, currencyCode: item.currency })
-                    : undefined
-                }
-                trailing={<Icon name="open-in-new" size={20} color={colors.grey} />}
-                onPress={() => void Linking.openURL(item.productUrl)}
-                testID={testIds.catalog.viewRetailerBtn}
-              />
-            </View>
-          ) : null}
+          {(() => {
+            const offerSummary = summarizeCatalogOffers({
+              item,
+              fallbackSeller: t('catalog.sellerFallback'),
+            });
+            if (offerSummary.listings.length === 0) return null;
+            const availabilityLabels = {
+              in_stock: t('catalog.inStock'),
+              out_of_stock: t('catalog.outOfStock'),
+              preorder: t('catalog.preorder'),
+            };
+            const summaryLabel =
+              offerSummary.storeCount > 1
+                ? offerSummary.lowestPrice
+                  ? t('catalog.availableFromStoresFromPrice', {
+                      count: offerSummary.storeCount,
+                      price: formatPrice({
+                        value: offerSummary.lowestPrice.value,
+                        currencyCode: offerSummary.lowestPrice.currency,
+                      }),
+                    })
+                  : t('catalog.availableFromStores', { count: offerSummary.storeCount })
+                : null;
+            return (
+              <View className="mb-4 gap-1.5">
+                <Text variant="callout" className="font-medium" accessibilityRole="header">
+                  {t('catalog.whereToBuy')}
+                </Text>
+                {summaryLabel ? (
+                  <Text variant="footnote" className="text-muted-foreground">
+                    {summaryLabel}
+                  </Text>
+                ) : null}
+                {offerSummary.listings.map((listing, index) => (
+                  <StatsRow
+                    key={listing.id}
+                    inset={false}
+                    icon="storefront-outline"
+                    title={listing.storeName}
+                    subtitle={formatOfferSubtitle({
+                      listing,
+                      formatPrice,
+                      availabilityLabels,
+                    })}
+                    trailing={<Icon name="open-in-new" size={20} color={colors.grey} />}
+                    onPress={() => void Linking.openURL(listing.productUrl)}
+                    testID={index === 0 ? testIds.catalog.viewRetailerBtn : undefined}
+                  />
+                ))}
+              </View>
+            );
+          })()}
 
           {description ? (
             <View className="mb-4 gap-2">

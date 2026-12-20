@@ -38,7 +38,7 @@ appId: ${APP_ID}
       - runFlow:
           when:
             visible:
-              text: "isn't responding"
+              text: ".*isn't responding"
           commands:
             - tapOn:
                 text: "Wait"
@@ -147,11 +147,13 @@ appId: ${APP_ID}
             - runFlow:
                 when:
                   visible:
-                    text: "isn't responding"
+                    text: ".*isn't responding"
                 commands:
                   - tapOn:
                       text: "Wait"
                   - waitForAnimationToEnd
+      # Skip the first-launch intro carousel when the enableIntroScreens flag is on.
+      - runFlow: ../helpers/dismiss-intro.yaml
       - extendedWaitUntil:
           visible:
             id: "sign-in-email-button"
@@ -261,6 +263,7 @@ appId: ${APP_ID}
 # This assertion covers both flows: just signed-in AND already-authenticated (session
 # survived clearState because Keychain is not wiped by Maestro's clearState on iOS).
 - waitForAnimationToEnd
+- runFlow: ../helpers/dismiss-anr.yaml
 - extendedWaitUntil:
     visible:
       text: "Packs"
