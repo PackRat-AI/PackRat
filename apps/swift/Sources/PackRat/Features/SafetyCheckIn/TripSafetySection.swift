@@ -24,11 +24,16 @@ struct TripSafetySection: View {
         trip.packId.flatMap { id in appState.packsVM.packs.first { $0.id == id } }
     }
 
-    /// Start Trip shows from the start date on, or any time for an undated trip.
+    /// Start Trip shows from the start date through the last day, or any time
+    /// for an undated trip. Once the last day has passed the trip can only be
+    /// logged.
     private var canStart: Bool {
         guard trip.lifecycle == .planned else { return false }
         guard let start = trip.startDate?.toDate() else { return true }
-        return Calendar.current.startOfDay(for: start) <= Date()
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        let end = trip.endDate?.toDate() ?? start
+        return calendar.startOfDay(for: start) <= today && today <= calendar.startOfDay(for: end)
     }
 
     var body: some View {
