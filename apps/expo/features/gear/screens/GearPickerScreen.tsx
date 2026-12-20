@@ -3,8 +3,10 @@ import type { GearItem } from '@packrat/schemas/gear';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
+import * as Burnt from 'burnt';
 import { FilterChipRow } from 'expo-app/components/FilterChipRow';
 import { Icon } from 'expo-app/components/Icon';
+import { useAddGearToPackTemplate } from 'expo-app/features/pack-templates/hooks/useAddGearToPackTemplate';
 import { packItemsStore } from 'expo-app/features/packs/store';
 import { FullScreenDialogHeader } from 'expo-app/features/trip-stats/components/DialogParts';
 import { SearchField } from 'expo-app/features/trip-stats/components/StatsParts';
@@ -28,17 +30,22 @@ import {
 import { MessageState } from './GearInventoryScreen';
 
 /**
- * Full-screen dialog to tick gear from the inventory into a pack. Gear already in the pack shows
- * as added and cannot be picked again; retired gear is not offered.
+ * Full-screen dialog to tick gear from the inventory into a pack or a template. In a pack, gear
+ * already there shows as added and cannot be picked again; a template just lists the gear.
+ * Retired gear is not offered.
  */
 export function GearPickerScreen() {
-  const { packId } = useLocalSearchParams<{ packId: string }>();
+  const { packId, packTemplateId } = useLocalSearchParams<{
+    packId?: string;
+    packTemplateId?: string;
+  }>();
   const { t } = useTranslation();
   const router = useRouter();
   const { colors } = useColorScheme();
   const insets = useSafeAreaInsets();
   const { data: gear, isLoading } = useGearItems();
   const { addGearToPack } = useAddGearToPack();
+  const addGearToPackTemplate = useAddGearToPackTemplate();
   const packItems = use$(() => Object.values(packItemsStore.get()));
 
   const [query, setQuery] = useState('');
@@ -67,9 +74,21 @@ export function GearPickerScreen() {
       return next;
     });
 
-  const confirm = () => {
-    if (!packId || selected.size === 0) return;
-    addGearToPack({ gear: active.filter((item) => selected.has(item.id)), packId });
+  const [isAdding, setIsAdding] = useState(false);
+
+  const confirm = async () => {
+    if (selected.size === 0 || isAdding) return;
+    const picked = active.filter((item) => selected.has(item.id));
+    if (packId) {
+      addGearToPack({ gear: picked, packId });
+    } else if (packTemplateId) {
+      setIsAdding(true);
+      const count = await addGearToPackTemplate({ gear: picked, packTemplateId });
+      const itemWord = count === 1 ? t('packTemplates.item') : t('packTemplates.items');
+      Burnt.toast({ title: t('packTemplates.addedItems', { count, itemWord }), preset: 'done' });
+    } else {
+      return;
+    }
     router.back();
   };
 
@@ -167,7 +186,7 @@ export function GearPickerScreen() {
             <Button
               variant="filled"
               onPress={confirm}
-              disabled={count === 0}
+              disabled={count === 0 || isAdding}
               testID={testIds.gear.pickerConfirm}
             >
               <Text>

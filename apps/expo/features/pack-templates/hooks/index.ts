@@ -1,3 +1,4 @@
+export * from './useAddGearToPackTemplate';
 export * from './useApplyPackTemplate';
 export * from './useBulkAddCatalogItems';
 export * from './useCreatePackTemplate';

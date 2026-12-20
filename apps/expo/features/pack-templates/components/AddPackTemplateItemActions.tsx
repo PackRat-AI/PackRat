@@ -11,9 +11,11 @@ import { CatalogBrowserModal } from 'expo-app/features/catalog/components';
 import { useRecentlyUsedCatalogItems } from 'expo-app/features/catalog/hooks/useRecentlyUsedCatalogItems';
 import type { CatalogItem } from 'expo-app/features/catalog/types';
 import { useImagePicker } from 'expo-app/features/packs';
+import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { handlePermissionDenied } from 'expo-app/lib/permissions/permissionDeniedAlert';
+import { testIds } from 'expo-app/lib/testIds';
 import { router } from 'expo-router';
 import React from 'react';
 import { TouchableOpacity, View } from 'react-native';
@@ -32,9 +34,24 @@ export default React.forwardRef<BottomSheetModal, AddPackTemplateItemActionsProp
     const { colors } = useColorScheme();
     const { t } = useTranslation();
     const insets = useSafeAreaInsets();
+    const gearEnabled = useFeatureFlag('enableGearInventory');
 
     const { addItemsToPackTemplate } = useBulkAddCatalogItems();
     const { trackRecentlyUsed } = useRecentlyUsedCatalogItems();
+
+    const handleAddFromGear = () => {
+      ref && !isFunction(ref) && ref.current?.close();
+      if (!isAuthed.peek()) {
+        return router.push({
+          pathname: '/auth',
+          params: {
+            redirectTo: `/pack-templates/${packTemplateId}`,
+            showSignInCopy: 'true',
+          },
+        });
+      }
+      router.push({ pathname: '/gear-inventory/pick', params: { packTemplateId } });
+    };
 
     const handleAddFromCatalog = () => {
       if (!isAuthed.peek()) {
@@ -142,6 +159,21 @@ export default React.forwardRef<BottomSheetModal, AddPackTemplateItemActionsProp
         >
           <SheetView className="flex-1 px-4" style={{ flex: 1 }}>
             <View className="gap-2 mb-4">
+              {gearEnabled ? (
+                <TouchableOpacity
+                  testID={testIds.packTemplates.addFromGearOption}
+                  className="flex-row gap-2 items-center rounded-lg border border-border bg-card p-4"
+                  onPress={handleAddFromGear}
+                >
+                  <Icon name="bag-personal-outline" size={20} color={colors.foreground} />
+                  <Text className="text-center font-medium">
+                    {t('packTemplates.addFromGearInventory')}
+                  </Text>
+                  <View className="ml-auto">
+                    <Icon name="chevron-right" size={20} color={colors.grey2} />
+                  </View>
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity
                 className="flex-row gap-2 items-center rounded-lg border border-border bg-card p-4"
                 onPress={() => {
