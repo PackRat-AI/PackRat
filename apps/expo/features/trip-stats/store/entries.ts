@@ -5,7 +5,6 @@ import { type TripStatsEntry, TripStatsEntrySchema } from '@packrat/schemas/trip
 import { canSync } from 'expo-app/features/auth/store';
 import { apiClient } from 'expo-app/lib/api/packrat';
 import { persistPlugin } from 'expo-app/lib/persist-plugin';
-import { reconcileFullList } from 'expo-app/lib/utils/reconcileFullList';
 
 export const tripStatsEntriesStore = observable<Record<string, TripStatsEntry>>({});
 
@@ -24,11 +23,9 @@ function entryBody(entry: TripStatsEntry) {
 }
 
 const listEntries = async () => {
-  const listedAt = Date.now();
   const { data, error } = await apiClient['trip-stats'].entries.get();
   if (error) throw new Error(`Failed to list trip stats entries: ${error.value}`);
-  const remote = TripStatsEntrySchema.array().parse(data);
-  return reconcileFullList({ store: tripStatsEntriesStore, remote, listedAt });
+  return TripStatsEntrySchema.array().parse(data);
 };
 
 const createEntry = async (entry: TripStatsEntry) => {
