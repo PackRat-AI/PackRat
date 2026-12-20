@@ -700,6 +700,7 @@ export const testIds = Object.freeze({
     newPackName: 'pack-templates:new-pack-name',
     newPackCreate: 'pack-templates:new-pack-create',
     newPackError: 'pack-templates:new-pack-error',
+    addFromGearOption: 'pack-templates:add-from-gear-option',
   }),
 
   // ── Profile ───────────────────────────────────────────────────────────────

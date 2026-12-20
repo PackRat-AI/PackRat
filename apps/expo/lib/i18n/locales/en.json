@@ -2040,6 +2040,7 @@
     "addManually": "Add Manually",
     "scanItemsFromPhoto": "Scan Items from Photo",
     "addFromCatalog": "Add from Catalog",
+    "addFromGearInventory": "Add from Gear Inventory",
     "takePhoto": "Take Photo",
     "chooseFromLibrary": "Choose from Library",
     "error": "Error",

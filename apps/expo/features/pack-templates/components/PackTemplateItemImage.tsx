@@ -1,3 +1,4 @@
+import { isRemoteUrl } from '@packrat/guards';
 import { Icon } from 'expo-app/components/Icon';
 import { CatalogItemImage } from 'expo-app/features/catalog/components/CatalogItemImage';
 import { CachedImage } from 'expo-app/features/packs/components/CachedImage';
@@ -22,7 +23,8 @@ export function PackTemplateItemImage({ item, ...imageProps }: PackTemplateItemI
       </View>
     );
 
-  if (item.catalogItemId) {
+  // Catalog items and gear added with a catalog or retailer photo hold a full URL.
+  if (item.catalogItemId || isRemoteUrl(item.image)) {
     return <CatalogItemImage imageUrl={item.image} {...imageProps} />;
   }
 
