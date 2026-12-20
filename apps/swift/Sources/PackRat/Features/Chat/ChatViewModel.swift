@@ -10,6 +10,13 @@ final class ChatViewModel {
     var isStreaming = false
     var error: String?
 
+    /// Where the assistant should assume the user is. Sent with every request,
+    /// so changing it mid-conversation applies from the next message on.
+    var location: ChatLocation?
+    /// Set once the user removes or picks a location themselves, so the Weather
+    /// default never overrides their choice.
+    private(set) var hasChosenLocation = false
+
     /// What this conversation is scoped to. Sent on every request so the server
     /// can attach pack context to the system prompt.
     let context: ChatContext
@@ -114,6 +121,19 @@ final class ChatViewModel {
         }
     }
 
+    /// The user picked a place, or removed it with `nil`.
+    func setLocation(_ location: ChatLocation?) {
+        self.location = location
+        hasChosenLocation = true
+    }
+
+    /// Adopts the active Weather location until the user makes their own choice,
+    /// matching Android, where the chat opens on the Weather tab's location.
+    func adoptDefaultLocation(_ location: ChatLocation?) {
+        guard !hasChosenLocation, self.location == nil, let location else { return }
+        self.location = location
+    }
+
     func cancelStreaming() {
         streamingTask?.cancel()
         streamingTask = nil
@@ -148,7 +168,7 @@ final class ChatViewModel {
 
     /// Streams one turn into the placeholder message.
     private func streamTurn(history: [ChatMessage], placeholderId: UUID) async throws {
-        for try await chunk in await service.sendMessage(messages: history, context: context) {
+        for try await chunk in await service.sendMessage(messages: history, context: context, location: location) {
             guard let data = chunk.data(using: .utf8),
                   let parsed = try? JSONDecoder().decode(UIStreamChunk.self, from: data)
             else { continue }

@@ -179,6 +179,42 @@ struct ChatItemContextViewModelTests {
     }
 }
 
+@MainActor
+@Suite("Chat location")
+struct ChatLocationTests {
+    private let boulder = ChatLocation(name: "Boulder, CO", latitude: 40, longitude: -105, source: .saved)
+    private let moab = ChatLocation(name: "Moab, UT", latitude: 38.5, longitude: -109.5, source: .saved)
+
+    @Test("Weather's location is adopted until the user chooses their own")
+    func defaultYieldsToUserChoice() {
+        let viewModel = ChatViewModel(service: MockChatService(chunks: []))
+        viewModel.adoptDefaultLocation(boulder)
+        #expect(viewModel.location == boulder)
+
+        viewModel.setLocation(nil)
+        viewModel.adoptDefaultLocation(moab)
+        #expect(viewModel.location == nil)
+    }
+
+    @Test("the chosen location reaches the transport")
+    func locationIsForwarded() async throws {
+        let service = MockChatService(chunks: [])
+        let viewModel = ChatViewModel(service: service)
+        viewModel.setLocation(moab)
+        viewModel.inputText = "Weather this weekend?"
+        viewModel.sendMessage()
+        try await waitUntil { !viewModel.isStreaming }
+
+        #expect(service.lastLocation == moab)
+    }
+
+    @Test("on-device instructions mention the location only when one is set")
+    func onDeviceInstructions() {
+        #expect(LocalChatService.instructions(for: .general, location: moab).contains("Moab, UT"))
+        #expect(!LocalChatService.instructions(for: .general).contains("Moab"))
+    }
+}
+
 @Suite("ChatContext wire encoding")
 struct ChatContextEncodingTests {
     private func encoded(_ context: ChatContext) throws -> [String: Any] {
@@ -212,6 +248,17 @@ struct ChatContextEncodingTests {
         #expect(json["contextType"] as? String == "general")
         #expect(json["itemId"] == nil)
         #expect(json["packId"] == nil)
+    }
+
+    @Test("location is sent with coordinates when set and omitted when not")
+    func locationEncoding() throws {
+        let place = ChatLocation(name: "Boulder, CO", latitude: 40.015, longitude: -105.2705, source: .saved)
+        let request = ChatRequest(messages: [ChatMessage(role: .user, content: "Hi")], location: place)
+        let object = try JSONSerialization.jsonObject(with: try JSONEncoder().encode(request))
+        let json = try #require(object as? [String: Any])
+        #expect(json["location"] as? String == "Boulder, CO (40.0150, -105.2705)")
+
+        #expect(try encoded(.general)["location"] == nil)
     }
 
     @Test("item chips name the item; pack and general scopes have none here")
@@ -272,9 +319,20 @@ private final class MockChatService: ChatServicing, @unchecked Sendable {
     /// wire copy, which can differ from what the UI displays.
     private(set) var lastMessages: [ChatMessage]?
 
+    private(set) var lastLocation: ChatLocation?
+
     init(chunks: [String], error: (any Error)? = nil) {
         self.chunks = chunks
         self.error = error
+    }
+
+    func sendMessage(
+        messages: [ChatMessage],
+        context: ChatContext,
+        location: ChatLocation?
+    ) async -> AsyncThrowingStream<String, Error> {
+        lastLocation = location
+        return await sendMessage(messages: messages, context: context)
     }
 
     func sendMessage(messages: [ChatMessage], context: ChatContext) async -> AsyncThrowingStream<String, Error> {

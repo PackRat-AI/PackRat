@@ -23,6 +23,14 @@ struct LocalChatService: ChatServicing {
     }
 
     func sendMessage(messages: [ChatMessage], context: ChatContext) async -> AsyncThrowingStream<String, Error> {
+        await sendMessage(messages: messages, context: context, location: nil)
+    }
+
+    func sendMessage(
+        messages: [ChatMessage],
+        context: ChatContext,
+        location: ChatLocation?
+    ) async -> AsyncThrowingStream<String, Error> {
         guard let provider = await makeProvider() else {
             return AsyncThrowingStream { $0.finish(throwing: LocalLLMError.unavailable) }
         }
@@ -34,7 +42,7 @@ struct LocalChatService: ChatServicing {
             .map { LocalLLMMessage(role: $0.role == .user ? .user : .assistant, content: $0.content) }
 
         let replies = provider.streamReply(
-            instructions: Self.instructions(for: context),
+            instructions: Self.instructions(for: context, location: location),
             history: Array(history),
             tools: tools
         )
@@ -55,7 +63,7 @@ struct LocalChatService: ChatServicing {
         }
     }
 
-    static func instructions(for context: ChatContext) -> String {
+    static func instructions(for context: ChatContext, location: ChatLocation? = nil) -> String {
         var lines = [
             "You are PackRat's assistant, an expert in hiking, backpacking, camping and outdoor gear.",
             "Give practical, safety-minded advice in a friendly tone. Keep answers concise and use short lists where they help.",
@@ -65,6 +73,9 @@ struct LocalChatService: ChatServicing {
             lines.append("The user is asking about their pack “\(packName)”. Its contents are in their first message.")
         } else if let itemName = context.itemName {
             lines.append("The user is asking about the gear item “\(itemName)”. Its details are in their first message.")
+        }
+        if let location {
+            lines.append("The user is in or planning around \(location.promptDescription). Use it when they ask about weather, trails or conditions without naming a place.")
         }
         return lines.joined(separator: "\n")
     }
