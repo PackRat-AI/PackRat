@@ -42,53 +42,48 @@ appId: ${APP_ID}
       - assertVisible:
           id: "add-to-pack-button"
 
-      # Scroll to Add to Pack button
-      - scrollUntilVisible:
-          element:
-            text: "Add to Pack"
-          direction: DOWN
-
-      # Tap "Add to Pack"
+      # Open the pack picker from the "Add to Pack" FAB
       - tapOn:
-          text: "Add to Pack"
+          id: "add-to-pack-button"
       - waitForAnimationToEnd
 
-      # Assert pack picker shows packs
-      - assertVisible:
-          id: "catalog:pack-selection-screen"
+      # Assert the pack picker sheet is open
+      - extendedWaitUntil:
+          visible:
+            id: "pack-picker:sheet"
+          timeout: 10000
 
       # Filter the picker to the pack created earlier in this run. The picker
-      # list can contain stale E2E packs from prior runs, and nested scrolling is
-      # unreliable on Android physical devices.
+      # list can contain stale E2E packs from prior runs. Picker rows are keyed
+      # by pack id, not name.
       - tapOn:
-          id: "catalog:pack-selection-search"
+          id: "pack-picker:search"
       - inputText: "${PACK_NAME}"
       - hideKeyboard
       - extendedWaitUntil:
           visible:
-            id: "catalog:pack-option-${PACK_NAME}"
+            id: "pack-picker:pack-.*"
           timeout: 30000
 
-      # Select the pack created earlier in this run
+      # Select the pack created earlier in this run. The name is unique per run,
+      # so the search leaves one row. Tap the row, not the text: the search box
+      # holds the same text.
       - tapOn:
-          id: "catalog:pack-option-${PACK_NAME}"
+          id: "pack-picker:pack-.*"
+          index: 0
       - waitForAnimationToEnd
 
-      # Assert we see the add-to-pack confirmation form
+      # Assert we see the add-to-pack details form for that pack
+      - extendedWaitUntil:
+          visible:
+            id: "items:catalog-confirm-add"
+          timeout: 10000
       - assertVisible:
-          text: "Selected Pack"
+          text: "Add to ${PACK_NAME}"
       - assertVisible:
-          text: ${PACK_NAME}
-      - assertVisible:
-          text: "Quantity"
+          id: "catalog:add-details-quantity-input"
 
-      # Scroll to find the submit button
-      - scrollUntilVisible:
-          element:
-            text: "Add to Pack"
-          direction: DOWN
-
-      # Tap the "Add to Pack" submit button
+      # Tap the "Add" header action
       - tapOn:
           id: "items:catalog-confirm-add"
       - waitForAnimationToEnd
