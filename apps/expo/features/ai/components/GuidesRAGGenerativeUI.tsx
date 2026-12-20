@@ -158,7 +158,6 @@ export function GuidesRAGGenerativeUI({ toolInvocation }: GuidesRAGGenerativeUIP
               decelerationRate="fast"
               onScroll={handleScroll}
               scrollEventThrottle={16}
-              className="max-h-80"
             >
               {toolInvocation.output.data.data.map((guide) => (
                 <View
@@ -175,7 +174,7 @@ export function GuidesRAGGenerativeUI({ toolInvocation }: GuidesRAGGenerativeUIP
                     onPress={() => handleGuidePress(guide.url)}
                     android_ripple={{ color: colors.grey5 }}
                     accessibilityRole="link"
-                    className="flex-1 gap-2 p-4"
+                    className="grow gap-2 p-4"
                   >
                     <View className="flex-row">
                       <TonalChip

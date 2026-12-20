@@ -1496,8 +1496,9 @@
       "other": "Other"
     },
     "location": {
-      "addLocation": "Add a location",
-      "chooseLocationContext": "Choose location for AI context"
+      "addLocation": "Add location",
+      "savedLocations": "Saved locations",
+      "removeLocation": "Remove location"
     },
     "tools": {
       "initiatingWeatherFetch": "Initiating weather fetch...",
@@ -1802,8 +1803,7 @@
     "locationTimeoutMessage": "Unable to get your location in time. Please try again or search manually.",
     "locationError": "Location Error",
     "locationErrorMessage": "Unable to get your current location. Please try again or search manually.",
-    "recentSearches": "RECENT SEARCHES",
-    "popularCities": "POPULAR CITIES",
+    "recentSearches": "Recent searches",
     "view": "View",
     "add": "Add",
     "loadingWeather": "Loading weather data...",
