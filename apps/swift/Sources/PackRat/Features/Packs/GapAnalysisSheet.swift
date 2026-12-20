@@ -58,7 +58,6 @@ struct GapAnalysisSheet: View {
         let base = GapTripContext(pack: pack)
         _context = State(initialValue: trip.map(base.applying) ?? base)
         _plannedTrip = State(initialValue: trip)
-        _path = State(initialValue: trip == nil ? [] : [.results])
     }
 
     private var pack: Pack? {
@@ -86,6 +85,9 @@ struct GapAnalysisSheet: View {
                         body: "Add a few items to the pack, then come back to see what's missing.",
                         id: "gap_empty_pack_state"
                     )
+                } else if trip != nil {
+                    // Opened from a trip: the results are the whole sheet.
+                    results
                 } else if upcomingTrips.isEmpty {
                     detailsForm
                 } else {
@@ -307,8 +309,12 @@ struct GapAnalysisSheet: View {
 
     // MARK: - Results
 
-    private var tripSummary: String {
-        [plannedTrip?.name, context.activity.label, context.destination, context.tripLength.label]
+    /// The trip's name, or for a trip described by hand, its activity.
+    private var tripTitle: String { plannedTrip?.name ?? context.activity.label }
+
+    /// The rest of the trip, wrapping rather than truncating.
+    private var tripDetails: String {
+        [plannedTrip == nil ? nil : context.activity.label, context.destination, context.tripLength.label]
             .compactMap { $0 }
             .joined(separator: " · ")
     }
@@ -359,22 +365,12 @@ struct GapAnalysisSheet: View {
         #endif
     }
 
-    /// The trip in one line, with Edit back to the trip step.
+    /// The trip header above a full-screen state, outside a list.
     private var summaryBar: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "map")
-                .foregroundStyle(.secondary)
-            Text(tripSummary)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Edit") { editTrip() }
-                .disabled(isLoading || isAdding)
-                .accessibilityIdentifier("gap_edit_trip")
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 12)
-        .readableWidth()
-        .accessibilityIdentifier("gap_trip_summary")
+        tripHeader
+            .padding(.horizontal)
+            .padding(.vertical, 12)
+            .readableWidth()
     }
 
     private var isLoading: Bool {
@@ -405,17 +401,30 @@ struct GapAnalysisSheet: View {
         .macReadableList()
     }
 
-    private var summaryRow: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "map")
-                .foregroundStyle(.secondary)
-            Text(tripSummary)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Edit") { editTrip() }
-                .buttonStyle(.borderless)
-                .disabled(isLoading || isAdding)
-                .accessibilityIdentifier("gap_edit_trip")
+    private var summaryRow: some View { tripHeader }
+
+    /// What the check ran against: the trip's name as a headline and its
+    /// details below, wrapping instead of cut off. Opened from a pack, Edit
+    /// returns to the trip step; opened from a trip there is nothing to edit.
+    private var tripHeader: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tripTitle)
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(tripDetails)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            if trip == nil {
+                Button("Edit") { editTrip() }
+                    .buttonStyle(.borderless)
+                    .disabled(isLoading || isAdding)
+                    .accessibilityIdentifier("gap_edit_trip")
+            }
         }
         .accessibilityIdentifier("gap_trip_summary")
     }
@@ -530,7 +539,7 @@ struct GapAnalysisSheet: View {
     }
 
     private func run() {
-        if path.last != .results { path.append(.results) }
+        if trip == nil, path.last != .results { path.append(.results) }
         phase = .loading
         matches = [:]
         chosen = [:]
