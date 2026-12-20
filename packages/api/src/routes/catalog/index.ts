@@ -10,7 +10,7 @@ import { getEnv, isLocalE2EApiEnv } from '@packrat/api/utils/env-validation';
 import { captureApiException } from '@packrat/api/utils/sentry';
 import type { CatalogEtlWorkflowParams } from '@packrat/api/workflows/catalog-etl-workflow';
 import { type ChunkSpec, chunkCsvForR2 } from '@packrat/api/workflows/shared/chunkCsvForR2';
-import { catalogItems, etlJobs, packItems } from '@packrat/db/schema';
+import { catalogItemOffers, catalogItems, etlJobs, packItems } from '@packrat/db/schema';
 import { isNumber, isObject, isString } from '@packrat/guards';
 import {
   CatalogCategoriesResponseSchema,
@@ -26,6 +26,7 @@ import {
 import { ErrorResponseSchema } from '@packrat/schemas/shared';
 import {
   and,
+  asc,
   cosineDistance,
   count,
   eq,
@@ -643,9 +644,28 @@ export const catalogRoutes = new Elysia({ prefix: '/catalog' })
         throw new NotFoundError('Catalog item not found');
       }
 
+      const offers = await db
+        .tag('catalog.getOffersByItemId')
+        .select({
+          id: catalogItemOffers.id,
+          sku: catalogItemOffers.sku,
+          productUrl: catalogItemOffers.productUrl,
+          price: catalogItemOffers.price,
+          currency: catalogItemOffers.currency,
+          seller: catalogItemOffers.seller,
+          availability: catalogItemOffers.availability,
+          color: catalogItemOffers.color,
+          size: catalogItemOffers.size,
+          condition: catalogItemOffers.condition,
+          productSku: catalogItemOffers.productSku,
+        })
+        .from(catalogItemOffers)
+        .where(eq(catalogItemOffers.catalogItemId, itemId))
+        .orderBy(asc(catalogItemOffers.price), asc(catalogItemOffers.id));
+
       const usageCount = item.packItems?.length || 0;
       const { packItems: _packItems, ...itemData } = item;
-      return CatalogItemSchema.parse({ ...itemData, usageCount });
+      return CatalogItemSchema.parse({ ...itemData, usageCount, offers });
     },
     {
       params: z.object({ id: z.string() }),

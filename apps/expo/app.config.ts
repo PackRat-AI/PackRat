@@ -269,7 +269,7 @@ export default (): ExpoConfig =>
           typedRoutes: true,
           tsconfigPaths: true,
         },
-        orientation: 'portrait',
+        orientation: 'default',
         icon: getIcon(),
         userInterfaceStyle: 'automatic',
         assetBundlePatterns: ['**/*'],

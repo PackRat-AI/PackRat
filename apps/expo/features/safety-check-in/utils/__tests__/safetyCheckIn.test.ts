@@ -89,6 +89,21 @@ describe('canStartTrip', () => {
     expect(canStartTrip({ trip: { startDate: '2026-09-13' }, now })).toBe(false);
   });
 
+  it('allows a planned trip through its last day', () => {
+    const lastEvening = new Date(2026, 8, 14, 23, 59);
+    const trip = { startDate: '2026-09-12', endDate: '2026-09-14' };
+    expect(canStartTrip({ trip, now: lastEvening })).toBe(true);
+  });
+
+  it('hides Start Trip once the last day has passed', () => {
+    const trip = { startDate: '2026-09-10', endDate: '2026-09-11' };
+    expect(canStartTrip({ trip, now })).toBe(false);
+  });
+
+  it('treats a trip with no end date as a one-day trip', () => {
+    expect(canStartTrip({ trip: { startDate: '2026-09-11' }, now })).toBe(false);
+  });
+
   it('allows an undated trip any time', () => {
     expect(canStartTrip({ trip: { status: 'planned' }, now })).toBe(true);
   });

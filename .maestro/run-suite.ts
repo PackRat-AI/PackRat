@@ -29,10 +29,10 @@ function monthName(date: Date) {
   return new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' }).format(date);
 }
 
+// Unpadded on both platforms: the Android date range picker labels day cells
+// like "Sunday, January 3, 2027".
 function day(date: Date) {
-  return platform === 'android'
-    ? String(date.getUTCDate()).padStart(2, '0')
-    : String(date.getUTCDate());
+  return String(date.getUTCDate());
 }
 
 function year(date: Date) {
