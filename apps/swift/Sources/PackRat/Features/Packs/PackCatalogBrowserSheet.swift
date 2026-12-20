@@ -179,8 +179,9 @@ final class PackCatalogBrowserViewModel {
 }
 
 struct PackCatalogBrowserSheet: View {
-    let packId: String
-    let packsViewModel: PacksViewModel
+    typealias Selection = (item: CatalogItem, quantity: Int)
+    /// Adds the picks wherever the sheet was opened from (a pack or a template).
+    let addSelections: ([Selection]) async -> (added: Int, failed: Int)
     /// Called with how many items were added and how many failed, so the caller
     /// can surface a toast that admits a partial failure rather than reporting
     /// only the successes.
@@ -188,6 +189,23 @@ struct PackCatalogBrowserSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel = PackCatalogBrowserViewModel()
+    /// A failed add, shown over the results so the picks stay selected for a retry.
+    @State private var addError: String?
+
+    init(
+        addSelections: @escaping ([Selection]) async -> (added: Int, failed: Int),
+        onAdded: ((_ added: Int, _ failed: Int) -> Void)? = nil
+    ) {
+        self.addSelections = addSelections
+        self.onAdded = onAdded
+    }
+
+    init(packId: String, packsViewModel: PacksViewModel, onAdded: ((_ added: Int, _ failed: Int) -> Void)? = nil) {
+        self.init(
+            addSelections: { await packsViewModel.addCatalogItems($0, to: packId) },
+            onAdded: onAdded
+        )
+    }
 
     var body: some View {
         NavigationStack {
@@ -214,6 +232,15 @@ struct PackCatalogBrowserSheet: View {
                     }
                 }
                 .task { await viewModel.loadInitialIfNeeded() }
+                .alert(
+                    "Couldn't Add Items",
+                    isPresented: Binding(get: { addError != nil }, set: { if !$0 { addError = nil } }),
+                    presenting: addError
+                ) { _ in
+                    Button("OK", role: .cancel) {}
+                } message: { message in
+                    Text(message)
+                }
                 .safeAreaInset(edge: .bottom) {
                     if viewModel.selectedCount > 0 {
                         selectionBar
@@ -394,11 +421,11 @@ struct PackCatalogBrowserSheet: View {
         let selections = viewModel.resolvedSelection()
         guard !selections.isEmpty else { return }
         viewModel.isAdding = true
-        let result = await packsViewModel.addCatalogItems(selections, to: packId)
+        let result = await addSelections(selections)
         viewModel.isAdding = false
 
         if result.failed > 0 && result.added == 0 {
-            viewModel.error = "Couldn't add \(result.failed == 1 ? "the item" : "those items"). Check your connection and try again."
+            addError = "\(result.failed == 1 ? "The item" : "Those items") couldn't be added. Check your connection and try again."
             return
         }
         onAdded?(result.added, result.failed)

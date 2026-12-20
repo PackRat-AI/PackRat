@@ -475,6 +475,11 @@ struct PackTemplateDetailView: View {
     @State private var showingApplySheet = false
     @State private var showingEditTemplate = false
     @State private var showingAddItem = false
+    @State private var showingCatalogBrowser = false
+    @State private var showingGearPicker = false
+    @State private var showingItemsScan = false
+    /// Confirms a bulk add, the same toast a pack shows.
+    @State private var statusMessage: String?
     @State private var editingItem: PackTemplateItem?
     @State private var viewingItem: PackTemplateItem?
     /// The pack a template was just applied to, pushed onto this stack so
@@ -532,10 +537,14 @@ struct PackTemplateDetailView: View {
                 if let items = currentTemplate.items, !items.isEmpty {
                     itemsSection(items)
                 } else if !currentTemplate.isOfficial {
-                    Button("Add first item", systemImage: "plus.circle") {
-                        showingAddItem = true
+                    Menu {
+                        addItemOptions
+                    } label: {
+                        Label("Add first item", systemImage: "plus.circle")
                     }
+                    .fixedSize()
                     .padding(.horizontal)
+                    .accessibilityIdentifier("template_detail_add_first_item")
                 }
             }
             .padding(.top, 16)
@@ -563,6 +572,54 @@ struct PackTemplateDetailView: View {
         .sheet(isPresented: $showingAddItem) {
             PackTemplateItemFormView(viewModel: viewModel, templateId: currentTemplate.id)
         }
+        .sheet(isPresented: $showingCatalogBrowser) {
+            PackCatalogBrowserSheet(
+                addSelections: { await viewModel.addCatalogItems($0, toTemplate: currentTemplate.id) },
+                onAdded: { added, failed in
+                    statusMessage = addedStatusMessage(added: added, failed: failed, source: "the catalog")
+                }
+            )
+        }
+        .sheet(isPresented: $showingGearPicker) {
+            PackGearPickerSheet(
+                destination: .template(addGear: { await viewModel.addGear($0, toTemplate: currentTemplate.id) })
+            ) { added, failed in
+                statusMessage = addedStatusMessage(added: added, failed: failed, source: "your gear")
+            }
+        }
+        .sheet(isPresented: $showingItemsScan) {
+            PackItemsScanSheet(
+                addDetections: { await viewModel.addDetectedItems($0, toTemplate: currentTemplate.id) },
+                onAdded: { added, failed in
+                    statusMessage = addedStatusMessage(added: added, failed: failed, source: "your photo")
+                }
+            )
+        }
+        .overlay(alignment: .bottom) {
+            if let statusMessage {
+                Text(statusMessage)
+                    .font(.callout.weight(.medium))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.regularMaterial, in: Capsule())
+                    .shadow(radius: 8, y: 2)
+                    .padding(.bottom, 24)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .accessibilityIdentifier("template_detail_status_toast")
+                    .task(id: statusMessage) {
+                        let shown = statusMessage
+                        do {
+                            try await Task.sleep(for: .seconds(2.5))
+                        } catch {
+                            return
+                        }
+                        if self.statusMessage == shown {
+                            withAnimation { self.statusMessage = nil }
+                        }
+                    }
+            }
+        }
+        .animation(.spring(duration: 0.3), value: statusMessage)
         .sheet(item: $editingItem) { item in
             PackTemplateItemFormView(viewModel: viewModel, templateId: currentTemplate.id, existingItem: item)
         }
@@ -579,13 +636,52 @@ struct PackTemplateDetailView: View {
         appliedPackId = pack.id
     }
 
+    /// The ways to add gear, the same ones a pack offers. Shared by the
+    /// toolbar's Add Item menu and the empty template's button.
+    @ViewBuilder
+    private var addItemOptions: some View {
+        if FeatureFlagStore.shared.isEnabled("enableGearInventory"), KeychainService.shared.sessionToken != nil {
+            Button("From Gear Inventory", systemImage: "shippingbox") {
+                showingGearPicker = true
+            }
+            .accessibilityIdentifier("template_detail_add_from_gear")
+        }
+
+        Button("From Catalog", systemImage: "magnifyingglass") {
+            showingCatalogBrowser = true
+        }
+        .accessibilityIdentifier("template_detail_add_from_catalog")
+
+        Button("New Item", systemImage: "square.and.pencil") {
+            showingAddItem = true
+        }
+        .accessibilityIdentifier("template_detail_add_manually")
+
+        Button("Scan Items from Photo", systemImage: "camera.viewfinder") {
+            showingItemsScan = true
+        }
+        .accessibilityIdentifier("template_detail_scan_photo")
+    }
+
+    /// Toast copy for a bulk add; a partial failure says so.
+    private func addedStatusMessage(added: Int, failed: Int, source: String) -> String {
+        func phrase(_ count: Int) -> String { "\(count) \(count == 1 ? "item" : "items")" }
+        if failed > 0 {
+            return "Added \(phrase(added)), \(phrase(failed)) couldn't be added"
+        }
+        return "Added \(phrase(added)) from \(source)"
+    }
+
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         if !currentTemplate.isOfficial {
             ToolbarItem(placement: .primaryAction) {
-                Button("Add Item", systemImage: "plus") {
-                    showingAddItem = true
+                Menu {
+                    addItemOptions
+                } label: {
+                    Label("Add Item", systemImage: "plus")
                 }
+                .accessibilityLabel("Add Item")
                 .accessibilityIdentifier("template_detail_add_item_button")
             }
             ToolbarItem(placement: .primaryAction) {
@@ -663,6 +759,17 @@ private struct TemplateItemDetailSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                if item.photoReference != nil {
+                    Section {
+                        RemoteImage(url: item.photoReference, contentMode: .fit) {
+                            Rectangle().fill(.fill.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 200)
+                        .accessibilityHidden(true)
+                    }
+                    .listRowBackground(Color.clear)
+                }
                 Section {
                     LabeledContent("Name", value: item.name)
                     if let category = item.category, !category.isEmpty {
@@ -700,7 +807,19 @@ private struct TemplateItemRow: View {
     let item: PackTemplateItem
 
     var body: some View {
-        HStack {
+        HStack(spacing: 12) {
+            RemoteImage(url: item.photoReference, contentMode: .fill, cornerRadius: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8).fill(.fill.secondary)
+                    Image(systemName: "backpack")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 40, height: 40)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .accessibilityHidden(true)
+
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name).font(.body)
                 HStack(spacing: 8) {
