@@ -8,8 +8,8 @@ appId: ${APP_ID}
     text: "Trips"
 - waitForAnimationToEnd
 
-# Tap the trip created earlier in this run. It sorts to the top; scrolling
-# down misses it in the virtualized list of older shared-account trips.
+# Tap the trip created earlier in this run. It starts today, so it is the
+# first row. Scrolling down misses it in the virtualized list.
 - extendedWaitUntil:
     visible:
       id: "trips:list-item-${TRIP_NAME}"
