@@ -1,0 +1,54 @@
+name: API Deployed QA E2E
+
+on:
+  schedule:
+    - cron: '15 * * * *'
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Deployed API base URL to verify'
+        required: false
+        default: 'https://api.packratai.com'
+        type: string
+      run_authenticated_flow:
+        description: 'Run signed-in A7 CRUD flow with E2E test account'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: api-qa-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify-deployed-api:
+    name: Verify Deployed API (${{ inputs.api_base_url || 'https://api.packratai.com' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        env:
+          PACKRAT_NATIVEWIND_UI_GITHUB_TOKEN: ${{ secrets.PACKRAT_NATIVEWIND_UI_GITHUB_TOKEN }}
+        run: bun install --frozen-lockfile
+
+      - name: Run deployed API QA verification
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url || 'https://api.packratai.com' }}
+          RUN_AUTH_FLOW: ${{ inputs.run_authenticated_flow || false }}
+          E2E_TEST_EMAIL: ${{ secrets.E2E_TEST_EMAIL }}
+          E2E_TEST_PASSWORD: ${{ secrets.E2E_TEST_PASSWORD }}
+        run: |
+          if [ "$RUN_AUTH_FLOW" = "true" ]; then
+            bun run packages/api/scripts/verify-deployed-api.ts --base-url "$API_BASE_URL" --with-auth
+          else
+            bun run packages/api/scripts/verify-deployed-api.ts --base-url "$API_BASE_URL"
+          fi
