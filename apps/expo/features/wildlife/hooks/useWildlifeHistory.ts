@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react-native';
 import ImageCacheManager from 'expo-app/lib/utils/ImageCacheManager';
 import { useAtom } from 'jotai';
 import { nanoid } from 'nanoid';
@@ -45,7 +46,9 @@ export function useWildlifeHistory() {
         const entry = history.find((e) => e.id === id);
         if (entry?.imageUri) {
           await ImageCacheManager.clearImage(entry.imageUri).catch((err: unknown) => {
-            console.warn('Failed to delete wildlife image file:', err);
+            Sentry.captureException(err, {
+              tags: { feature: 'wildlife', action: 'deleteHistoryImage' },
+            });
           });
         }
         return history.filter((e) => e.id !== id);
@@ -60,7 +63,9 @@ export function useWildlifeHistory() {
       await Promise.all(
         history.map((entry) =>
           ImageCacheManager.clearImage(entry.imageUri).catch((err: unknown) => {
-            console.warn('Failed to delete wildlife image file:', err);
+            Sentry.captureException(err, {
+              tags: { feature: 'wildlife', action: 'deleteHistoryImage' },
+            });
           }),
         ),
       );

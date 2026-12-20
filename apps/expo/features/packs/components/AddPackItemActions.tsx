@@ -4,6 +4,7 @@ import { useActionSheet } from '@packrat/ui/src/action-sheet';
 import { showAlert } from '@packrat/ui/src/alert-host';
 import { Sheet, SheetView } from '@packrat/ui/src/bottom-sheet';
 import { Text } from '@packrat/ui/src/text';
+import * as Sentry from '@sentry/react-native';
 import { Icon } from 'expo-app/components/Icon';
 import { isAuthed } from 'expo-app/features/auth/store';
 import { CatalogBrowserModal } from 'expo-app/features/catalog/components';
@@ -99,7 +100,9 @@ export default React.forwardRef<BottomSheetModal, AddPackItemActionsProps>(
             }
           } catch (err) {
             if (handlePermissionDenied(err)) return;
-            console.error('Error handling image:', err);
+            Sentry.captureException(err, {
+              tags: { feature: 'packs', action: 'addItemFromImage' },
+            });
           }
         },
       );
@@ -131,7 +134,10 @@ export default React.forwardRef<BottomSheetModal, AddPackItemActionsProps>(
           }
           await addItemsToPack({ packId, catalogItems });
         } catch (error) {
-          console.error('Error adding catalog items to pack:', error);
+          Sentry.captureException(error, {
+            tags: { feature: 'packs', action: 'addCatalogItemsToPack' },
+            extra: { packId },
+          });
           showAlert({ title: t('common.error'), message: t('catalog.somethingWentWrong') });
         }
       }

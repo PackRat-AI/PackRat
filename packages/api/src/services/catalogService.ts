@@ -766,6 +766,7 @@ export class CatalogService {
         console.error(`Failed to queue batch ${i + 1}/${totalBatches}:`, error);
         throw new Error(
           `Failed to queue batch ${i + 1}: ${error instanceof Error ? error.message : 'Unknown error'}`,
+          { cause: error },
         );
       }
     }
@@ -843,6 +844,7 @@ export class CatalogService {
       console.error('Embeddings batch failed:', error);
       throw new Error(
         `Failed to generate embeddings: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        { cause: error },
       );
     }
   }
