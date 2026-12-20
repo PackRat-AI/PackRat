@@ -33,6 +33,15 @@ describe('splitTripsByTiming', () => {
     expect(upcoming).toHaveLength(1);
   });
 
+  it('keeps the caller order when upcoming trips start on the same day', () => {
+    const trips = [
+      { id: 'newer', startDate: '2026-12-27', endDate: '2027-01-03' },
+      { id: 'older', startDate: '2026-12-27', endDate: '2027-01-03' },
+    ];
+    const { upcoming } = splitTripsByTiming({ trips, now });
+    expect(upcoming.map((t) => t.id)).toEqual(['newer', 'older']);
+  });
+
   it('lists undated trips as upcoming after dated ones', () => {
     const trips = [{ id: 'undated' }, { id: 'dated', startDate: '2026-07-01' }];
     const { upcoming } = splitTripsByTiming({ trips, now });
