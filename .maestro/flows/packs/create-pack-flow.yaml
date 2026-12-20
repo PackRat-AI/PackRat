@@ -33,10 +33,10 @@ appId: ${APP_ID}
 - runFlow:
     when:
       visible:
-        text: "create-pack-empty-button"
+        id: "create-pack-empty-button"
     commands:
       - tapOn:
-          text: "create-pack-empty-button"
+          id: "create-pack-empty-button"
 - runFlow:
     when:
       visible:
