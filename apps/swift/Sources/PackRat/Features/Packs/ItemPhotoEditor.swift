@@ -23,24 +23,46 @@ final class ItemPhotoDraft {
         self.savedPhoto = savedPhoto
     }
 
+    /// True while a library pick is still loading. Save waits for it, or the
+    /// item would save without the photo the user just chose.
+    private(set) var isImporting = false
+    /// Bumped by every new choice, so a slow library load that finishes after
+    /// a newer pick or a removal is dropped rather than overwriting it.
+    private var generation = 0
+
     var hasPhoto: Bool { pickedPhoto != nil || savedPhoto != nil }
 
     func remove() {
+        generation += 1
+        isImporting = false
         pickedPhoto = nil
         savedPhoto = nil
         removedPhoto = true
     }
 
     func importPicked(_ item: PhotosPickerItem) async {
-        defer { pickerItem = nil }
-        guard let data = try? await item.loadTransferable(type: Data.self) else {
+        generation += 1
+        let token = generation
+        isImporting = true
+        let data = try? await item.loadTransferable(type: Data.self)
+        guard token == generation else { return }
+        isImporting = false
+        pickerItem = nil
+        guard let data else {
             error = "That photo couldn't be added. It may still be downloading from iCloud."
             return
         }
-        use(data)
+        apply(data)
     }
 
+    /// A photo from the camera or a file, which arrives without a wait.
     func use(_ data: Data) {
+        generation += 1
+        isImporting = false
+        apply(data)
+    }
+
+    private func apply(_ data: Data) {
         guard let prepared = FeedPhotoProcessing.prepare(data) else {
             error = "That file isn't a photo PackRat can open."
             return

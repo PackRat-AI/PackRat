@@ -45,7 +45,7 @@ struct PackItemFormView: View {
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(isLoading ? "Saving…" : (isEditing ? "Save" : "Add")) { submit() }
-                            .disabled(!isValid || isLoading)
+                            .disabled(!isValid || isLoading || photo.isImporting)
                     }
                 }
                 .onAppear { prefill() }
@@ -153,7 +153,7 @@ struct PackItemFormView: View {
     }
 
     private func submit() {
-        guard isValid, !isLoading else { return }
+        guard isValid, !isLoading, !photo.isImporting else { return }
         isLoading = true
         error = nil
         let weight = Double(weightText)

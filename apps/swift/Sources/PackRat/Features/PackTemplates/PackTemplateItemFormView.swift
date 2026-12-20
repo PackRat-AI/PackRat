@@ -109,7 +109,7 @@ struct PackTemplateItemFormView: View {
                     Button(isSaving ? "Saving…" : "Save") {
                         UserAction.start { await save() }
                     }
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || isSaving)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || isSaving || photo.isImporting)
                 }
             }
         }

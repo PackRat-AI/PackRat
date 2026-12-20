@@ -161,6 +161,8 @@ struct PackItemsScanSheet: View {
     @State private var viewModel = PackItemsScanViewModel()
     @State private var photoItem: PhotosPickerItem?
     @State private var showingFileImporter = false
+    /// A failed add. Shown over the review so the detections and picks stay for a retry.
+    @State private var addError: String?
 
     var body: some View {
         NavigationStack {
@@ -179,6 +181,15 @@ struct PackItemsScanSheet: View {
                             addButton
                         }
                     }
+                }
+                .alert(
+                    "Couldn't Add Items",
+                    isPresented: Binding(get: { addError != nil }, set: { if !$0 { addError = nil } }),
+                    presenting: addError
+                ) { _ in
+                    Button("OK", role: .cancel) {}
+                } message: { message in
+                    Text(message)
                 }
                 .onChange(of: photoItem) { _, item in
                     guard let item else { return }
@@ -420,7 +431,7 @@ struct PackItemsScanSheet: View {
         viewModel.isAdding = false
 
         if result.failed > 0 && result.added == 0 {
-            viewModel.phase = .failed("Couldn't add those items. Check your connection and try again.")
+            addError = "Those items couldn't be added. Check your connection and try again."
             return
         }
         onAdded?(result.added, result.failed)

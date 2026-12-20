@@ -189,6 +189,8 @@ struct PackCatalogBrowserSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel = PackCatalogBrowserViewModel()
+    /// A failed add, shown over the results so the picks stay selected for a retry.
+    @State private var addError: String?
 
     init(
         addSelections: @escaping ([Selection]) async -> (added: Int, failed: Int),
@@ -230,6 +232,15 @@ struct PackCatalogBrowserSheet: View {
                     }
                 }
                 .task { await viewModel.loadInitialIfNeeded() }
+                .alert(
+                    "Couldn't Add Items",
+                    isPresented: Binding(get: { addError != nil }, set: { if !$0 { addError = nil } }),
+                    presenting: addError
+                ) { _ in
+                    Button("OK", role: .cancel) {}
+                } message: { message in
+                    Text(message)
+                }
                 .safeAreaInset(edge: .bottom) {
                     if viewModel.selectedCount > 0 {
                         selectionBar
@@ -414,7 +425,7 @@ struct PackCatalogBrowserSheet: View {
         viewModel.isAdding = false
 
         if result.failed > 0 && result.added == 0 {
-            viewModel.error = "Couldn't add \(result.failed == 1 ? "the item" : "those items"). Check your connection and try again."
+            addError = "\(result.failed == 1 ? "The item" : "Those items") couldn't be added. Check your connection and try again."
             return
         }
         onAdded?(result.added, result.failed)

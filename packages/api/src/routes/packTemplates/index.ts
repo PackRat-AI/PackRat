@@ -425,9 +425,10 @@ export const packTemplatesRoutes = new Elysia({ prefix: '/pack-templates' })
       });
 
       if (!packTemplate) return status(404, { error: 'Template not found' });
-      if (packTemplate.isAppTemplate && user.role !== 'ADMIN') {
-        return status(403, { error: 'Not allowed' });
-      }
+      const canEdit = packTemplate.isAppTemplate
+        ? user.role === 'ADMIN'
+        : packTemplate.userId === user.userId;
+      if (!canEdit) return status(403, { error: 'Not allowed' });
 
       const [newItem] = await db
         .tag('packTemplates.createItem')

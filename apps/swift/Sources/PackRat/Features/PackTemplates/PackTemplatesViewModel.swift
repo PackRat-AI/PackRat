@@ -165,9 +165,19 @@ final class PackTemplatesViewModel {
             NewTemplateItem(
                 name: item.name, weight: item.weight, weightUnit: item.weightUnit.rawValue,
                 quantity: 1, category: item.category, consumable: false, worn: false, notes: nil,
-                image: item.image, catalogItemId: item.catalogItemId
+                image: Self.templateImage(fromGearImage: item.image, ownerId: item.userId),
+                catalogItemId: item.catalogItemId
             )
         }
+    }
+
+    /// Gear stores an uploaded photo as its full R2 key (`{userId}-{file}`); a
+    /// template item stores the bare file name and both apps add the owner's
+    /// prefix when they load it. Strip it so Android doesn't prefix it twice.
+    static func templateImage(fromGearImage image: String?, ownerId: String?) -> String? {
+        guard let image, !image.contains("://"), let ownerId, !ownerId.isEmpty,
+              image.hasPrefix("\(ownerId)-") else { return image }
+        return String(image.dropFirst(ownerId.count + 1))
     }
 
     private struct NewTemplateItem {
