@@ -5,12 +5,12 @@ appId: ${APP_ID}
 - waitForAnimationToEnd
 - extendedWaitUntil:
     visible:
-      text: "Dashboard"
+      text: "Home"
     timeout: 30000
 
-# Navigate to Dashboard
+# Navigate to the Home tab
 - tapOn:
-    text: "Dashboard"
+    text: "Home"
 - waitForAnimationToEnd
 
 # Scroll to find the Pack Templates tile
@@ -54,6 +54,6 @@ appId: ${APP_ID}
 - back
 - waitForAnimationToEnd
 
-# Verify we returned to Dashboard
+# Verify we returned to the Home tab
 - assertVisible:
-    text: "Dashboard"
+    text: "Home"
