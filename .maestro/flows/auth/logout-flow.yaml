@@ -6,7 +6,7 @@ appId: ${APP_ID}
 - runFlow:
     when:
       visible:
-        text: "Changes still saving"
+        text: ".*still saving"
     commands:
       - tapOn:
           text: "SIGN OUT ANYWAY|Sign out anyway"
@@ -68,7 +68,7 @@ appId: ${APP_ID}
 - runFlow:
     when:
       visible:
-        text: "Changes still saving"
+        text: ".*still saving"
     commands:
       - tapOn:
           text: "SIGN OUT ANYWAY|Sign out anyway"
