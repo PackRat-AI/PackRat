@@ -31,6 +31,10 @@ The block below is the **authoritative, machine-checked** form of the registry. 
 
 ```json
 {
+  "@modelcontextprotocol/sdk": {
+    "reason": "Security patch: agents 0.13 pins its own @modelcontextprotocol/sdk 1.29.0, which has known high-severity advisories and, as a second copy, breaks McpAgent typing in packages/mcp. Forces one patched 1.32.3+ copy.",
+    "removeWhen": "packages/mcp moves to an agents release whose pinned SDK is 1.32.0 or later."
+  },
   "@sinclair/typebox": {
     "reason": "Pins the Elysia/OpenAPI transitive schema package to a version compatible with the API route typing and generated OpenAPI surface.",
     "removeWhen": "Elysia and its plugins converge on a compatible typebox range without an override."

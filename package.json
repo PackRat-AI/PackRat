@@ -97,6 +97,7 @@
     "web:screenshots": "bun run --cwd apps/expo screenshots:web"
   },
   "overrides": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@sinclair/typebox": "^0.34.15",
     "axios": "^1.22.0",
     "browserslist": "^4.29.6",
