@@ -1,0 +1,30 @@
+appId: ${APP_ID}
+---
+# Helper: Skip the first-launch intro carousel if it is showing.
+#
+# The intro is gated by the `enableIntroScreens` feature flag plus a per-install
+# "seen" key in AsyncStorage, so it appears after any `clearState` launch while
+# the flag is on in the database the API points at. On a fresh install the flag
+# map starts at its coded default (off), so the auth screen can render first and
+# then switch to the intro once the server's flags arrive.
+#
+# 1. Wait until either the auth entry screen or the intro is on screen.
+# 2. Give the flag fetch a short window to switch the screen to the intro.
+# 3. Tap Skip if the intro is showing.
+- extendedWaitUntil:
+    visible:
+      id: "sign-in-email-button|intro:skip"
+    timeout: 35000
+- extendedWaitUntil:
+    visible:
+      id: "intro:skip"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: "intro:skip"
+    commands:
+      - tapOn:
+          id: "intro:skip"
+      - waitForAnimationToEnd
