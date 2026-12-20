@@ -2,12 +2,7 @@ appId: ${APP_ID}
 ---
 # Members sheet: open "Share with people" on the pack created earlier in this run, check the owner
 # controls, validate the email field and create the invite link. Skips when shared packs are off.
-- launchApp
-- waitForAnimationToEnd
-- extendedWaitUntil:
-    visible:
-      text: "Packs"
-    timeout: 30000
+- runFlow: ../helpers/launch-to-packs.yaml
 - tapOn:
     text: "Packs"
 - waitForAnimationToEnd
