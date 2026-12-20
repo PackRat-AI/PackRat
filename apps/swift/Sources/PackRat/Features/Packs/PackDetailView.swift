@@ -18,6 +18,7 @@ struct PackDetailView: View {
     @State private var showingEditSheet = false
     @State private var showingAddItemSheet = false
     @State private var showingGapAnalysis = false
+    @State private var gapAddition: GapAddition?
     @State private var showingWeightAnalysis = false
     @State private var showingAskAI = false
     @State private var showingCatalogBrowser = false
@@ -391,10 +392,10 @@ struct PackDetailView: View {
                             showingWeightAnalysis = true
                         }
 
-                        Button("Gap Analysis", systemImage: "sparkle.magnifyingglass") {
+                        Button("Find Missing Gear", systemImage: "sparkle.magnifyingglass") {
                             showingGapAnalysis = true
                         }
-                        .disabled(items.isEmpty)
+                        .accessibilityIdentifier("pack_detail_find_missing_gear")
 
                         Button("Share…", systemImage: "square.and.arrow.up") {
                             showingShareSheet = true
@@ -475,16 +476,13 @@ struct PackDetailView: View {
         }
         .sheet(isPresented: $showingGapAnalysis) {
             GapAnalysisSheet(
-                pack: currentPack,
-                service: viewModel.service,
+                packId: currentPack.id,
                 packsViewModel: viewModel,
-                onClose: { added in
-                    if added > 0 {
-                        statusMessage = addedStatusMessage(added: added, failed: 0, source: "gap analysis")
-                    }
-                }
+                tripsViewModel: appState?.tripsVM,
+                onAdded: { gapAddition = $0 }
             )
         }
+        .gapAdditionConfirmation($gapAddition, packsViewModel: viewModel)
         // See PacksListView: alert actions must be bare `Button`s — a modifier
         // on one wraps it in `ModifiedContent` and the alert degrades into a
         // clipped popover with buttons dropped.

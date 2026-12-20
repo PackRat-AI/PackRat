@@ -39,6 +39,8 @@ struct TripDetailView: View {
         let packing: Bool
     }
     @State private var showingFullScreenMap = false
+    @State private var showingGapAnalysis = false
+    @State private var gapAddition: GapAddition?
     @Environment(AppState.self) private var appState
     @Environment(\.weightUnit) private var weightUnit
 
@@ -57,6 +59,7 @@ struct TripDetailView: View {
 
     private var hasOverviewDetails: Bool {
         !trip.dateRange.isEmpty
+        || trip.plannedActivity != nil
         || trip.location?.name?.isEmpty == false
         || trip.description?.isEmpty == false
         || trip.notes?.isEmpty == false
@@ -199,10 +202,31 @@ struct TripDetailView: View {
                 Button("Edit", systemImage: "pencil") { showingEditSheet = true }
                     .accessibilityIdentifier("trip_detail_edit_button")
             }
+            if !isFinished {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu("More", systemImage: "ellipsis.circle") {
+                        Button("Find Missing Gear", systemImage: "sparkle.magnifyingglass") {
+                            showingGapAnalysis = true
+                        }
+                        .accessibilityIdentifier("trip_detail_find_missing_gear")
+                    }
+                    .accessibilityIdentifier("trip_detail_more_menu")
+                }
+            }
         }
         .sheet(isPresented: $showingEditSheet) {
             TripFormView(viewModel: viewModel, existingTrip: trip)
         }
+        .sheet(isPresented: $showingGapAnalysis) {
+            GapAnalysisSheet(
+                packId: trip.packId,
+                packsViewModel: appState.packsVM,
+                tripsViewModel: viewModel,
+                trip: trip,
+                onAdded: { gapAddition = $0 }
+            )
+        }
+        .gapAdditionConfirmation($gapAddition, packsViewModel: appState.packsVM)
         #if os(iOS)
         .fullScreenCover(isPresented: $showingFullScreenMap) {
             if let model = mapModel { TripFullScreenMap(model: model) }
@@ -273,18 +297,45 @@ struct TripDetailView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.large)
                     .accessibilityIdentifier("trip_detail_start_packing")
+
+                    findMissingGearButton
                     }
                 }
             } else {
-                Button {
-                    showingEditSheet = true
-                } label: {
-                    Label("Link a Pack", systemImage: "plus.circle")
-                        .font(.callout)
+                HStack(spacing: 10) {
+                    Button {
+                        showingEditSheet = true
+                    } label: {
+                        Label("Link a Pack", systemImage: "plus.circle")
+                            .font(.callout)
+                    }
+                    .buttonStyle(.bordered)
+                    if !isFinished {
+                        Button {
+                            showingGapAnalysis = true
+                        } label: {
+                            Label("Find Missing Gear", systemImage: "sparkle.magnifyingglass")
+                                .font(.callout)
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("trip_detail_pack_find_missing_gear")
+                    }
                 }
-                .buttonStyle(.bordered)
             }
         }
+    }
+
+    private var findMissingGearButton: some View {
+        Button {
+            showingGapAnalysis = true
+        } label: {
+            Label("Find Missing Gear", systemImage: "sparkle.magnifyingglass")
+                .font(.callout.weight(.semibold))
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+        .accessibilityIdentifier("trip_detail_pack_find_missing_gear")
     }
 
     private func packingState(_ pack: Pack) -> TripReminderPlanner.PackState {
@@ -327,10 +378,15 @@ struct TripDetailView: View {
 
     @ViewBuilder
     private var metaCards: some View {
-        if !trip.dateRange.isEmpty || (coordinate == nil && trip.location?.name?.isEmpty == false) {
+        if !trip.dateRange.isEmpty || trip.plannedActivity != nil
+            || (coordinate == nil && trip.location?.name?.isEmpty == false) {
             HStack(spacing: 10) {
                 if !trip.dateRange.isEmpty {
                     metaCard("Dates", trip.dateRange, symbol: "calendar", color: .blue)
+                }
+                if let activity = trip.plannedActivity {
+                    metaCard("Activity", activity.label, symbol: activity.symbol, color: .green)
+                        .accessibilityIdentifier("trip_detail_activity")
                 }
                 if coordinate == nil, let loc = trip.location?.name, !loc.isEmpty {
                     metaCard("Location", loc, symbol: "mappin.circle.fill", color: .red)

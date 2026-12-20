@@ -26,7 +26,8 @@ final class TripService: Sendable {
         log: TripLog? = nil,
         excludedFromStats: Bool = false,
         trailId: String? = nil,
-        trailName: String? = nil
+        trailName: String? = nil,
+        activity: String? = nil
     ) async throws -> Trip {
         let now = Date.iso8601Now()
         let body = CreateTripRequest(
@@ -43,6 +44,7 @@ final class TripService: Sendable {
             excludedFromStats: excludedFromStats,
             trailId: trailId,
             trailName: trailName,
+            activity: activity,
             localCreatedAt: now,
             localUpdatedAt: now
         )
@@ -68,7 +70,9 @@ final class TripService: Sendable {
         excludedFromStats: Bool = false,
         weatherAlerts: Bool = true,
         trailId: String? = nil,
-        trailName: String? = nil
+        trailName: String? = nil,
+        /// `.none` leaves the server's activity as is; `.some(nil)` clears it.
+        activity: String?? = .none
     ) async throws -> Trip {
         let body = UpdateTripRequest(
             name: name,
@@ -85,6 +89,7 @@ final class TripService: Sendable {
             plannedRoute: plannedRoute,
             trailId: trailId,
             trailName: trailName,
+            activity: activity,
             log: log,
             excludedFromStats: excludedFromStats,
             weatherAlerts: weatherAlerts,

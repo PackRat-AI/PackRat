@@ -88,8 +88,8 @@ final class PackSubFlowTests: AppUITestCase {
         menuButton.tap()
 
         XCTAssertTrue(
-            app.buttons["Gap Analysis"].waitForExistence(timeout: 3),
-            "Gap Analysis must appear in pack menu"
+            app.buttons["Find Missing Gear"].waitForExistence(timeout: 3),
+            "Find Missing Gear must appear in pack menu"
         )
     }
 

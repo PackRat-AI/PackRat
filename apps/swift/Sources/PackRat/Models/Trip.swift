@@ -31,6 +31,8 @@ extension Trip {
     /// Whether the trip pushes weather alerts at its destination. On unless
     /// the user turned it off for this trip.
     var sendsWeatherAlerts: Bool { weatherAlerts ?? true }
+    /// The activity the trip is planned for, when it is one this app knows.
+    var plannedActivity: TripActivity? { activity.flatMap(TripActivity.init(rawValue:)) }
 
     var dateRange: String {
         let parts = [startDate, endDate].compactMap { $0?.toDate()?.formatted(date: .abbreviated, time: .omitted) }
@@ -212,6 +214,7 @@ struct CreateTripRequest: Encodable {
     var excludedFromStats: Bool? = nil
     var trailId: String? = nil
     var trailName: String? = nil
+    var activity: String? = nil
     let localCreatedAt: String
     let localUpdatedAt: String
 }
@@ -233,6 +236,9 @@ struct UpdateTripRequest: Encodable {
     /// Always sent, like `packId`: nil clears the trip's trail.
     var trailId: String? = nil
     var trailName: String? = nil
+    /// `.none` omits the key so the server keeps its activity; `.some(nil)`
+    /// sends null, which clears it.
+    var activity: String?? = .none
     let log: TripLog?
     let excludedFromStats: Bool
     var weatherAlerts: Bool = true
@@ -240,7 +246,7 @@ struct UpdateTripRequest: Encodable {
 
     enum CodingKeys: String, CodingKey {
         case name, description, location, startDate, endDate, notes, packId, checklist, log, excludedFromStats, weatherAlerts
-        case status, startedAt, completedAt, plannedRoute, localUpdatedAt, trailId, trailName
+        case status, startedAt, completedAt, plannedRoute, localUpdatedAt, trailId, trailName, activity
     }
 
     /// `packId` is encoded unconditionally — as an explicit `null` when the user
@@ -273,6 +279,9 @@ struct UpdateTripRequest: Encodable {
         }
         try container.encode(trailId, forKey: .trailId)
         try container.encodeIfPresent(trailName, forKey: .trailName)
+        if case .some(let activity) = activity {
+            try container.encode(activity, forKey: .activity)
+        }
         try container.encode(log, forKey: .log)
         try container.encode(excludedFromStats, forKey: .excludedFromStats)
         try container.encode(weatherAlerts, forKey: .weatherAlerts)

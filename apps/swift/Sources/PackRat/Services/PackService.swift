@@ -143,15 +143,21 @@ final class PackService: Sendable {
         packId: String,
         destination: String? = nil,
         tripType: String? = nil,
-        duration: Int? = nil
+        duration: Int? = nil,
+        startDate: String? = nil,
+        endDate: String? = nil
     ) async throws -> GapAnalysisResult {
         struct Body: Encodable {
             let destination: String?
             let tripType: String?
             let duration: Int?
+            /// YYYY-MM-DD, so the check knows the season.
+            let startDate: String?
+            let endDate: String?
         }
         let endpoint = Endpoint(.post, "/api/packs/\(packId)/gap-analysis",
-                                body: Body(destination: destination, tripType: tripType, duration: duration))
+                                body: Body(destination: destination, tripType: tripType, duration: duration,
+                                           startDate: startDate, endDate: endDate))
         return try await api.send(endpoint)
     }
 }
