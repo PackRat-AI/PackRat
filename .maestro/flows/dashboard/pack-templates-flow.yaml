@@ -24,33 +24,29 @@ appId: ${APP_ID}
     id: "dashboard-tile-pack-templates"
 - waitForAnimationToEnd
 
-# Assert templates page loaded
+# Assert templates page loaded. The screen is an Official shelf (only when
+# official templates exist) above the always-present "My Templates" section.
 - extendedWaitUntil:
     visible:
-      text: "All"
+      text: "My Templates"
     timeout: 10000
 
-# Verify template tabs exist (All / Featured / Yours)
-- assertVisible:
-    text: "Featured"
-
-# Verify either seeded templates or the empty state renders.
+# The Official shelf, when present, is the stable testID'd surface.
 - runFlow:
     when:
       visible:
-        id: "pack-templates:card-.*"
+        text: "Official"
     commands:
       - assertVisible:
-          id: "pack-templates:card-.*"
-- runFlow:
-    when:
-      visible:
-        text: "No templates found"
-    commands:
-      - assertVisible:
-          text: "Create Template"
+          id: "pack-templates:official-shelf"
 
-# Go back to dashboard
+# My Templates shows either the user's template cards or the empty state.
+- scrollUntilVisible:
+    element:
+      id: "pack-templates:card-.*|pack-templates:mine-empty"
+    direction: DOWN
+
+# Go back to the Home tab
 - back
 - waitForAnimationToEnd
 
