@@ -16,10 +16,10 @@ import * as Haptics from 'expo-haptics';
 import { router, Stack } from 'expo-router';
 import * as React from 'react';
 import {
-  Dimensions,
   Platform,
   Pressable,
   type TextStyle,
+  useWindowDimensions,
   View,
   type ViewStyle,
 } from 'react-native';
@@ -397,8 +397,6 @@ function getInitials(name: string): string {
   return firstInitial + lastInitial;
 }
 
-const dimensions = Dimensions.get('window');
-
 const BUTTON_WIDTH = 75;
 
 const SPRING_CONFIG = {
@@ -415,6 +413,11 @@ const ACTION_BUTTON_STYLE: ViewStyle = {
 };
 
 function Swipeable({ children, isUnread }: { children: React.ReactNode; isUnread: boolean }) {
+  const { width } = useWindowDimensions();
+  const screenWidth = useSharedValue(width);
+  React.useEffect(() => {
+    screenWidth.value = width;
+  }, [width, screenWidth]);
   const translateX = useSharedValue(0);
   const previousTranslateX = useSharedValue(0);
   const initialTouchLocation = useSharedValue<{ x: number; y: number } | null>(null);
@@ -429,7 +432,7 @@ function Swipeable({ children, isUnread }: { children: React.ReactNode; isUnread
       position: 'absolute',
       flex: 1,
       height: '100%',
-      width: interpolate(translateX.value, [0, dimensions.width], [0, dimensions.width]),
+      width: interpolate(translateX.value, [0, screenWidth.value], [0, screenWidth.value]),
     };
   });
   const trashActionStyle = useAnimatedStyle(() => {
@@ -438,26 +441,26 @@ function Swipeable({ children, isUnread }: { children: React.ReactNode; isUnread
       right: 0,
       flex: 1,
       height: '100%',
-      width: interpolate(-translateX.value, [0, dimensions.width], [0, dimensions.width]),
+      width: interpolate(-translateX.value, [0, screenWidth.value], [0, screenWidth.value]),
     };
   });
   const notificationActionStyle = useAnimatedStyle(() => {
     return {
       overflow: 'hidden',
       position: 'absolute',
-      left: interpolate(-translateX.value, [0, dimensions.width], [dimensions.width, 0]),
+      left: interpolate(-translateX.value, [0, screenWidth.value], [screenWidth.value, 0]),
       flex: 1,
       height: '100%',
       width:
         previousTranslateX.value > translateX.value
           ? interpolate(
               -translateX.value,
-              [0, BUTTON_WIDTH * 2, BUTTON_WIDTH * 3, dimensions.width],
+              [0, BUTTON_WIDTH * 2, BUTTON_WIDTH * 3, screenWidth.value],
               [0, BUTTON_WIDTH, BUTTON_WIDTH * 1.2, 0],
             )
           : interpolate(
               -translateX.value,
-              [0, BUTTON_WIDTH * 2, dimensions.width],
+              [0, BUTTON_WIDTH * 2, screenWidth.value],
               [0, BUTTON_WIDTH, 0],
             ),
     };
@@ -468,8 +471,8 @@ function Swipeable({ children, isUnread }: { children: React.ReactNode; isUnread
       position: 'absolute',
       left: interpolate(
         translateX.value,
-        [0, BUTTON_WIDTH, BUTTON_WIDTH * 2, BUTTON_WIDTH * 3, dimensions.width],
-        [-BUTTON_WIDTH, 0, 0, BUTTON_WIDTH * 2, dimensions.width - BUTTON_WIDTH],
+        [0, BUTTON_WIDTH, BUTTON_WIDTH * 2, BUTTON_WIDTH * 3, screenWidth.value],
+        [-BUTTON_WIDTH, 0, 0, BUTTON_WIDTH * 2, screenWidth.value - BUTTON_WIDTH],
       ),
 
       flex: 1,
@@ -485,13 +488,13 @@ function Swipeable({ children, isUnread }: { children: React.ReactNode; isUnread
         previousTranslateX.value > translateX.value
           ? interpolate(
               -translateX.value,
-              [0, BUTTON_WIDTH * 2, BUTTON_WIDTH * 3, BUTTON_WIDTH * 3 + 40, dimensions.width],
-              [-BUTTON_WIDTH, 0, 0, BUTTON_WIDTH + 40, dimensions.width - BUTTON_WIDTH],
+              [0, BUTTON_WIDTH * 2, BUTTON_WIDTH * 3, BUTTON_WIDTH * 3 + 40, screenWidth.value],
+              [-BUTTON_WIDTH, 0, 0, BUTTON_WIDTH + 40, screenWidth.value - BUTTON_WIDTH],
             )
           : interpolate(
               -translateX.value,
-              [0, BUTTON_WIDTH * 2, dimensions.width],
-              [-BUTTON_WIDTH, 0, dimensions.width - BUTTON_WIDTH],
+              [0, BUTTON_WIDTH * 2, screenWidth.value],
+              [-BUTTON_WIDTH, 0, screenWidth.value - BUTTON_WIDTH],
             ),
       flex: 1,
       height: '100%',
@@ -541,8 +544,8 @@ function Swipeable({ children, isUnread }: { children: React.ReactNode; isUnread
     .onUpdate((event) => {
       translateX.value = clamp(
         event.translationX + previousTranslateX.value,
-        -dimensions.width,
-        dimensions.width,
+        -screenWidth.value,
+        screenWidth.value,
       );
     })
     .onEnd((event) => {
@@ -564,7 +567,7 @@ function Swipeable({ children, isUnread }: { children: React.ReactNode; isUnread
 
       if (left) {
         if (translateX.value < -BUTTON_WIDTH * 3) {
-          translateX.value = withSpring(-dimensions.width, SPRING_CONFIG);
+          translateX.value = withSpring(-screenWidth.value, SPRING_CONFIG);
           runOnJS(onDelete)();
           return;
         }
@@ -584,7 +587,7 @@ function Swipeable({ children, isUnread }: { children: React.ReactNode; isUnread
   }
 
   function onDeleteActionPress() {
-    translateX.value = withSpring(-dimensions.width, SPRING_CONFIG);
+    translateX.value = withSpring(-screenWidth.value, SPRING_CONFIG);
     onDelete();
   }
 
