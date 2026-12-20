@@ -152,9 +152,9 @@ appId: ${APP_ID}
 
 # Assert we are back on the trips list (not still on the form) by checking
 # for the header create button, then verify the new trip appears.
-# The shared E2E account has years of trips. Scrolling down to find this one
-# walks into the past section and the virtualized list drops the new row.
-# A pending create sorts to the top, so wait for it on the first screen.
+# The list leads with the soonest start date. This trip starts today, so it
+# is the first row. Scrolling down walks into older trips and the virtualized
+# list drops it.
 - extendedWaitUntil:
     visible:
       id: "create-trip-button"

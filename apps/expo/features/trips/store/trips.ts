@@ -5,13 +5,18 @@ import { TripSchema } from '@packrat/schemas/trips';
 import { canSync } from 'expo-app/features/auth/store';
 import { apiClient } from 'expo-app/lib/api/packrat';
 import { persistPlugin } from 'expo-app/lib/persist-plugin';
+import { reconcileFullList, withLocalAck } from 'expo-app/lib/utils/reconcileFullList';
 import type { TripInStore } from '../types';
 import { restoreTripDateStrings } from '../utils/tripStoreDates';
 
+export const tripsStore = observable<Record<string, TripInStore>>({});
+
 const listTrips = async () => {
+  const listedAt = Date.now();
   const { data, error } = await apiClient.trips.get({ query: { includePublic: 0 } });
   if (error) throw new Error(`Failed to list trips: ${error.value}`);
-  return TripSchema.array().parse(data);
+  const remote = TripSchema.array().parse(data);
+  return reconcileFullList({ store: tripsStore, remote, listedAt });
 };
 
 const createTrip = async (tripData: TripInStore) => {
@@ -37,7 +42,7 @@ const createTrip = async (tripData: TripInStore) => {
     localUpdatedAt: tripData.localUpdatedAt ?? new Date().toISOString(),
   });
   if (error) throw new Error(`Failed to create trip: ${error.value}`);
-  return TripSchema.parse(data);
+  return withLocalAck(TripSchema.parse(data));
 };
 
 const updateTrip = async ({ id, ...data }: Partial<TripInStore>) => {
@@ -67,10 +72,6 @@ const updateTrip = async ({ id, ...data }: Partial<TripInStore>) => {
   return TripSchema.parse(result);
 };
 
-// Observable trips store
-export const tripsStore = observable<Record<string, TripInStore>>({});
-
-// Sync trips store with backend
 syncObservable(
   tripsStore,
   syncedCrud({

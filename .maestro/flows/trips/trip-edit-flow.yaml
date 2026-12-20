@@ -15,7 +15,8 @@ appId: ${APP_ID}
     text: "Trips"
 - waitForAnimationToEnd
 
-# Tap into the trip created earlier in this run. It sorts to the top.
+# Tap into the trip created earlier in this run. It starts today, so it is
+# the first row.
 - extendedWaitUntil:
     visible:
       id: "trips:list-item-${TRIP_NAME}"
