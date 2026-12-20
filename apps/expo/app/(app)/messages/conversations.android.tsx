@@ -13,7 +13,14 @@ import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import * as Haptics from 'expo-haptics';
 import { router, Stack } from 'expo-router';
 import * as React from 'react';
-import { Dimensions, Platform, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   clamp,
@@ -387,8 +394,6 @@ function SelectMessagesHeader({
   );
 }
 
-const dimensions = Dimensions.get('window');
-
 const BUTTON_WIDTH = 75;
 
 const SPRING_CONFIG = {
@@ -406,6 +411,11 @@ const ACTION_BUTTON_STYLE: ViewStyle = {
 
 function Swipeable({ children }: { children: React.ReactNode }) {
   const { colors } = useColorScheme();
+  const { width } = useWindowDimensions();
+  const screenWidth = useSharedValue(width);
+  React.useEffect(() => {
+    screenWidth.value = width;
+  }, [width, screenWidth]);
   const translateX = useSharedValue(0);
   const previousTranslateX = useSharedValue(0);
   const initialTouchLocation = useSharedValue<{ x: number; y: number } | null>(null);
@@ -420,7 +430,7 @@ function Swipeable({ children }: { children: React.ReactNode }) {
       position: 'absolute',
       flex: 1,
       height: '100%',
-      width: interpolate(translateX.value, [0, dimensions.width], [0, dimensions.width]),
+      width: interpolate(translateX.value, [0, screenWidth.value], [0, screenWidth.value]),
       overflow: 'hidden',
     };
   });
@@ -430,7 +440,7 @@ function Swipeable({ children }: { children: React.ReactNode }) {
       right: 0,
       flex: 1,
       height: '100%',
-      width: interpolate(-translateX.value, [0, dimensions.width], [0, dimensions.width]),
+      width: interpolate(-translateX.value, [0, screenWidth.value], [0, screenWidth.value]),
       overflow: 'hidden',
     };
   });
@@ -487,8 +497,8 @@ function Swipeable({ children }: { children: React.ReactNode }) {
     .onUpdate((event) => {
       translateX.value = clamp(
         event.translationX + previousTranslateX.value,
-        -dimensions.width,
-        dimensions.width,
+        -screenWidth.value,
+        screenWidth.value,
       );
     })
     .onEnd((event) => {
@@ -496,8 +506,8 @@ function Swipeable({ children }: { children: React.ReactNode }) {
       const left = event.translationX < 0 && translateX.value < 0;
 
       if (right) {
-        if (translateX.value > dimensions.width / 2) {
-          translateX.value = withSpring(dimensions.width, SPRING_CONFIG);
+        if (translateX.value > screenWidth.value / 2) {
+          translateX.value = withSpring(screenWidth.value, SPRING_CONFIG);
           runOnJS(onArchive)();
           return;
         }
@@ -506,8 +516,8 @@ function Swipeable({ children }: { children: React.ReactNode }) {
       }
 
       if (left) {
-        if (translateX.value < -dimensions.width / 2) {
-          translateX.value = withSpring(-dimensions.width, SPRING_CONFIG);
+        if (translateX.value < -screenWidth.value / 2) {
+          translateX.value = withSpring(-screenWidth.value, SPRING_CONFIG);
           runOnJS(onArchive)();
           return;
         }

@@ -13,12 +13,12 @@ import { BlurView } from 'expo-blur';
 import { router, Stack } from 'expo-router';
 import * as React from 'react';
 import {
-  Dimensions,
   Image,
   Platform,
   Pressable,
   type TextInputContentSizeChangeEvent,
   type TextStyle,
+  useWindowDimensions,
   View,
   type ViewStyle,
 } from 'react-native';
@@ -42,8 +42,6 @@ const ME = 'Alice';
 
 const HEADER_HEIGHT = Platform.select({ ios: 88, default: 64 });
 
-const dimensions = Dimensions.get('window');
-
 const ROOT_STYLE: ViewStyle = {
   flex: 1,
   minHeight: 2,
@@ -66,6 +64,11 @@ const SCREEN_OPTIONS = { header };
 export default function ChatIos() {
   const { colors, isDarkColorScheme } = useColorScheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const screenWidth = useSharedValue(width);
+  React.useEffect(() => {
+    screenWidth.value = width;
+  }, [width, screenWidth]);
   const { progress } = useReanimatedKeyboardAnimation();
   const textInputHeight = useSharedValue(17);
   const [messages, setMessages] = React.useState(MOCK_MESSAGES);
@@ -118,8 +121,8 @@ export default function ChatIos() {
       const left = event.translationX < 0 && translateX.value < 0;
 
       if (right) {
-        if (translateX.value > dimensions.width / 2) {
-          translateX.value = withSpring(dimensions.width, SPRING_CONFIG);
+        if (translateX.value > screenWidth.value / 2) {
+          translateX.value = withSpring(screenWidth.value, SPRING_CONFIG);
           return;
         }
         translateX.value = withSpring(0, SPRING_CONFIG);
@@ -127,8 +130,8 @@ export default function ChatIos() {
       }
 
       if (left) {
-        if (translateX.value < -dimensions.width / 2) {
-          translateX.value = withSpring(-dimensions.width, SPRING_CONFIG);
+        if (translateX.value < -screenWidth.value / 2) {
+          translateX.value = withSpring(-screenWidth.value, SPRING_CONFIG);
           return;
         }
         translateX.value = withSpring(0, SPRING_CONFIG);

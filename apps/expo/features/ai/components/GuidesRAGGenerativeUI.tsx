@@ -4,15 +4,16 @@ import { Icon } from 'expo-app/components/Icon';
 import { MetaRow, TonalChip } from 'expo-app/components/md3';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
+import { getResponsiveCardWidth } from 'expo-app/lib/utils/responsiveLayout';
 import { useRef, useState } from 'react';
 import {
-  Dimensions,
   Linking,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Pressable,
   ScrollView,
   type ScrollViewInstance,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import type { ToolInvocation } from '../types';
@@ -66,11 +67,11 @@ interface GuidesRAGGenerativeUIProps {
   toolInvocation: GuidesRAGTool;
 }
 
-const { width: screenWidth } = Dimensions.get('window');
-const CARD_WIDTH = screenWidth * 0.75; // 75% of screen width
 const CARD_SPACING = 16;
 
 export function GuidesRAGGenerativeUI({ toolInvocation }: GuidesRAGGenerativeUIProps) {
+  const { width: screenWidth } = useWindowDimensions();
+  const cardWidth = getResponsiveCardWidth({ width: screenWidth });
   const { colors } = useColorScheme();
   const { t } = useTranslation();
   const scrollViewRef = useRef<ScrollViewInstance>(null);
@@ -110,13 +111,13 @@ export function GuidesRAGGenerativeUI({ toolInvocation }: GuidesRAGGenerativeUIP
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const contentOffset = event.nativeEvent.contentOffset.x;
-    const index = Math.round(contentOffset / (CARD_WIDTH + CARD_SPACING));
+    const index = Math.round(contentOffset / (cardWidth + CARD_SPACING));
     setCurrentIndex(index);
   };
 
   const scrollToIndex = (index: number) => {
     scrollViewRef.current?.scrollTo({
-      x: index * (CARD_WIDTH + CARD_SPACING),
+      x: index * (cardWidth + CARD_SPACING),
       animated: true,
     });
   };
@@ -153,7 +154,7 @@ export function GuidesRAGGenerativeUI({ toolInvocation }: GuidesRAGGenerativeUIP
               ref={scrollViewRef}
               horizontal
               showsHorizontalScrollIndicator={false}
-              snapToInterval={CARD_WIDTH + CARD_SPACING}
+              snapToInterval={cardWidth + CARD_SPACING}
               snapToAlignment="start"
               decelerationRate="fast"
               onScroll={handleScroll}
@@ -164,7 +165,7 @@ export function GuidesRAGGenerativeUI({ toolInvocation }: GuidesRAGGenerativeUIP
                   key={guide.file_id}
                   className="overflow-hidden rounded-xl"
                   style={{
-                    width: CARD_WIDTH,
+                    width: cardWidth,
                     marginRight: CARD_SPACING,
                     backgroundColor: colors.card,
                     elevation: 1,
