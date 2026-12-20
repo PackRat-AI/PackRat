@@ -3,12 +3,7 @@ appId: ${APP_ID}
 # Add Item Manually Flow: Tests BUG-1 — adding a manual item to a pack (GH issue #1943)
 # BUG-1: "Failed to save item" error when submitting the manual add form
 # This test verifies the form renders correctly (passes) even though save fails (known bug)
-- launchApp
-- waitForAnimationToEnd
-- extendedWaitUntil:
-    visible:
-      text: "Packs"
-    timeout: 30000
+- runFlow: ../helpers/launch-to-packs.yaml
 
 # Navigate to Packs tab
 - tapOn:

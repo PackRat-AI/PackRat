@@ -1,12 +1,7 @@
 appId: ${APP_ID}
 ---
 # Pack Toggle & Filter Flow: Tests the My Packs/Explore toggle and category filters
-- launchApp
-- waitForAnimationToEnd
-- extendedWaitUntil:
-    visible:
-      text: "Packs"
-    timeout: 30000
+- runFlow: ../helpers/launch-to-packs.yaml
 
 # Navigate to Packs tab
 - tapOn:
