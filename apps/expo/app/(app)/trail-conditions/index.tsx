@@ -1,4 +1,4 @@
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { SearchInput } from '@packrat/ui/src/search-input';
@@ -30,6 +30,7 @@ import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 export default function TrailConditionsScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const { colors } = useColorScheme();
   const { isAuthenticated } = useAuthState();
   const enableTrailConditions = useFeatureFlag('enableTrailConditions');
@@ -51,6 +52,7 @@ export default function TrailConditionsScreen() {
 
   const hasReports = reports.length > 0;
   const isSearching = searchText.trim().length > 0;
+  const largeTitle = <TopAppBarLargeTitle title={t('trailConditions.title')} />;
 
   const renderContent = () => {
     // Trail reports are a server-backed, community feature, so there is nothing to show a
@@ -58,35 +60,48 @@ export default function TrailConditionsScreen() {
     // and will never resolve. Mirrors `GuestLimitedView` on the Swift screen.
     if (isSignedOut) {
       return (
-        <View className="flex-1 items-center justify-center gap-3 px-8">
-          <Icon name="hiking" size={40} color={colors.grey} />
-          <Text variant="heading" className="text-center font-semibold">
-            {t('trailConditions.signedOutTitle')}
-          </Text>
-          <Text variant="subhead" className="text-center text-muted-foreground" wrap>
-            {t('trailConditions.signedOutMessage')}
-          </Text>
-          <Button onPress={() => router.push('/auth')} className="mt-2" label={t('auth.signIn')} />
-        </View>
+        <>
+          {largeTitle}
+          <View className="flex-1 items-center justify-center gap-3 px-8">
+            <Icon name="hiking" size={40} color={colors.grey} />
+            <Text variant="heading" className="text-center font-semibold">
+              {t('trailConditions.signedOutTitle')}
+            </Text>
+            <Text variant="subhead" className="text-center text-muted-foreground" wrap>
+              {t('trailConditions.signedOutMessage')}
+            </Text>
+            <Button
+              onPress={() => router.push('/auth')}
+              className="mt-2"
+              label={t('auth.signIn')}
+            />
+          </View>
+        </>
       );
     }
 
     if (isLoading && !hasReports) {
       return (
-        <View className="flex-1 items-center justify-center py-12">
-          <ActivityIndicator />
-        </View>
+        <>
+          {largeTitle}
+          <View className="flex-1 items-center justify-center py-12">
+            <ActivityIndicator />
+          </View>
+        </>
       );
     }
 
     if (error && !hasReports) {
       return (
-        <ErrorState
-          title={t('trailConditions.loadErrorTitle')}
-          text={t('trailConditions.loadError')}
-          onRetry={() => refetch()}
-          className="py-12"
-        />
+        <>
+          {largeTitle}
+          <ErrorState
+            title={t('trailConditions.loadErrorTitle')}
+            text={t('trailConditions.loadError')}
+            onRetry={() => refetch()}
+            className="py-12"
+          />
+        </>
       );
     }
 
@@ -103,15 +118,19 @@ export default function TrailConditionsScreen() {
         )}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
+        {...appBarScroll}
         ListHeaderComponent={
-          <View className="px-4 py-3">
-            <SearchInput
-              value={searchText}
-              onChangeText={setSearchText}
-              placeholder={t('trailConditions.searchPlaceholder')}
-              containerTestID={testIds.trailConditions.searchInput}
-            />
-          </View>
+          <>
+            {largeTitle}
+            <View className="px-4 py-3">
+              <SearchInput
+                value={searchText}
+                onChangeText={setSearchText}
+                placeholder={t('trailConditions.searchPlaceholder')}
+                containerTestID={testIds.trailConditions.searchInput}
+              />
+            </View>
+          </>
         }
         contentContainerClassName="pb-6"
         refreshControl={

@@ -8,4 +8,8 @@ export type PushPayload = {
   // reportId: a trail report on that trip, opened over it.
   | { tripId: string; reportId?: string }
   | { postId: number }
+  // A shared-pack event; `invited` and `removed` open the Shared Packs screen, `accepted` the pack.
+  | { packId: string; sharedPackEvent: SharedPackPushEvent }
 );
+
+export type SharedPackPushEvent = 'invited' | 'accepted' | 'removed';

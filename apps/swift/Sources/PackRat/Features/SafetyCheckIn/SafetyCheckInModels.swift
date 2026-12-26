@@ -18,7 +18,7 @@ struct EmergencyContact: Codable, Identifiable, Hashable, Sendable {
     var reachableAt: String { canBeNotified ? (email ?? "") : "No email address" }
 }
 
-struct CreateEmergencyContactRequest: Encodable, Sendable {
+struct CreateEmergencyContactRequest: Codable, Hashable, Sendable {
     let id: String
     let name: String
     let phone: String?
@@ -26,7 +26,7 @@ struct CreateEmergencyContactRequest: Encodable, Sendable {
     let isDefault: Bool
 }
 
-struct UpdateEmergencyContactRequest: Encodable, Sendable {
+struct UpdateEmergencyContactRequest: Codable, Hashable, Sendable {
     let name: String
     let phone: String?
     let email: String?
@@ -165,11 +165,25 @@ enum PendingSafetyOperation: Codable, Hashable, Sendable {
     case extend(checkInId: String, expectedReturnAt: Date)
     case end(checkInId: String, outcome: SafetyCheckInOutcome, at: Date)
     case locations(checkInId: String, [SafetyLocationInput])
+    case addContact(CreateEmergencyContactRequest)
+    case updateContact(contactId: String, UpdateEmergencyContactRequest)
+    case deleteContact(contactId: String)
 
-    var checkInId: String {
+    /// The check-in this write belongs to; `nil` for a contact write.
+    var checkInId: String? {
         switch self {
         case .start(_, let request): request.id
         case .extend(let id, _), .end(let id, _, _), .locations(let id, _): id
+        case .addContact, .updateContact, .deleteContact: nil
+        }
+    }
+
+    /// The emergency contact this write changes; `nil` for a check-in write.
+    var contactId: String? {
+        switch self {
+        case .addContact(let request): request.id
+        case .updateContact(let id, _), .deleteContact(let id): id
+        case .start, .extend, .end, .locations: nil
         }
     }
 }

@@ -213,6 +213,7 @@ struct LongTrailDetailView: View {
                 }
             }
         }
+        .macReadableList()
         .navigationTitle(LongTrails.trail(code: code)?.name ?? "Long Trail")
         .toolbar {
             if let goal {
@@ -232,7 +233,7 @@ struct LongTrailDetailView: View {
         .confirmationDialog("Stop following this trail?", isPresented: $confirmingUnfollow, titleVisibility: .visible) {
             Button("Stop Following", role: .destructive) {
                 guard let goal else { return }
-                Task { await appState.tripGoalsVM.delete(goal, context: modelContext) }
+                UserAction.start { await appState.tripGoalsVM.delete(goal, context: modelContext) }
             }
         } message: {
             Text("Your trips still count. Follow it again any time.")

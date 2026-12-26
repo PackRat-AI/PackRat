@@ -1,4 +1,3 @@
-#if os(iOS)
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -41,6 +40,8 @@ struct PlannedRouteSection: View {
                     } label: {
                         Image(systemName: "ellipsis.circle").font(.title3).foregroundStyle(.secondary)
                     }
+                    .menuIndicator(.hidden)
+                    .fixedSize()
                     .accessibilityIdentifier("trip_route_menu")
                 }
                 .padding(14)
@@ -88,4 +89,3 @@ struct PlannedRouteSection: View {
             + " route"
     }
 }
-#endif

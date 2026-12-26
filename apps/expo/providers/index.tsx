@@ -3,6 +3,7 @@ import { BottomSheetModalProvider } from '@expo/ui/community/bottom-sheet';
 import { ActionSheetHost } from '@packrat/ui/src/action-sheet';
 import { AlertHost } from '@packrat/ui/src/alert-host';
 import { PortalHost } from '@rn-primitives/portal';
+import { AppSnackbarHost } from 'expo-app/components/AppSnackbarHost';
 import { ErrorBoundary } from 'expo-app/components/initial/ErrorBoundary';
 import 'expo-app/utils/polyfills';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -24,6 +25,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
                 </ActionSheetProvider>
                 <PortalHost />
                 <AlertHost />
+                <AppSnackbarHost />
                 <ActionSheetHost />
               </KeyboardProvider>
             </GestureHandlerRootView>

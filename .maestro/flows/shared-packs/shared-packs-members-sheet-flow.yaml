@@ -1,0 +1,75 @@
+appId: ${APP_ID}
+---
+# Members sheet: open "Share with people" on the pack created earlier in this run, check the owner
+# controls, validate the email field and create the invite link. Skips when shared packs are off.
+- launchApp
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
+      text: "Packs"
+    timeout: 30000
+- tapOn:
+    text: "Packs"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: "packs:list-item-${PACK_NAME}"
+    direction: DOWN
+    timeout: 15000
+    speed: 40
+    visibilityPercentage: 50
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    id: "packs:list-item-${PACK_NAME}"
+- waitForAnimationToEnd
+- tapOn:
+    id: "pack-more-actions"
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible:
+        text: "Share with people"
+    commands:
+      - tapOn:
+          text: "Share with people"
+      - waitForAnimationToEnd
+      - assertVisible:
+          id: "shared-packs:members-sheet"
+      - extendedWaitUntil:
+          visible:
+            id: "shared-packs:invite-email"
+          timeout: 15000
+      # An incomplete address is caught before anything is sent.
+      - tapOn:
+          id: "shared-packs:invite-email"
+      - inputText: "not-an-email"
+      - tapOn:
+          id: "shared-packs:invite-submit"
+      - assertVisible:
+          text: "Enter a full email address, like sam@example.com."
+      - eraseText: 20
+      - assertVisible:
+          id: "shared-packs:invite-role"
+      - assertVisible:
+          id: "shared-packs:editors-can-invite"
+      # The invite link: create it when it is off, then Copy and Send are offered.
+      - scrollUntilVisible:
+          element:
+            text: "Invite link"
+          direction: DOWN
+          timeout: 10000
+      - runFlow:
+          when:
+            visible:
+              id: "shared-packs:link-create"
+          commands:
+            - tapOn:
+                id: "shared-packs:link-create"
+            - extendedWaitUntil:
+                visible:
+                  id: "shared-packs:link-copy"
+                timeout: 15000
+      - assertVisible:
+          id: "shared-packs:link-send"
+      - back
+      - waitForAnimationToEnd

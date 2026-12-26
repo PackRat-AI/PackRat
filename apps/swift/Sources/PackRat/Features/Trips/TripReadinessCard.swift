@@ -205,7 +205,7 @@ struct TripRemindersRow: View {
             set: { on in
                 settings.setMuted(!on, tripId: trip.id)
                 guard on else { return }
-                Task {
+                UserAction.start {
                     await TripReminderScheduler.requestAuthorizationIfNeeded()
                     notificationsDenied = await PermissionSettings.notificationsDenied()
                 }

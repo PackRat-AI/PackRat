@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { notificationRoute } from '../notificationRoute';
+import { notificationRoute, sharedPackEventOf } from '../notificationRoute';
 
 describe('notificationRoute', () => {
   it('opens the forecast for a weather alert', () => {
@@ -51,5 +51,48 @@ describe('notificationRoute', () => {
     expect(notificationRoute({ weatherLocationId: '  ' })).toBeNull();
     expect(notificationRoute({ weatherLocationId: Number.NaN })).toBeNull();
     expect(notificationRoute({ weatherLocationId: { nested: true } })).toBeNull();
+  });
+});
+
+describe('notificationRoute for shared packs', () => {
+  it('opens the Shared Packs screen for an invite', () => {
+    expect(notificationRoute({ packId: 'p1', sharedPackEvent: 'invited' })).toEqual({
+      pathname: '/shared-packs',
+    });
+  });
+
+  it('opens the pack when an invite is accepted', () => {
+    expect(notificationRoute({ packId: 'p1', sharedPackEvent: 'accepted' })).toEqual({
+      pathname: '/pack/[id]',
+      params: { id: 'p1' },
+    });
+  });
+
+  it('falls back to the Shared Packs screen for an accepted invite without a pack', () => {
+    expect(notificationRoute({ sharedPackEvent: 'accepted' })).toEqual({
+      pathname: '/shared-packs',
+    });
+  });
+
+  it('opens the Shared Packs screen after a removal', () => {
+    expect(notificationRoute({ packId: 'p1', sharedPackEvent: 'removed' })).toEqual({
+      pathname: '/shared-packs',
+    });
+  });
+
+  it('ignores an unknown shared-pack event', () => {
+    expect(notificationRoute({ packId: 'p1', sharedPackEvent: 'edited' })).toBeNull();
+  });
+});
+
+describe('sharedPackEventOf', () => {
+  it('reads a known event', () => {
+    expect(sharedPackEventOf({ sharedPackEvent: 'removed' })).toBe('removed');
+  });
+
+  it('returns null for other pushes and empty payloads', () => {
+    expect(sharedPackEventOf({ tripId: 't1' })).toBeNull();
+    expect(sharedPackEventOf(null)).toBeNull();
+    expect(sharedPackEventOf({ sharedPackEvent: 3 })).toBeNull();
   });
 });

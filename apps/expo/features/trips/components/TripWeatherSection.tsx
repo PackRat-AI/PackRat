@@ -99,7 +99,7 @@ export function TripWeatherSection({ trip }: { trip: Trip }) {
 
   if (plan.kind === 'hidden') return null;
 
-  const card = 'rounded-xl border border-border bg-card';
+  const card = 'rounded-xl bg-card';
 
   const dayTitle = (date: string) => {
     const parsed = parseLocalDate(date);

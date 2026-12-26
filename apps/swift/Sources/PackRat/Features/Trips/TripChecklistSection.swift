@@ -40,7 +40,7 @@ struct TripChecklistSection: View {
             .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
             if !suggestions.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
+                ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
                     HStack(spacing: 8) {
                         ForEach(suggestions, id: \.self) { title in
                             Button {

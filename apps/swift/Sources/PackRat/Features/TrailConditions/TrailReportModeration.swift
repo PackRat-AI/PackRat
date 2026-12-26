@@ -105,7 +105,7 @@ final class TrailReportActions {
     @ObservationIgnored private let moderation = TrailReportModeration.shared
 
     func flag(_ target: Target, reason: TrailReportFlagReason, onHidden: (() -> Void)?) {
-        Task {
+        UserAction.start { [self] in
             do {
                 try await moderation.flag(target.report, reason: reason)
                 alert = TrailReportAlert(
@@ -126,7 +126,7 @@ final class TrailReportActions {
     func askToDelete(_ target: Target) { deleteTarget = target }
 
     fileprivate func block(_ target: Target, onHidden: (() -> Void)?) {
-        Task {
+        UserAction.start { [self] in
             do {
                 try await moderation.block(authorOf: target.report)
                 alert = TrailReportAlert(
@@ -146,7 +146,7 @@ final class TrailReportActions {
     }
 
     fileprivate func delete(_ target: Target, using viewModel: TrailConditionsViewModel, onHidden: (() -> Void)?) {
-        Task {
+        UserAction.start { [self] in
             do {
                 try await viewModel.deleteReport(target.report.id)
                 onHidden?()

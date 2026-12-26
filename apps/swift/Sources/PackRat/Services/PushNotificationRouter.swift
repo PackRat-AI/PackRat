@@ -48,6 +48,14 @@ enum PushNotificationRouter {
         if let postId = (userInfo["postId"] as? Int) ?? (userInfo["postId"] as? String).flatMap(Int.init) {
             return .deepLink(.post(id: postId))
         }
+        // Shared packs: an accepted invite opens the pack; invited and removed
+        // open Shared Packs, where the invite waits or the pack has gone.
+        if let event = userInfo["sharedPackEvent"] as? String {
+            if event == "accepted", let packId = userInfo["packId"] as? String {
+                return .deepLink(.pack(id: packId))
+            }
+            return .deepLink(.sharedPacks)
+        }
         if let tripId = userInfo[tripIdKey] as? String {
             if let reportId = userInfo["reportId"] as? String {
                 return .trailReport(tripId: tripId, reportId: reportId)

@@ -12,4 +12,5 @@ export interface PackItemInput {
   notes?: string;
   image?: string | null;
   catalogItemId?: number;
+  gearItemId?: string | null;
 }

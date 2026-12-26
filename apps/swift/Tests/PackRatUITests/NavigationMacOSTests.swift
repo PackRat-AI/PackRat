@@ -122,7 +122,7 @@ final class NavigationMacOSTests: AppUITestCase {
     private func destinationIsVisible(for label: String, timeout: TimeInterval) -> Bool {
         switch label {
         case "Home":
-            return app.staticTexts["Here's your outdoor dashboard"].waitForExistence(timeout: timeout)
+            return app.staticTexts["Here's your outdoor dashboard."].waitForExistence(timeout: timeout)
         case "Packs":
             return app.buttons["New Pack"].waitForExistence(timeout: timeout)
                 || app.buttons["packs_category_filter"].waitForExistence(timeout: 1)

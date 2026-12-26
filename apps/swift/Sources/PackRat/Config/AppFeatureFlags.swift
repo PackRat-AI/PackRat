@@ -6,6 +6,7 @@ import Foundation
 enum AppFeatureFlags {
     static let enableAppleLocalAI = false
     static let enableFeed = false
+    static let enableGearInventory = false
     static let enableIntroScreens = false
     static let enableLocalAI = true
     static let enableOAuth = true
@@ -33,6 +34,7 @@ enum AppFeatureFlags {
     static let codedDefaults: [String: Bool] = [
         "enableAppleLocalAI": false,
         "enableFeed": false,
+        "enableGearInventory": false,
         "enableIntroScreens": false,
         "enableLocalAI": true,
         "enableOAuth": true,

@@ -37,7 +37,7 @@ export class AIService {
       const { generateText } = await import('ai');
       const resp = await generateText({
         model: perplexity(DEFAULT_MODELS.PERPLEXITY_SEARCH),
-        system: WEB_SEARCH_SYSTEM_PROMPT,
+        instructions: WEB_SEARCH_SYSTEM_PROMPT,
         prompt: query,
       });
 

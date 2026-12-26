@@ -1,0 +1,67 @@
+appId: ${APP_ID}
+---
+# Shared Packs screen: the scope switch, then a list, an empty state or the early-access state.
+# Shared packs sit behind the enableSharedPacks flag, so the flow does nothing when it is off.
+- launchApp
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
+      text: "Packs"
+    timeout: 30000
+- openLink: "packrat://shared-packs"
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible:
+        id: "shared-packs:screen"
+    commands:
+      - assertVisible:
+          id: "shared-packs:scope"
+      - extendedWaitUntil:
+          notVisible:
+            id: "shared-packs:skeleton"
+          timeout: 15000
+      # Shared with me: either cards, invites, or the empty state offering Share a pack.
+      - runFlow:
+          when:
+            visible:
+              id: "shared-packs:empty"
+          commands:
+            - assertVisible:
+                id: "shared-packs:share-a-pack"
+            - tapOn:
+                id: "shared-packs:share-a-pack"
+            - waitForAnimationToEnd
+            - assertVisible:
+                id: "pack-picker:sheet"
+            - back
+            - waitForAnimationToEnd
+      - runFlow:
+          when:
+            visible:
+              id: "shared-packs:error"
+          commands:
+            - tapOn:
+                id: "shared-packs:retry"
+            - waitForAnimationToEnd
+      # Shared by me
+      - tapOn:
+          text: "Shared by me"
+      - waitForAnimationToEnd
+      - extendedWaitUntil:
+          notVisible:
+            id: "shared-packs:skeleton"
+          timeout: 15000
+      - runFlow:
+          when:
+            visible:
+              id: "shared-packs:card-.*"
+          commands:
+            - tapOn:
+                id: "shared-packs:card-.*"
+                index: 0
+            - waitForAnimationToEnd
+            - assertVisible:
+                id: "shared-packs:members-row"
+            - back
+            - waitForAnimationToEnd

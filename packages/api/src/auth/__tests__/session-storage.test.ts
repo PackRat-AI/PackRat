@@ -25,7 +25,8 @@ vi.mock('@better-auth/oauth-provider', () => ({
   oauthProvider: mocks.oauthProvider,
 }));
 
-vi.mock('@packrat/api/auth/auth.helpers', () => ({
+vi.mock('@packrat/api/auth/auth.helpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@packrat/api/auth/auth.helpers')>()),
   generateAppleClientSecret: mocks.generateAppleClientSecret,
   verifyPasswordCompat: vi.fn(),
 }));
@@ -99,7 +100,11 @@ describe('getAuth session storage config', () => {
           get: expect.any(Function),
           set: expect.any(Function),
         }),
-        session: { storeSessionInDatabase: true },
+        session: expect.objectContaining({
+          storeSessionInDatabase: true,
+          expiresIn: 60 * 24 * 60 * 60,
+          updateAge: 24 * 60 * 60,
+        }),
       }),
     );
     expect(mocks.oauthProvider).toHaveBeenCalled();

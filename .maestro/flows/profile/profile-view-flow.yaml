@@ -16,6 +16,14 @@ appId: ${APP_ID}
 - assertVisible:
     id: "sign-out-button"
 
+# Delete account now sits at the bottom of the profile, below Sign out
+- scrollUntilVisible:
+    element:
+      id: "profile:delete-account"
+    direction: DOWN
+- assertVisible:
+    id: "profile:delete-account"
+
 # Go back to stable tab
 - tapOn:
     text: "Packs"

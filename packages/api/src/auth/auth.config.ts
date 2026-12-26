@@ -13,6 +13,10 @@
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import { oauthProvider } from '@better-auth/oauth-provider';
 import { neon } from '@neondatabase/serverless';
+import {
+  SESSION_EXPIRES_IN_SECONDS,
+  SESSION_UPDATE_AGE_SECONDS,
+} from '@packrat/api/auth/auth.helpers';
 import * as schema from '@packrat/db/schema';
 import { type BetterAuthPlugin, betterAuth } from 'better-auth';
 import { admin, bearer, jwt } from 'better-auth/plugins';
@@ -36,6 +40,8 @@ export const auth = betterAuth({
 
   session: {
     storeSessionInDatabase: true,
+    expiresIn: SESSION_EXPIRES_IN_SECONDS,
+    updateAge: SESSION_UPDATE_AGE_SECONDS,
   },
 
   database: drizzleAdapter(db, {

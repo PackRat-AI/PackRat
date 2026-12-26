@@ -2,6 +2,7 @@ import { cors } from '@elysiajs/cors';
 import { resolveMcpBearerUser } from '@packrat/api/auth/mcp-token';
 import { createDb } from '@packrat/api/db';
 import { verifyCFAccessRequest } from '@packrat/api/middleware/cfAccess';
+import { releasePackItemsAddedToOthersPacks } from '@packrat/api/services/sharedPacks/sharedPacksService';
 import { timingSafeEqual } from '@packrat/api/utils/auth';
 import { getEnv } from '@packrat/api/utils/env-validation';
 import { captureApiException } from '@packrat/api/utils/sentry';
@@ -654,8 +655,10 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
       if (!id) return status(400, { error: 'Invalid user id' });
       const db = createDb();
       try {
-        // Cascading FKs handle deletion of all related user data.
+        // Cascading FKs handle deletion of all related user data. Items the
+        // user added to other people's shared packs stay with those packs.
         // Caller must supply a compliance reason for the audit log.
+        await releasePackItemsAddedToOthersPacks(id);
         const deleted = await db
           .tag('admin.deleteUser')
           .delete(users)

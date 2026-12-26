@@ -21,6 +21,7 @@ export function FullScreenDialogHeader({
   canSave,
   saveLabel,
   saveTestID = testIds.tripStats.dialogSaveBtn,
+  closeTestID = testIds.tripStats.dialogCloseBtn,
 }: {
   title: string;
   onClose: () => void;
@@ -30,6 +31,7 @@ export function FullScreenDialogHeader({
   /** The confirm action's label, when it does something other than save ("Send"). */
   saveLabel?: string;
   saveTestID?: string;
+  closeTestID?: string;
 }) {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
@@ -44,7 +46,7 @@ export function FullScreenDialogHeader({
           accessibilityRole="button"
           accessibilityLabel={t('tripStats.dialog.close')}
           android_ripple={{ borderless: true, color: colors.grey5 }}
-          testID={testIds.tripStats.dialogCloseBtn}
+          testID={closeTestID}
         >
           <Icon name="close" size={24} color={colors.foreground} />
         </Pressable>

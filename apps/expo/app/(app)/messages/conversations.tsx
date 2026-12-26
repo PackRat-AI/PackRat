@@ -1,5 +1,5 @@
 import { assertDefined } from '@packrat/guards';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Avatar, AvatarFallback } from '@packrat/ui/src/avatar';
 import { Button } from '@packrat/ui/src/button';
 import { Checkbox } from '@packrat/ui/src/checkbox';
@@ -40,6 +40,7 @@ import Animated, {
 
 export default function ConversationsIosScreen() {
   const [isSelecting, setIsSelecting] = React.useState(false);
+  const appBarScroll = useTopAppBarScroll();
   const isSelectingDerived = useDerivedValue(() => isSelecting);
   const [selectedMessages, setSelectedMessages] = React.useState<string[]>([]);
 
@@ -91,6 +92,8 @@ export default function ConversationsIosScreen() {
         data={ITEMS}
         extraData={[isSelecting, selectedMessages]}
         contentInsetAdjustmentBehavior="automatic"
+        ListHeaderComponent={<TopAppBarLargeTitle title="Messages" />}
+        {...appBarScroll}
         ListFooterComponent={isSelecting ? <View className="h-[46px]" /> : undefined}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}

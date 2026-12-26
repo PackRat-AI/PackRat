@@ -14,7 +14,7 @@ export default function TabLayout() {
 
   return (
     <Tabs screenOptions={{ headerShown: false }}>
-      <Tabs.Screen name="(home)" options={{ title: t('navigation.dashboard') }} />
+      <Tabs.Screen name="(home)" options={{ title: t('navigation.home') }} />
       <Tabs.Screen name="packs" options={{ title: t('navigation.packs') }} />
       <Tabs.Screen
         name="feed"

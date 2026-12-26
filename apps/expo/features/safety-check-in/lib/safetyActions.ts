@@ -4,15 +4,16 @@ import { flushSafetyQueue, safetyStore, updateSafety } from '../store/safetyChec
 import type {
   EmergencyContact,
   IdentifyingGearItem,
+  PendingContactOperation,
   SafetyCheckInOutcome,
   SafetyLocationFix,
 } from '../types';
-import { upsertContact } from '../utils/safetyCheckIn';
 import {
   EMPTY_SAFETY_STATE,
   endCheckIn,
   extendCheckIn,
   hasTrackingCheckIn,
+  queueContactWrite,
   reconcileRemote,
   recordCheckIn,
   startCheckIn,
@@ -30,21 +31,10 @@ const newId = () => nanoid(24);
 
 // ── Contacts ──────────────────────────────────────────────────────────────
 
-/** Refreshes the contact list; offline, the cached list stays so a check-in can still start. */
-export async function loadContacts(): Promise<void> {
-  try {
-    const contacts = await api.listContacts();
-    safetyStore.contacts.set(contacts);
-  } catch (error) {
-    if (!(error instanceof api.SafetyApiError) || error.httpStatus != null) {
-      Sentry.captureException(error, {
-        tags: { feature: 'safetyCheckIn', action: 'loadContacts' },
-      });
-    }
-  }
-}
+export { loadContacts } from '../store/safetyCheckIn';
 
-export async function saveContact({
+/** Saves a contact on the phone at once; the write is sent when there is signal. */
+export function saveContact({
   id,
   name,
   email,
@@ -57,45 +47,52 @@ export async function saveContact({
   email: string;
   phone: string | null;
   isDefault: boolean;
-}): Promise<EmergencyContact> {
+}): void {
   Sentry.addBreadcrumb({
     category: 'safetyCheckIn',
     message: id ? 'Updating emergency contact' : 'Adding emergency contact',
     level: 'info',
   });
-  try {
-    const saved = id
-      ? await api.updateContact({ id, request: { name, email, phone, isDefault } })
-      : await api.createContact({
-          id: newId(),
+  const contactId = id ?? newId();
+  const operation: PendingContactOperation = id
+    ? {
+        kind: 'updateContact',
+        checkInId: null,
+        contactId,
+        request: { name, email, phone, isDefault },
+      }
+    : {
+        kind: 'addContact',
+        checkInId: null,
+        contactId,
+        request: {
+          id: contactId,
           name,
           email,
           phone,
           // The first contact is the default, so every trip has someone preselected.
           isDefault: isDefault || safetyStore.contacts.peek().length === 0,
-        });
-    safetyStore.contacts.set(upsertContact({ contacts: safetyStore.contacts.peek(), saved }));
-    return saved;
-  } catch (error) {
-    Sentry.captureException(error, {
-      tags: { feature: 'safetyCheckIn', action: id ? 'updateContact' : 'addContact' },
-      extra: { httpStatus: error instanceof api.SafetyApiError ? error.httpStatus : null },
-    });
-    throw error;
-  }
+        },
+      };
+  updateSafety((state) =>
+    queueContactWrite({
+      state,
+      operation,
+      now: new Date().toISOString(),
+    }),
+  );
+  void flushSafetyQueue();
 }
 
-export async function removeContact(id: string): Promise<void> {
-  try {
-    await api.deleteContact(id);
-    safetyStore.contacts.set(safetyStore.contacts.peek().filter((c) => c.id !== id));
-  } catch (error) {
-    Sentry.captureException(error, {
-      tags: { feature: 'safetyCheckIn', action: 'deleteContact' },
-      extra: { httpStatus: error instanceof api.SafetyApiError ? error.httpStatus : null },
-    });
-    throw error;
-  }
+export function removeContact(id: string): void {
+  updateSafety((state) =>
+    queueContactWrite({
+      state,
+      operation: { kind: 'deleteContact', checkInId: null, contactId: id },
+      now: new Date().toISOString(),
+    }),
+  );
+  void flushSafetyQueue();
 }
 
 // ── Check-in lifecycle ────────────────────────────────────────────────────

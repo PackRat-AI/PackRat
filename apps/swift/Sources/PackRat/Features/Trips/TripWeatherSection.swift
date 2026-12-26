@@ -127,7 +127,7 @@ struct TripWeatherSection: View {
         Toggle(isOn: Binding(
             get: { trip.sendsWeatherAlerts },
             set: { on in
-                Task { await viewModel.setWeatherAlerts(on, for: trip.id, context: modelContext) }
+                UserAction.start { await viewModel.setWeatherAlerts(on, for: trip.id, context: modelContext) }
             }
         )) {
             VStack(alignment: .leading, spacing: 2) {
@@ -223,7 +223,7 @@ struct TripWeatherSection: View {
             Text("The forecast couldn't be loaded.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            Button("Try Again") { Task { await load() } }
+            Button("Try Again") { UserAction.start { await load() } }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("trip_weather_retry")
         }

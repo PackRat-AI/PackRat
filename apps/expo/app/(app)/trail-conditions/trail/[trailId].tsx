@@ -1,4 +1,4 @@
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
@@ -51,6 +51,7 @@ export default function TrailPageScreen() {
   const { trailId, name } = useLocalSearchParams<{ trailId: string; name?: string }>();
   const router = useRouter();
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const { colors } = useColorScheme();
   const { unit } = useSpeedUnit();
   const trail = useTrail(trailId);
@@ -148,6 +149,7 @@ export default function TrailPageScreen() {
       <Stack.Screen options={{ ...getAppBarOptions(), title: t('trailConditions.trail') }} />
       <ScrollView
         contentContainerClassName="gap-5 p-4 pb-10"
+        {...appBarScroll}
         refreshControl={
           <RefreshControl
             refreshing={reports.isRefetching}
@@ -160,6 +162,10 @@ export default function TrailPageScreen() {
           />
         }
       >
+        {/* The large title carries its own 16dp inset; cancel the content's p-4. */}
+        <View className="-mx-4 -mt-4">
+          <TopAppBarLargeTitle title={t('trailConditions.trail')} />
+        </View>
         {region ? (
           <View
             className="h-52 overflow-hidden rounded-2xl"

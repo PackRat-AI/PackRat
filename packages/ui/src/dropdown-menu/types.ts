@@ -15,6 +15,8 @@ type DropdownItem = {
   hidden?: boolean;
   // icon or image, not both — image has higher priority
   icon?: DropdownIcon;
+  /** A MaterialCommunityIcons name drawn as the item's leading icon on Android. */
+  androidIcon?: string;
   image?: { url?: string; cornerRadius?: number; tint?: string };
 };
 

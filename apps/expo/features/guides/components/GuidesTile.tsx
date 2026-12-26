@@ -1,47 +1,17 @@
-import { ListItem } from '@packrat/ui/src/list';
-import { Icon } from 'expo-app/components/Icon';
-import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
+import { HomeRow } from 'expo-app/features/home/components/HomeRow';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { useRouter } from 'expo-router';
-import { View } from 'react-native';
 
 export const GuidesTile = () => {
   const router = useRouter();
-  const { colors } = useColorScheme();
   const { t } = useTranslation();
-
-  const handlePress = () => {
-    router.push('/guides');
-  };
-
   return (
-    <ListItem
-      className={'ios:pl-0 pl-2'}
-      titleClassName="text-lg"
-      leftView={
-        <View className="px-3">
-          <View className="h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-            <Icon
-              ios={{ useMaterialIcon: true }}
-              name="menu-book"
-              size={24}
-              color={colors.primary}
-            />
-          </View>
-        </View>
-      }
-      rightView={
-        <View className="flex-1 flex-row items-center justify-center px-4">
-          <Icon name="chevron-right" size={17} color={colors.grey} />
-        </View>
-      }
-      item={{
-        title: t('guides.guides'),
-        subTitle: t('guides.browseGuides'),
-      }}
-      onPress={handlePress}
-      target="Cell"
-      index={0}
+    <HomeRow
+      title={t('guides.guides')}
+      subtitle={t('home.rowSubtitles.guides')}
+      icon="book-open-variant"
+      iconClassName="bg-amber-700"
+      onPress={() => router.push('/guides')}
     />
   );
 };

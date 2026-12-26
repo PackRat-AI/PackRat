@@ -31,7 +31,9 @@ export function CatalogItemImage({ imageUrl, ...imageProps }: PackItemImageProps
       // pixels and full-size bitmaps exhaust memory on Android.
       resizeMethod="resize"
       {...imageProps}
-      className={`bg-muted ${imageProps.className}`}
+      // The fill and the rounding belong to the image itself. A rounded, clipping parent with its
+      // own background lets that background show as a thin arc at each corner on Android.
+      className={`${imageProps.className?.includes('bg-') ? '' : 'bg-muted '}${imageProps.className ?? ''}`}
     />
   );
 }

@@ -20,10 +20,19 @@ struct RemoteImage<Placeholder: View>: View {
         if let imageURL = APIClient.resolvedImageURL(url) {
             LazyImage(url: imageURL) { state in
                 if let image = state.image {
-                    image
-                        .resizable()
-                        .aspectRatio(contentMode: contentMode)
-                        .transition(.opacity)
+                    if contentMode == .fill {
+                        // Fill sizes to the frame it is given and crops the
+                        // rest; a bare aspect-fill image grows past its frame.
+                        Color.clear
+                            .overlay { image.resizable().scaledToFill() }
+                            .clipped()
+                            .transition(.opacity)
+                    } else {
+                        image
+                            .resizable()
+                            .aspectRatio(contentMode: contentMode)
+                            .transition(.opacity)
+                    }
                 } else if state.error != nil {
                     placeholder()
                 } else {

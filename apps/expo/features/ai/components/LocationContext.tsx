@@ -4,9 +4,10 @@ import { useTemperatureUnit } from 'expo-app/features/auth/hooks/useTemperatureU
 import { LocationPicker } from 'expo-app/features/weather/components/LocationPicker';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
+import { testIds } from 'expo-app/lib/testIds';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { TouchableOpacity, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import type { WeatherLocation } from '../../weather/types';
 
 interface LocationContextProps {
@@ -15,40 +16,31 @@ interface LocationContextProps {
 }
 
 export function LocationContext({ location, onSetLocation }: LocationContextProps) {
-  const { colors } = useColorScheme();
   const { t } = useTranslation();
   const [showLocationPicker, setShowLocationPicker] = useState(false);
   const { displayTemperature } = useTemperatureUnit();
 
   if (!location) {
     return (
-      <View className="px-4 pb-2 pt-4">
-        <TouchableOpacity
+      <View className="flex-row px-4 pb-2 pt-2">
+        <AssistChip
+          icon="map-marker-plus-outline"
+          label={t('ai.location.addLocation')}
           onPress={() => router.push('/weather')}
-          className="bg-muted/30 flex-row items-center gap-2 rounded-full px-3 py-2"
-        >
-          <Icon name="map-marker-radius-outline" size={16} color={colors.primary} />
-          <Text className="flex-1 text-sm font-medium">{t('ai.location.addLocation')}</Text>
-          <Icon name="chevron-right" size={16} color={colors.grey2} />
-        </TouchableOpacity>
+        />
       </View>
     );
   }
 
   return (
     <>
-      <View className="px-4 pb-2 pt-4">
-        <TouchableOpacity
+      <View className="flex-row px-4 pb-2 pt-2">
+        <AssistChip
+          icon="map-marker-radius-outline"
+          label={`${location.name} · ${displayTemperature(location.temperature)}`}
+          trailingIcon="menu-down"
           onPress={() => setShowLocationPicker(true)}
-          className="bg-muted/30 flex-row items-center gap-2 rounded-full px-3 py-2"
-        >
-          <Icon name="map-marker-radius-outline" size={16} color={colors.primary} />
-          <Text className="flex-1 text-sm font-medium">{location.name}</Text>
-          <Text className="mr-1 text-sm text-muted-foreground">
-            {displayTemperature(location.temperature)}
-          </Text>
-          <Icon name="chevron-down" size={16} color={colors.grey2} />
-        </TouchableOpacity>
+        />
       </View>
       <LocationPicker
         open={showLocationPicker}
@@ -57,5 +49,37 @@ export function LocationContext({ location, onSetLocation }: LocationContextProp
         onSelect={onSetLocation}
       />
     </>
+  );
+}
+
+/** MD3 assist chip: 32dp, 8dp corners, outlined, an 18dp leading icon in primary. */
+function AssistChip({
+  icon,
+  label,
+  trailingIcon,
+  onPress,
+}: {
+  icon: string;
+  label: string;
+  trailingIcon?: string;
+  onPress: () => void;
+}) {
+  const { colors } = useColorScheme();
+  return (
+    <View className="overflow-hidden rounded-lg border border-border">
+      <Pressable
+        onPress={onPress}
+        android_ripple={{ color: colors.grey5 }}
+        accessibilityRole="button"
+        testID={testIds.aiChat.locationChip}
+        className="h-8 flex-row items-center gap-2 pl-2 pr-4"
+      >
+        <Icon name={icon} size={18} color={colors.primary} />
+        <Text variant="subhead" className="font-medium" numberOfLines={1}>
+          {label}
+        </Text>
+        {trailingIcon ? <Icon name={trailingIcon} size={18} color={colors.grey} /> : null}
+      </Pressable>
+    </View>
   );
 }

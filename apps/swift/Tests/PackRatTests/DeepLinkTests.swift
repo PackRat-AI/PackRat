@@ -41,6 +41,15 @@ struct DeepLinkTests {
         #expect(DeepLink.parse(URL(string: "packrat://p/\(id)")!) == .sharedPost(publicId: id))
     }
 
+    @Test("routes packratai.com/packs/<id> share links to .pack")
+    func sharedPackLink() {
+        let id = "d0b6c7a2-1f3e-4a5b-9c8d-7e6f5a4b3c2d"
+        #expect(DeepLink.parse(URL(string: "https://packratai.com/packs/\(id)")!) == .pack(id: id))
+        #expect(DeepLink.parse(URL(string: "https://www.packratai.com/packs/\(id)")!) == .pack(id: id))
+        let bare = URL(string: "https://packratai.com/packs")!
+        #expect(DeepLink.parse(bare) == .unknown(bare))
+    }
+
     @Test("ignores other web links")
     func otherWebLinks() {
         let elsewhere = URL(string: "https://example.com/p/abc")!
@@ -79,10 +88,22 @@ struct DeepLinkTests {
     @Test("applies parsed links to native navigation state")
     func appliesLinksToNavigationState() {
         let state = AppState()
+        state.packsVM.packs = [
+            Pack(id: "pack-1", userId: "u1", name: "Mine", description: nil, category: .hiking,
+                 isPublic: false, image: nil, tags: nil, templateId: nil, deleted: false,
+                 isAIGenerated: nil, items: [], totalWeight: nil, baseWeight: nil,
+                 wornWeight: nil, consumableWeight: nil, createdAt: nil, updatedAt: nil),
+        ]
 
         #expect(state.apply(.pack(id: "pack-1")))
         #expect(state.navItem == .packs)
         #expect(state.selectedPackId == "pack-1")
+        #expect(state.pendingPackLink == nil)
+
+        // Someone else's shared pack has no row to select; it opens over the screen.
+        #expect(state.apply(.pack(id: "shared-pack")))
+        #expect(state.selectedPackId == "pack-1")
+        #expect(state.pendingPackLink == "shared-pack")
 
         #expect(state.apply(.trip(id: "trip-1")))
         #expect(state.navItem == .trips)

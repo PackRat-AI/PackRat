@@ -201,7 +201,7 @@ struct PackCatalogBrowserSheet: View {
                     prompt: "Search tents, packs, sleeping bags…"
                 )
                 #else
-                .searchable(text: $viewModel.searchText, prompt: "Search gear…")
+                .sheetSearchField(text: $viewModel.searchText, prompt: "Search gear")
                 #endif
                 .onChange(of: viewModel.searchText) { viewModel.onSearchTextChanged() }
                 .toolbar {
@@ -227,7 +227,7 @@ struct PackCatalogBrowserSheet: View {
 
     private var addButton: some View {
         Button {
-            Task { await addSelected() }
+            UserAction.start { await addSelected() }
         } label: {
             if viewModel.isAdding {
                 ProgressView().controlSize(.small)
@@ -367,8 +367,11 @@ struct PackCatalogBrowserSheet: View {
             Button("Clear") { viewModel.clearSelection() }
                 .font(.callout)
                 .accessibilityIdentifier("pack_catalog_clear")
+            // A Mac sheet already shows the toolbar's Add at the bottom, right
+            // under this bar, so a second one would just repeat it.
+            #if os(iOS)
             Button {
-                Task { await addSelected() }
+                UserAction.start { await addSelected() }
             } label: {
                 if viewModel.isAdding {
                     ProgressView().controlSize(.small)
@@ -380,6 +383,7 @@ struct PackCatalogBrowserSheet: View {
             .buttonStyle(.borderedProminent)
             .disabled(!viewModel.canAdd)
             .accessibilityIdentifier("pack_catalog_confirm_add_bar")
+            #endif
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

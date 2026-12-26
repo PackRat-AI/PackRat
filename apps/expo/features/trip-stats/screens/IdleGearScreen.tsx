@@ -1,4 +1,4 @@
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Text } from '@packrat/ui/src/text';
 import { Icon } from 'expo-app/components/Icon';
 import { useWeightUnit } from 'expo-app/features/auth/hooks/useWeightUnit';
@@ -16,6 +16,7 @@ import type { IdleGearItem } from '../utils/idleGear';
 /** Gear no finished trip carried in a year: never taken first, then the longest idle. */
 export function IdleGearScreen() {
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
   const router = useRouter();
   const { colors } = useColorScheme();
   const { unit, convertWeight } = useWeightUnit();
@@ -60,17 +61,21 @@ export function IdleGearScreen() {
     <SafeAreaView className="flex-1" edges={['bottom']}>
       <Stack.Screen options={{ ...getAppBarOptions(), title: t('tripStats.idleGear.title') }} />
       {gear.items.length === 0 ? (
-        <View className="flex-1 items-center justify-center gap-3 px-8">
-          <Icon name="check-circle-outline" size={48} color={colors.grey} />
-          <Text variant="title3" className="text-center font-medium">
-            {t('tripStats.idleGear.emptyTitle')}
-          </Text>
-          <Text variant="body" className="text-center text-muted-foreground">
-            {t('tripStats.idleGear.emptyBody')}
-          </Text>
-        </View>
+        <>
+          <TopAppBarLargeTitle title={t('tripStats.idleGear.title')} />
+          <View className="flex-1 items-center justify-center gap-3 px-8">
+            <Icon name="check-circle-outline" size={48} color={colors.grey} />
+            <Text variant="title3" className="text-center font-medium">
+              {t('tripStats.idleGear.emptyTitle')}
+            </Text>
+            <Text variant="body" className="text-center text-muted-foreground">
+              {t('tripStats.idleGear.emptyBody')}
+            </Text>
+          </View>
+        </>
       ) : (
-        <ScrollView contentContainerClassName="pb-8">
+        <ScrollView contentContainerClassName="pb-8" {...appBarScroll}>
+          <TopAppBarLargeTitle title={t('tripStats.idleGear.title')} />
           {neverTaken.length > 0 ? (
             <>
               <Text variant="subhead" className="px-4 pt-4 pb-1 font-medium text-primary">

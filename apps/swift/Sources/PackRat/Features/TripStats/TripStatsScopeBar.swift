@@ -9,7 +9,7 @@ struct TripStatsScopeBar: View {
     let activities: [TripActivity]
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
             HStack(spacing: 8) {
                 Menu {
                     Picker("Year", selection: $scope.year) {

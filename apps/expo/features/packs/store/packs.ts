@@ -2,7 +2,7 @@ import { observable, syncState } from '@legendapp/state';
 import { syncObservable } from '@legendapp/state/sync';
 import { syncedCrud } from '@legendapp/state/sync-plugins/crud';
 import { PackWithWeightsSchema } from '@packrat/schemas/packs';
-import { isAuthed } from 'expo-app/features/auth/store';
+import { canSync } from 'expo-app/features/auth/store';
 import { apiClient } from 'expo-app/lib/api/packrat';
 import { persistPlugin } from 'expo-app/lib/persist-plugin';
 import type { PackInStore } from '../types';
@@ -61,8 +61,8 @@ syncObservable(
       retrySync: true,
       name: 'packs',
     },
-    waitFor: isAuthed,
-    waitForSet: isAuthed,
+    waitFor: canSync,
+    waitForSet: canSync,
     retry: {
       infinite: true,
       backoff: 'exponential',

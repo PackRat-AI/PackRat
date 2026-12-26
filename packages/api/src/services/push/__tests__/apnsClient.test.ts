@@ -167,6 +167,25 @@ describe('sendApnsPush', () => {
     expect(body).not.toHaveProperty('tripId');
   });
 
+  it('routes a shared-pack notification by packId and event', async () => {
+    const { sendApnsPush } = await loadClient();
+
+    await sendApnsPush({
+      env,
+      deviceToken: 'device-1',
+      payload: {
+        alert: { title: 'Sam joined JMT', body: 'Sam accepted your invite.' },
+        packId: 'pack-1',
+        sharedPackEvent: 'accepted',
+      },
+    });
+
+    const init = fetchMock.mock.calls[0]?.[1] as { body: string };
+    const body = JSON.parse(init.body);
+    expect(body).toMatchObject({ packId: 'pack-1', sharedPackEvent: 'accepted' });
+    expect(body).not.toHaveProperty('postId');
+  });
+
   it('passes an explicit sound and badge through instead of the default', async () => {
     const { sendApnsPush } = await loadClient();
 

@@ -685,10 +685,13 @@ struct PackTemplateTotalsTests {
 
 @Suite("PackRatError")
 struct PackRatErrorTests {
-    @Test("unauthorized has descriptive message")
+    @Test("unauthorized asks to sign in, without naming the mechanism")
     func unauthorizedDescription() {
-        let err = PackRatError.unauthorized
-        #expect(err.errorDescription?.contains("session") == true || err.errorDescription?.contains("sign") == true)
+        let description = PackRatError.unauthorized.errorDescription ?? ""
+        #expect(description.localizedCaseInsensitiveContains("sign in"))
+        #expect(!description.localizedCaseInsensitiveContains("session"))
+        // Still lands in the account-required bucket that offers sign-in.
+        #expect(FriendlyErrorPresentation(description).accessibilityIdentifier == "account_required_error_state")
     }
 
     @Test("httpError includes message")

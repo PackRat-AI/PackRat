@@ -130,10 +130,9 @@ async function fetchOnlineContent(contentUrl: string): Promise<FetchedContent> {
 }
 
 type TextPart = { type: 'text'; text: string };
-type ImagePart = { type: 'image'; image: string };
-type FilePart = { type: 'file'; data: string; mediaType: string };
+type FilePart = { type: 'file'; data: string | URL; mediaType: string };
 
-function buildPromptParts(content: FetchedContent): Array<TextPart | ImagePart | FilePart> {
+function buildPromptParts(content: FetchedContent): Array<TextPart | FilePart> {
   const { transcript, videoUrl, imageUrls, caption } = content;
   const captionPrefix = caption ? `Retrieved Caption: ${caption}\n\n` : '';
   if (transcript) {
@@ -160,7 +159,9 @@ function buildPromptParts(content: FetchedContent): Array<TextPart | ImagePart |
         type: 'text',
         text: `${captionPrefix}Please analyze the following slideshow images and identify all packing/gear items:`,
       },
-      ...imageUrls.map((image): ImagePart => ({ type: 'image', image })),
+      ...imageUrls.map(
+        (url): FilePart => ({ type: 'file', data: new URL(url), mediaType: 'image' }),
+      ),
     ];
   }
   throw new Error('No content found in TikTok post (no images or video)');
@@ -239,7 +240,7 @@ export async function importPackTemplateFromOnlineContent({
   const { object: analysis } = await generateObject({
     model: google('gemini-3-flash-preview'),
     schema: AIPackAnalysisSchema,
-    system: SYSTEM_PROMPT,
+    instructions: SYSTEM_PROMPT,
     prompt: [{ role: 'user', content: buildPromptParts(content) }],
     temperature: 0.2,
   });

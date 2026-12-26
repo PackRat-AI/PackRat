@@ -2,8 +2,8 @@ import { CreatePackItemForm } from 'expo-app/features/packs/screens/CreatePackIt
 import { useLocalSearchParams } from 'expo-router';
 
 export default function NewItemScreen() {
-  const { packId } = useLocalSearchParams();
+  const { packId, remote } = useLocalSearchParams<{ packId: string; remote?: string }>();
 
   // TODO: We will need a pack item and a standard item creat / edit form.
-  return <CreatePackItemForm packId={packId as string} />;
+  return <CreatePackItemForm packId={packId} remote={remote === '1'} />;
 }

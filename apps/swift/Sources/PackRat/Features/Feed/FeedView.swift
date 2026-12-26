@@ -48,7 +48,7 @@ struct FeedView: View {
             }
         }
         .task { if authManager.isAuthenticated && viewModel.posts.isEmpty { await viewModel.load() } }
-        .refreshable { if authManager.isAuthenticated { await viewModel.load(refresh: true) } }
+        .userRefreshable { if authManager.isAuthenticated { await viewModel.load(refresh: true) } }
         .sheet(isPresented: $showingCompose) {
             ComposePostView(viewModel: viewModel)
         }
@@ -128,6 +128,12 @@ private struct FeedLibraryMenu: View {
 /// Saved posts or posts I'm tagged in. Changes made here are mirrored into
 /// the community feed.
 struct ScopedPostListView: View {
+    #if os(macOS)
+    private static let pressVerb = "Click"
+    #else
+    private static let pressVerb = "Tap"
+    #endif
+
     let scope: FeedScope
     @State private var viewModel: FeedViewModel
 
@@ -150,7 +156,7 @@ struct ScopedPostListView: View {
                 if scope == .saved {
                     EmptyStateView(
                         "Nothing Saved Yet",
-                        subtitle: "Tap the bookmark on any post to keep it here. Only you can see what you save.",
+                        subtitle: "\(Self.pressVerb) the bookmark on any post to keep it here. Only you can see what you save.",
                         systemImage: "bookmark",
                         accessibilityIdentifier: "feed_saved_empty"
                     )
@@ -171,7 +177,7 @@ struct ScopedPostListView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .task { if viewModel.posts.isEmpty { await viewModel.load() } }
-        .refreshable { await viewModel.load(refresh: true) }
+        .userRefreshable { await viewModel.load(refresh: true) }
         .feedAlerts(viewModel)
         .accessibilityIdentifier(scope == .saved ? "feed_saved_screen" : "feed_tagged_screen")
     }

@@ -16,7 +16,7 @@
 import { generateId } from '@ai-sdk/provider-utils';
 import { isString } from '@packrat/guards';
 import { safeJsonStringify } from '@packrat/utils';
-import type { LlamaLanguageModel } from '@react-native-ai/llama';
+import type { LanguageModel } from 'ai';
 
 // Minimal structural slice of LanguageModelV2CallOptions we need
 type Prompt = ReadonlyArray<{
@@ -143,6 +143,34 @@ function convertPromptToLlamaMessages(prompt: Prompt): LlamaMessage[] {
   return out;
 }
 
+/**
+ * The slice of `LlamaLanguageModel` this wrapper uses. Structural, so the real
+ * model satisfies it and a test can supply a stand-in context.
+ */
+type LlamaCompletionResult = {
+  text?: string;
+  content?: string;
+  tool_calls?: ReadonlyArray<{ id?: string; function: { name: string; arguments: string } }>;
+  timings?: { prompt_n?: number; predicted_n?: number };
+};
+
+type LlamaCompletionParams = {
+  messages: LlamaMessage[];
+  tools?: object[];
+  tool_choice?: string;
+  temperature?: number;
+  n_predict?: number;
+  top_p?: number;
+  top_k?: number;
+};
+
+export type LlamaModelLike = {
+  readonly modelId: string;
+  getContext(): {
+    completion(params: LlamaCompletionParams): Promise<LlamaCompletionResult>;
+  } | null;
+};
+
 function convertTools(tools: CallOptions['tools']): object[] | undefined {
   if (!tools?.length) return undefined;
   const fns = [...tools].filter((t) => t.type === 'function');
@@ -158,7 +186,7 @@ export class LlamaToolsWrapper {
   readonly supportedUrls = {};
   readonly provider = 'llama';
 
-  constructor(private readonly inner: LlamaLanguageModel) {}
+  constructor(private readonly inner: LlamaModelLike) {}
 
   get modelId() {
     return this.inner.modelId;
@@ -181,7 +209,7 @@ export class LlamaToolsWrapper {
           controller.enqueue({ type: 'stream-start', warnings: [] });
 
           const result = await context.completion({
-            messages: messages as Parameters<typeof context.completion>[0]['messages'],
+            messages,
             tools: llamaTools,
             tool_choice: llamaTools ? 'auto' : undefined,
             temperature: options.temperature,
@@ -229,4 +257,13 @@ export class LlamaToolsWrapper {
 
     return { stream };
   }
+}
+
+/**
+ * The wrapper as the AI SDK's `LanguageModel`. It implements the v2 model spec
+ * structurally; the SDK adapts v2 models at runtime.
+ */
+export function asLanguageModel(wrapper: LlamaToolsWrapper): LanguageModel {
+  // safe-cast: LlamaToolsWrapper is structurally a LanguageModelV2; double-cast through unknown is required because two incompatible @ai-sdk/provider versions are installed
+  return wrapper as unknown as LanguageModel;
 }

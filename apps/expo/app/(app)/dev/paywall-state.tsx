@@ -1,4 +1,5 @@
 import { isInEarlyAccess, PACKRAT_PRO_ENTITLEMENT } from '@packrat/config';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Text } from '@packrat/ui/src/text';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useConnectivity } from 'expo-app/features/purchases/hooks/useConnectivity';
@@ -18,6 +19,7 @@ import { Platform, RefreshControl, ScrollView, View } from 'react-native';
  * Reached from Settings → Developer → Paywall State (dev builds only).
  */
 export default function PaywallStateScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const connectivity = useConnectivity();
   const {
     data: customerInfo,
@@ -68,6 +70,7 @@ export default function PaywallStateScreen() {
     <>
       <Stack.Screen options={{ title: 'Paywall State' }} />
       <ScrollView
+        {...appBarScroll}
         className="flex-1 px-4 py-6"
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}

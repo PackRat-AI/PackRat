@@ -1,13 +1,8 @@
 import { AlertAnchor, type AlertMethods } from '@packrat/ui/src/alert';
-import {
-  isLoadingAtom,
-  isSignOutRedirectingAtom,
-  showSignOutPromptAtom,
-  suppressSignOutNavAtom,
-} from 'expo-app/features/auth/atoms/authAtoms';
+import { showSignOutPromptAtom } from 'expo-app/features/auth/atoms/authAtoms';
+import { reloadApp } from 'expo-app/features/auth/lib/accountSwitch';
 import AsyncStorage from 'expo-app/lib/asyncStorage';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
-import { router } from 'expo-router';
 import { useSetAtom } from 'jotai';
 import { useEffect, useRef } from 'react';
 
@@ -18,9 +13,6 @@ import { useEffect, useRef } from 'react';
 export function SignOutPrompt() {
   const { t } = useTranslation();
   const alertRef = useRef<AlertMethods>(null);
-  const setIsLoading = useSetAtom(isLoadingAtom);
-  const setIsSignOutRedirecting = useSetAtom(isSignOutRedirectingAtom);
-  const setSuppressSignOutNav = useSetAtom(suppressSignOutNavAtom);
   const setShowSignOutPrompt = useSetAtom(showSignOutPromptAtom);
 
   useEffect(() => {
@@ -32,30 +24,28 @@ export function SignOutPrompt() {
           text: t('auth.stayLoggedOut'),
           style: 'cancel',
           onPress: async () => {
-            // Clear spinner first so AppLayout doesn't show auth screen,
-            // then release the suppress flag and navigate home as guest.
+            // The spinner stays up until the relaunch; nothing renders the stale stores meanwhile.
             setShowSignOutPrompt(false);
-            setIsLoading(false);
-            setIsSignOutRedirecting(false);
-            setSuppressSignOutNav(false);
             await AsyncStorage.setItem('skipped_login', 'true');
-            router.replace('/');
+            // Relaunch so no store keeps the signed-out account's rows in memory; the launch
+            // drops them and brings back guest data kept separate earlier.
+            await reloadApp();
           },
         },
         {
           text: t('auth.signInAgain'),
           style: 'destructive',
-          onPress: () => {
-            // Release suppress while isLoadingAtom is still true — AppLayout's
-            // useEffect sees isLoadingGlobal=true && !isAuthed and navigates to
-            // /auth via the NativeTabs-safe useEffect path.
+          onPress: async () => {
+            // Relaunch for the same reason; with no account and no guest choice, the launch opens
+            // the sign-in screen.
             setShowSignOutPrompt(false);
-            setSuppressSignOutNav(false);
+            await AsyncStorage.removeItem('skipped_login');
+            await reloadApp();
           },
         },
       ],
     });
-  }, [t, setIsLoading, setIsSignOutRedirecting, setSuppressSignOutNav, setShowSignOutPrompt]);
+  }, [t, setShowSignOutPrompt]);
 
   return <AlertAnchor ref={alertRef} />;
 }

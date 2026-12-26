@@ -29,7 +29,7 @@ appId: ${APP_ID}
 
 # Assert pack detail loaded
 - assertVisible:
-    text: "Pack Details"
+    id: "pack-more-actions"
 
 # Tap Add Item
 - tapOn:

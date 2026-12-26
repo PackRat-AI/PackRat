@@ -4,12 +4,10 @@ import { Form, FormItem, FormSection } from '@packrat/ui/src/form';
 import { Text } from '@packrat/ui/src/text';
 import { TextField } from '@packrat/ui/src/text-field';
 import { useForm } from '@tanstack/react-form';
-import { needsReauthAtom } from 'expo-app/features/auth/atoms/authAtoms';
 import { useAuth } from 'expo-app/features/auth/hooks/useAuth';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { Link, router, Stack, useLocalSearchParams } from 'expo-router';
-import { useAtomValue } from 'jotai';
 import * as React from 'react';
 import { Image, Platform, View } from 'react-native';
 import {
@@ -38,7 +36,6 @@ export default function LoginScreen() {
   const [isLoading, setIsLoading] = React.useState(false);
   const [focusedTextField, setFocusedTextField] = React.useState<'email' | 'password' | null>(null);
   const { redirectTo } = useLocalSearchParams<{ redirectTo: string }>();
-  const needsReauth = useAtomValue(needsReauthAtom);
 
   const form = useForm({
     defaultValues: {
@@ -51,8 +48,10 @@ export default function LoginScreen() {
     onSubmit: async ({ value }) => {
       try {
         setIsLoading(true);
-        await signIn({ email: value.email, password: value.password });
-        // Navigation is handled in function after successful login
+        const signedIn = await signIn({ email: value.email, password: value.password });
+        // Navigation is handled in function after successful login. A declined account switch
+        // resolves false and stays here, so the form must be usable again.
+        if (!signedIn) setIsLoading(false);
       } catch (error) {
         setIsLoading(false);
         showAlert({
@@ -209,17 +208,15 @@ export default function LoginScreen() {
           </View>
         ) : (
           <View className="flex-row justify-between py-4 pl-6 pr-8">
-            {!needsReauth && (
-              <Button
-                variant="plain"
-                className="px-2"
-                onPress={() => {
-                  router.replace('/auth/(create-account)');
-                }}
-              >
-                <Text className="px-0.5 text-sm text-primary">{t('auth.createAccount')}</Text>
-              </Button>
-            )}
+            <Button
+              variant="plain"
+              className="px-2"
+              onPress={() => {
+                router.replace('/auth/(create-account)');
+              }}
+            >
+              <Text className="px-0.5 text-sm text-primary">{t('auth.createAccount')}</Text>
+            </Button>
             <View className="ml-auto">
               <form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting]}>
                 {([canSubmit, _isSubmitting]) => (

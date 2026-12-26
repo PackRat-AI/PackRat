@@ -66,6 +66,7 @@ final class OutboxService {
     private let templateService: PackTemplateService
     private let trailConditionsService: TrailConditionsService
     private let tripStatsService: TripStatsService
+    private let gearService: any GearSyncing
 
     init(
         packService: PackService = .shared,
@@ -73,8 +74,10 @@ final class OutboxService {
         templateService: PackTemplateService = .shared,
         trailConditionsService: TrailConditionsService = .shared,
         tripStatsService: TripStatsService = .shared,
+        gearService: any GearSyncing = GearService.shared,
         defaults: UserDefaults = .standard
     ) {
+        self.gearService = gearService
         self.defaults = defaults
         let storedSync = defaults.double(forKey: Self.lastSyncedAtKey)
         // Assigned directly rather than via `recordSync` so hydration doesn't
@@ -172,7 +175,12 @@ final class OutboxService {
     @discardableResult
     func flush(context: ModelContext?) async -> Bool {
         guard let context, !isFlushing else { return false }
-        guard NetworkMonitor.shared.isConnected, KeychainService.shared.sessionToken != nil else {
+        // Only a signed-in account with a live sign-in replays. While the sign-in
+        // has expired the token is gone, so the queue waits instead of retrying.
+        guard NetworkMonitor.shared.isConnected,
+              KeychainService.shared.sessionToken != nil,
+              let owner = AccountScope.currentOwnerId
+        else {
             return false
         }
 
@@ -187,12 +195,8 @@ final class OutboxService {
             refreshCounts(context)
         }
 
-        let now = Date()
-        var descriptor = FetchDescriptor<PendingMutation>(
-            predicate: #Predicate { !$0.failed && $0.nextAttemptAt <= now }
-        )
-        descriptor.sortBy = [SortDescriptor(\.createdAt, order: .forward)]
-        let queued = (try? context.fetch(descriptor)) ?? []
+        Self.repairStrandedItemCreates(owner: owner, in: context)
+        let queued = Self.replayable(owner: owner, now: Date(), in: context)
         guard !queued.isEmpty else { return false }
 
         // Entity ids whose queued create has not landed this pass. A child sent before
@@ -200,9 +204,9 @@ final class OutboxService {
         // so a transient parent failure would permanently fail the child.
         var blockedParents = Set<String>()
 
-        for mutation in queued {
+        drain: for mutation in queued {
             // Connectivity can drop mid-drain; stop and keep the rest queued.
-            guard NetworkMonitor.shared.isConnected else { break }
+            guard NetworkMonitor.shared.isConnected else { break drain }
 
             if Self.shouldDefer(mutation, blockedParents: blockedParents) {
                 // Hold the child until the parent create succeeds. Match the parent's
@@ -224,14 +228,18 @@ final class OutboxService {
                 didSync = true
             case .retry(let message, let chargesAttempt):
                 mutation.lastError = message
-                // An expired session isn't the write's fault, so it doesn't spend the
-                // budget — otherwise a few foregrounds during a signed-out spell would
-                // permanently fail a write that only needed a re-auth.
-                if chargesAttempt {
-                    mutation.attemptCount += 1
-                    if mutation.attemptCount >= Self.maxAttempts {
-                        mutation.failed = true
-                    }
+                guard chargesAttempt else {
+                    // The server rejected the sign-in, which says nothing about
+                    // the write and would be the answer for every write behind it.
+                    // Pause the whole queue, without spending an attempt or
+                    // pushing back its schedule, so it drains as soon as the
+                    // account signs back in.
+                    try? context.save()
+                    break drain
+                }
+                mutation.attemptCount += 1
+                if mutation.attemptCount >= Self.maxAttempts {
+                    mutation.failed = true
                 }
                 mutation.nextAttemptAt = Self.backoffDate(
                     attemptCount: mutation.attemptCount, from: Date()
@@ -246,6 +254,55 @@ final class OutboxService {
             try? context.save()
         }
         return didSync
+    }
+
+    /// The queued writes `owner` may replay now, oldest first.
+    ///
+    /// Scoped to one account so a write queued by another account — or by a guest
+    /// who has not handed their data over — can never upload into this one.
+    static func replayable(owner: String, now: Date, in context: ModelContext) -> [PendingMutation] {
+        let ownerId: String? = owner
+        var descriptor = FetchDescriptor<PendingMutation>(
+            predicate: #Predicate { !$0.failed && $0.nextAttemptAt <= now && $0.ownerUserId == ownerId }
+        )
+        descriptor.sortBy = [SortDescriptor(\.createdAt, order: .forward)]
+        return (try? context.fetch(descriptor)) ?? []
+    }
+
+    /// Gives item creates that were rejected for a missing weight another go.
+    ///
+    /// Earlier builds queued a name-only item without a weight, which the API
+    /// requires, so the server answered 400 and the write was marked failed for
+    /// good. Replay now fills the default (see `CreatePackItemRequest`), so those
+    /// writes can land: complete the payload and make them eligible again.
+    @discardableResult
+    static func repairStrandedItemCreates(owner: String?, in context: ModelContext) -> Int {
+        let itemType = OutboxEntityType.packItem.rawValue
+        let create = OutboxOperation.create.rawValue
+        let failed = ((try? context.fetch(FetchDescriptor<PendingMutation>(
+            predicate: #Predicate { $0.failed && $0.entityTypeRaw == itemType && $0.operationRaw == create }
+        ))) ?? []).filter { $0.ownerUserId == owner }
+
+        var repaired = 0
+        for mutation in failed {
+            guard let data = mutation.payload,
+                  var payload = try? JSONDecoder().decode(PackItemMutationPayload.self, from: data),
+                  payload.weight == nil || payload.weightUnit == nil
+            else { continue }
+            payload.weight = payload.weight ?? 0
+            payload.weightUnit = payload.weightUnit ?? WeightUnit.g.rawValue
+            mutation.payload = encode(payload)
+            mutation.failed = false
+            mutation.attemptCount = 0
+            mutation.lastError = nil
+            mutation.nextAttemptAt = .distantPast
+            repaired += 1
+        }
+        if repaired > 0 {
+            try? context.save()
+            logger.info("Repaired \(repaired, privacy: .public) queued item creates missing a weight")
+        }
+        return repaired
     }
 
     /// Whether `mutation` must wait because the parent it belongs to has a queued
@@ -275,17 +332,17 @@ final class OutboxService {
     /// Clears mutations that gave up, after the user has acknowledged them.
     func discardFailed(context: ModelContext?) {
         guard let context else { return }
-        let failed = (try? context.fetch(FetchDescriptor<PendingMutation>(
-            predicate: #Predicate { $0.failed }
-        ))) ?? []
+        let owner = AccountScope.currentOwnerId
+        let failed = AccountData.rows(PendingMutation.self, owner: owner, in: context).filter(\.failed)
         for mutation in failed { context.delete(mutation) }
         saveAndRefresh(context)
     }
 
-    /// Recomputes `pendingCount` / `failedCount` from the store.
+    /// Recomputes `pendingCount` / `failedCount` from the store, counting only the
+    /// current account's writes (or the guest's).
     func refreshCounts(_ context: ModelContext?) {
         guard let context else { return }
-        let all = (try? context.fetch(FetchDescriptor<PendingMutation>())) ?? []
+        let all = AccountData.rows(PendingMutation.self, owner: AccountScope.currentOwnerId, in: context)
         pendingCount = all.filter { !$0.failed }.count
         failedCount = all.filter(\.failed).count
     }
@@ -330,7 +387,7 @@ final class OutboxService {
                 try await packService.deletePack(mutation.entityId)
 
             case (.packItem, .create):
-                let payload: PackItemMutationPayload = try decode(mutation.payload)
+                let payload = try await uploadPendingItemPhoto(of: mutation)
                 guard let packId = mutation.parentId else {
                     return .terminal("Queued pack item has no pack")
                 }
@@ -346,10 +403,11 @@ final class OutboxService {
                     worn: payload.worn,
                     notes: payload.notes,
                     catalogItemId: payload.catalogItemId,
-                    image: payload.image
+                    image: payload.image,
+                    gearItemId: payload.gearItemId
                 )
             case (.packItem, .update):
-                let payload: PackItemMutationPayload = try decode(mutation.payload)
+                let payload = try await uploadPendingItemPhoto(of: mutation)
                 guard let packId = mutation.parentId else {
                     return .terminal("Queued pack item has no pack")
                 }
@@ -363,7 +421,10 @@ final class OutboxService {
                     category: payload.category,
                     consumable: payload.consumable,
                     worn: payload.worn,
-                    notes: payload.notes
+                    notes: payload.notes,
+                    image: payload.clearsImage == true
+                        ? .remove
+                        : payload.image.map(PackItemPhotoEdit.set) ?? .keep
                 )
             case (.packItem, .delete):
                 guard let packId = mutation.parentId else {
@@ -517,6 +578,29 @@ final class OutboxService {
                 _ = try await tripStatsService.updateEntry(mutation.entityId, payload)
             case (.tripStatsEntry, .delete):
                 try await tripStatsService.deleteEntry(mutation.entityId)
+
+            case (.gearItem, .create):
+                let payload: GearItemPayload = try decode(mutation.payload)
+                _ = try await gearService.createGear(id: mutation.entityId, fields: payload)
+            case (.gearItem, .update):
+                // Full-record, and falls back to a create: a restore (Undo)
+                // queued after a delete whose create never reached the server.
+                let payload: GearItemPayload = try decode(mutation.payload)
+                _ = try await gearService.upsertGear(id: mutation.entityId, fields: payload)
+            case (.gearItem, .delete):
+                try await gearService.deleteGear(id: mutation.entityId)
+
+            case (.shoppingListItem, .create):
+                // A purchase queued before the create landed folds into the
+                // create's payload; the create route can't carry it, so it
+                // follows as an update.
+                let payload: ShoppingListItemPayload = try decode(mutation.payload)
+                _ = try await gearService.createShoppingThenApply(id: mutation.entityId, fields: payload)
+            case (.shoppingListItem, .update):
+                let payload: ShoppingListItemPayload = try decode(mutation.payload)
+                _ = try await gearService.upsertShopping(id: mutation.entityId, fields: payload)
+            case (.shoppingListItem, .delete):
+                try await gearService.deleteShopping(id: mutation.entityId)
             }
             return .success
         } catch {
@@ -555,6 +639,20 @@ final class OutboxService {
             mutation.payload = Self.encode(progress)
         }
         payload.photos = sent
+        mutation.payload = Self.encode(payload)
+        return payload
+    }
+
+    /// Uploads a queued item's photo if it is still on the device and writes the
+    /// uploaded name back into the queued payload, so a retry does not upload it
+    /// again. A photo whose file is gone is dropped from the write.
+    private func uploadPendingItemPhoto(of mutation: PendingMutation) async throws -> PackItemMutationPayload {
+        var payload: PackItemMutationPayload = try decode(mutation.payload)
+        guard PendingItemPhotos.isPending(payload.image) else { return payload }
+        payload.image = try await PackItemPhotoUpload.resolve(
+            payload.image, ownerId: payload.photoOwnerId ?? mutation.ownerUserId,
+            asURL: payload.photoAsURL == true
+        )
         mutation.payload = Self.encode(payload)
         return payload
     }

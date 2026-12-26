@@ -51,7 +51,8 @@ struct PackTemplateItemFormView: View {
                 Section("Weight & Quantity") {
                     LabeledContent("Weight") {
                         HStack {
-                        TextField("Weight", text: $weightText)
+                        TextField("Weight", text: $weightText, prompt: Text("0"))
+                            .labelsHidden()
                             .multilineTextAlignment(.trailing)
                             .frame(width: 80)
                             #if os(iOS)
@@ -62,6 +63,7 @@ struct PackTemplateItemFormView: View {
                             ForEach(weightUnits, id: \.self) { u in Text(u).tag(u) }
                         }
                         .pickerStyle(.segmented)
+                        .labelsHidden()
                         .frame(maxWidth: 180)
                         }
                     }
@@ -96,7 +98,7 @@ struct PackTemplateItemFormView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isSaving ? "Saving…" : "Save") {
-                        Task { await save() }
+                        UserAction.start { await save() }
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || isSaving)
                 }

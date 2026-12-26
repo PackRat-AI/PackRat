@@ -369,7 +369,7 @@ private struct CheckInSheet: View {
         isLocating = true
         errorMessage = nil
         locationDenied = false
-        Task {
+        UserAction.start {
             defer { isLocating = false }
             do {
                 let fix = try await locator.currentFix()

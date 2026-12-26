@@ -40,3 +40,7 @@ builds the Android app only. See `apps/swift/README.md` for the TestFlight and
 preflight commands.
 
 A release (`release-cut.yml`, or merging `release/vX.Y.Z` into `main`) runs `.github/workflows/release-apple.yml`, which builds iOS and macOS against the production API, uploads both, and submits each for App Store review with `scripts/submit-app-store-review.ts`.
+
+## Mac: never full width
+
+On macOS, no screen's content stretches edge to edge of the window. Lists, forms, detail pages and pinned action bars sit in a centred column: use `.macReadableList()` for a `List`, `.readableWidth()` for forms, scroll pages and bottom bars (`Shared/ReadableWidth.swift`). A Mac `List` also draws no disclosure chevron for a `NavigationLink`, so a drill-down row adds its own `chevron.right` on macOS.

@@ -33,7 +33,7 @@ final class MoreTabsTests: AppUITestCase {
     func testHomeShowsDashboardSubtitle() {
         goToTab("Home")
         XCTAssertTrue(
-            app.staticTexts["Here's your outdoor dashboard"].waitForExistence(timeout: 8)
+            app.staticTexts["Here's your outdoor dashboard."].waitForExistence(timeout: 8)
         )
     }
 

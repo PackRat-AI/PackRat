@@ -30,7 +30,7 @@ appId: ${APP_ID}
 
 # Assert trip detail loaded with all expected content
 - assertVisible:
-    text: "Trip Details"
+    id: "trips:more-actions"
 - assertVisible:
     text: ${TRIP_NAME}
 - assertVisible:
@@ -47,8 +47,6 @@ appId: ${APP_ID}
     text: ".*Maestro E2E.*"
 - assertVisible:
     id: "trips:edit"
-- assertVisible:
-    id: "trips:delete"
 
 # Open the edit form from the header action and verify the existing trip loads.
 - tapOn:

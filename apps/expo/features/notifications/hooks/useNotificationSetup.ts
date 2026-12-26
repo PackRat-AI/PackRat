@@ -1,10 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useTrailReportAlertsEnabled } from 'expo-app/features/trail-conditions/hooks/useTrailReportAlerts';
 import { useFeatureFlag } from 'expo-app/hooks/useFeatureFlags';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { refreshPushRegistration } from '../lib/pushRegistration';
-import { notificationRoute } from '../utils/notificationRoute';
+import { notificationRoute, sharedPackEventOf } from '../utils/notificationRoute';
 
 // Show pushes that arrive while the app is open, as the system would otherwise
 // drop them silently.
@@ -29,8 +30,14 @@ export function useNotificationSetup({ isAuthed }: { isAuthed: boolean }) {
   const tripRemindersEnabled = useFeatureFlag('enableTripReminders');
   const tripWeatherEnabled = useFeatureFlag('enableTripWeather');
   const trailReportsEnabled = useTrailReportAlertsEnabled();
+  const sharedPacksEnabled = useFeatureFlag('enableSharedPacks');
   const pushEnabled =
-    monitoringEnabled || tripRemindersEnabled || tripWeatherEnabled || trailReportsEnabled;
+    monitoringEnabled ||
+    tripRemindersEnabled ||
+    tripWeatherEnabled ||
+    trailReportsEnabled ||
+    sharedPacksEnabled;
+  const queryClient = useQueryClient();
   const lastResponse = Notifications.useLastNotificationResponse();
 
   useEffect(() => {
@@ -45,8 +52,11 @@ export function useNotificationSetup({ isAuthed }: { isAuthed: boolean }) {
   useEffect(() => {
     if (!isAuthed || !lastResponse) return;
     if (lastResponse.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
-    const route = notificationRoute(lastResponse.notification.request.content.data);
+    const data = lastResponse.notification.request.content.data;
+    // Invites, joins and removals change both the lists and the pack's members.
+    if (sharedPackEventOf(data)) void queryClient.invalidateQueries({ queryKey: ['shared-packs'] });
+    const route = notificationRoute(data);
     if (route) router.push(route);
     Notifications.clearLastNotificationResponseAsync();
-  }, [isAuthed, lastResponse]);
+  }, [isAuthed, lastResponse, queryClient]);
 }

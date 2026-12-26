@@ -22,16 +22,27 @@ struct CreatePackRequestTests {
 
 @Suite("CreatePackItemRequest encoding")
 struct CreatePackItemRequestTests {
-    @Test("optional fields omitted when nil")
-    func optionalFieldsOmitted() throws {
-        let req = CreatePackItemRequest(id: "i1", name: "Rain Jacket", weight: nil,
+    /// The API's add-item schema requires `id`, `name` and `weight`. An item
+    /// added by name alone used to omit weight and draw a 400.
+    @Test("a name-only item still sends what the API requires")
+    func nameOnlyItemSendsRequiredFields() throws {
+        let req = CreatePackItemRequest(id: "i1", name: "Bear Canister", weight: nil,
                                         weightUnit: nil, quantity: nil, category: nil,
                                         consumable: nil, worn: nil, notes: nil)
         let data = try JSONEncoder().encode(req)
         let dict = try JSONSerialization.jsonObject(with: data) as! [String: Any]
-        #expect(dict["name"] as? String == "Rain Jacket")
-        #expect(dict["weight"] == nil)
-        #expect(dict["weightUnit"] == nil)
+        #expect(dict["id"] as? String == "i1")
+        #expect(dict["name"] as? String == "Bear Canister")
+        #expect(dict["weight"] as? Double == 0)
+        #expect(dict["weightUnit"] as? String == "g")
+        #expect(dict["category"] == nil)
+    }
+
+    @Test("an unknown weight unit falls back to grams")
+    func unknownUnitFallsBack() throws {
+        let req = CreatePackItemRequest(id: "i1", name: "Stove", weight: 3, weightUnit: "stone")
+        let dict = try JSONSerialization.jsonObject(with: JSONEncoder().encode(req)) as! [String: Any]
+        #expect(dict["weightUnit"] as? String == "g")
     }
 
     @Test("weight and unit encoded when present")

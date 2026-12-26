@@ -284,11 +284,11 @@ describe('importPackTemplateFromOnlineContent()', () => {
     await importPackTemplateFromOnlineContent(args(tiktok));
 
     const [call] = mocks.generateObject.mock.calls[0] as [
-      { prompt: Array<{ content: Array<Record<string, string>> }> },
+      { prompt: Array<{ content: Array<Record<string, unknown>> }> },
     ];
     expect(call.prompt[0]?.content.slice(1)).toEqual([
-      { type: 'image', image: 'https://i/1.jpg' },
-      { type: 'image', image: 'https://i/2.jpg' },
+      { type: 'file', data: new URL('https://i/1.jpg'), mediaType: 'image' },
+      { type: 'file', data: new URL('https://i/2.jpg'), mediaType: 'image' },
     ]);
     const [values] = mocks.templateValues.mock.calls[0] as [{ contentId: string }];
     expect(values.contentId).toMatch(/^url_[0-9a-f]+$/);

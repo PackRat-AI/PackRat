@@ -52,7 +52,11 @@ struct ReportTrailPickerView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        #if os(macOS)
+        .pushedSheetSearchField(text: $query, prompt: "Search trails")
+        #else
         .searchable(text: $query, prompt: "Search trails")
+        #endif
         .task { location.start() }
         .task {
             try? await Task.sleep(for: .seconds(6))
@@ -74,6 +78,7 @@ struct ReportTrailPickerView: View {
                 Label("Drop a Pin Instead", systemImage: "mappin.and.ellipse")
             }
             .accessibilityIdentifier("trail_picker_drop_pin")
+            .listRowSeparator(.hidden)
         } footer: {
             Text("For a stretch with no name, or a trail PackRat doesn't have yet.")
         }
@@ -89,7 +94,7 @@ struct ReportTrailPickerView: View {
                     Text(allowsPin ? "Check your connection and try again, or drop a pin." : "Check your connection and try again.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                    Button("Try Again") { Task { await search() } }
+                    Button("Try Again") { UserAction.start { await search() } }
                         .buttonStyle(.bordered)
                 }
                 .padding(.vertical, 4)

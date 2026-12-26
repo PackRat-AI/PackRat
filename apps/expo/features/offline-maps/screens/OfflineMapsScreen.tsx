@@ -1,6 +1,7 @@
 import { use$ } from '@legendapp/state/react';
 import { isString } from '@packrat/guards';
 import { Alert, type AlertMethods } from '@packrat/ui/src/alert';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { createDropdownItem, DropdownMenu } from '@packrat/ui/src/dropdown-menu';
 import { Text } from '@packrat/ui/src/text';
@@ -28,6 +29,7 @@ import { formatBytes, totalBytes, tripHasEnded } from '../utils/offlineArea';
 
 /** Settings › Offline maps: every saved area, the space they take, and the download settings. */
 export function OfflineMapsScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const { t } = useTranslation();
   const router = useRouter();
   const { colors } = useColorScheme();
@@ -91,7 +93,7 @@ export function OfflineMapsScreen() {
           ),
         }}
       />
-      <ScrollView contentContainerClassName="p-4 pb-10 gap-6">
+      <ScrollView {...appBarScroll} contentContainerClassName="p-4 pb-10 gap-6">
         {areas.length === 0 ? (
           <View className="items-center gap-3 px-6 pt-10">
             <Icon name="map-outline" size={56} color={colors.primary} />

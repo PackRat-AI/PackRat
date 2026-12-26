@@ -11,7 +11,6 @@ export function CategoriesFilter({
   error,
   retry,
   className,
-  contentPaddingX = 0,
 }: {
   activeFilter: string;
   onFilter: (filter: string) => void;
@@ -19,7 +18,6 @@ export function CategoriesFilter({
   error?: Error | null;
   retry?: (() => void) | undefined;
   className?: string;
-  contentPaddingX?: number;
 }) {
   const { t } = useTranslation();
 
@@ -27,7 +25,7 @@ export function CategoriesFilter({
     <TouchableOpacity
       key={filter}
       onPress={() => onFilter(filter)}
-      className={`mr-2 h-8 justify-center rounded-lg border px-4 ${activeFilter === filter ? 'border-transparent bg-secondary' : 'border-border'}`}
+      className={`h-8 justify-center rounded-lg border px-4 ${activeFilter === filter ? 'border-transparent bg-secondary' : 'border-border'}`}
     >
       <Text
         className={`text-sm font-medium ${
@@ -42,7 +40,7 @@ export function CategoriesFilter({
   return (
     <View className={className}>
       {error ? (
-        <View className="rounded-lg bg-destructive/10 dark:bg-destructive/20 p-2">
+        <View className="mx-4 rounded-lg bg-destructive/10 dark:bg-destructive/20 p-2">
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center gap-2">
               <Ionicons name="alert-circle" size={16} color="#ef4444" />
@@ -59,19 +57,15 @@ export function CategoriesFilter({
           </View>
         </View>
       ) : (
+        // Chips run edge to edge and scroll under the screen margin; only their content is inset.
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={
-            contentPaddingX ? { paddingHorizontal: contentPaddingX } : undefined
-          }
+          contentContainerClassName="gap-2 px-4"
         >
           {!data
             ? Array.from({ length: 10 }).map((_, i) => (
-                <View
-                  key={i}
-                  className="h-8 w-20 rounded-lg mr-2 bg-neutral-300 dark:bg-neutral-600"
-                />
+                <View key={i} className="h-8 w-20 rounded-lg bg-neutral-300 dark:bg-neutral-600" />
               ))
             : data.map(renderFilterChip)}
         </ScrollView>

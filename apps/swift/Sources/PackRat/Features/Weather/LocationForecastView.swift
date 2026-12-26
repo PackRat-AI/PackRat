@@ -125,7 +125,7 @@ struct LocationForecastView: View {
             if WeatherViewModel.isMonitoringEnabled && isSaved {
                 ToolbarItem(placement: watchToolbarPlacement) {
                     Button {
-                        Task { await viewModel.toggleWatchForSelectedLocation() }
+                        UserAction.start { await viewModel.toggleWatchForSelectedLocation() }
                     } label: {
                         // A watch round-trip hits the network and can take a
                         // visible moment. Without progress the bell looks
@@ -156,7 +156,7 @@ struct LocationForecastView: View {
             }
         }
         .overlay(alignment: .bottom) { watchStatusToast }
-        .refreshable { await viewModel.refresh() }
+        .userRefreshable { await viewModel.refresh() }
         .task {
             if viewModel.selectedLocation?.id != location.id {
                 await viewModel.selectLocation(location, clearingSearch: !openedFromSearch)

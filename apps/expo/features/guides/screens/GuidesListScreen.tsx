@@ -1,4 +1,10 @@
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
+import {
+  getAppBarOptions,
+  TopAppBarLargeTitle,
+  TopAppBarPinned,
+  useTopAppBarAnimatedScroll,
+  useTopAppBarPinnedRow,
+} from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { IosTransparentHeaderOverlapFix } from '@packrat/ui/src/ios-transparent-header-overlap-fix';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -9,7 +15,8 @@ import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { testIds } from 'expo-app/lib/testIds';
 import { Stack, useRouter } from 'expo-router';
 import { type ReactElement, useCallback, useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, Platform, RefreshControl, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useDebounce } from 'use-debounce';
 import { GuideCard } from '../components/GuideCard';
 import { GuideCardSkeleton } from '../components/GuideCardSkeleton';
@@ -22,6 +29,9 @@ import type { Guide } from '../types';
 const NEWEST_FIRST = Object.freeze({ field: 'createdAt', order: 'desc' } as const);
 const SKELETON_COUNT = 4;
 const LIST_PADDING = Object.freeze({ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 24 });
+/** Android: the large title runs edge to edge, so each row carries the side inset. */
+const ANDROID_LIST_PADDING = Object.freeze({ paddingBottom: 24, flexGrow: 1 });
+const IS_ANDROID = Platform.OS === 'android';
 
 const keyExtractor = (item: Guide) => item.id;
 
@@ -72,6 +82,8 @@ export const GuidesListScreen = () => {
   const router = useRouter();
   const { colors } = useColorScheme();
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarAnimatedScroll();
+  const pinnedRow = useTopAppBarPinnedRow();
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery] = useDebounce(searchQuery.trim(), 300);
   const [category, setCategory] = useState<string | undefined>(undefined);
@@ -102,6 +114,17 @@ export const GuidesListScreen = () => {
     ),
     [openGuide],
   );
+
+  // Rendered from the first frame with just "All", so the list never shifts down when the topics
+  // arrive.
+  const categoryChips = (
+    <GuideCategoryChips categories={categories ?? []} selected={category} onSelect={setCategory} />
+  );
+
+  const renderLibraryItem = ({ item }: { item: Guide }) => {
+    if (!IS_ANDROID) return renderGuide({ item });
+    return <View className="px-4">{renderGuide({ item })}</View>;
+  };
 
   const handleRefresh = async () => {
     setIsManualRefresh(true);
@@ -217,23 +240,28 @@ export const GuidesListScreen = () => {
 
       <View className="flex-1 bg-background">
         <IosTransparentHeaderOverlapFix />
-        {/* Rendered from the first frame with just "All", so the list never shifts down when the
-            topics arrive. */}
-        <GuideCategoryChips
-          categories={categories ?? []}
-          selected={category}
-          onSelect={setCategory}
-        />
-        <FlatList
+        {/* iOS keeps the chips above the list. On Android they sit under the large title, then
+            pin under the top app bar. */}
+        {IS_ANDROID ? null : categoryChips}
+        <Animated.FlatList
           data={guides}
           keyExtractor={keyExtractor}
-          renderItem={renderGuide}
-          contentContainerStyle={[LIST_PADDING, { flexGrow: 1 }]}
+          renderItem={renderLibraryItem}
+          ListHeaderComponent={
+            IS_ANDROID ? (
+              <TopAppBarLargeTitle title={t('guides.guides')} spaceBelow={pinnedRow.height} />
+            ) : undefined
+          }
+          {...appBarScroll}
+          contentContainerStyle={
+            IS_ANDROID ? ANDROID_LIST_PADDING : [LIST_PADDING, { flexGrow: 1 }]
+          }
           contentInsetAdjustmentBehavior="automatic"
           refreshControl={
             <RefreshControl
               refreshing={isManualRefresh}
               onRefresh={handleRefresh}
+              progressViewOffset={pinnedRow.progressViewOffset}
               colors={[colors.primary]}
               tintColor={colors.primary}
             />
@@ -251,8 +279,11 @@ export const GuidesListScreen = () => {
               onRetry={() => guidesQuery.fetchNextPage()}
             />
           }
-          ListEmptyComponent={renderLibraryEmpty()}
+          ListEmptyComponent={
+            IS_ANDROID ? <View className="px-4">{renderLibraryEmpty()}</View> : renderLibraryEmpty()
+          }
         />
+        <TopAppBarPinned onHeightChange={pinnedRow.onHeightChange}>{categoryChips}</TopAppBarPinned>
       </View>
     </>
   );

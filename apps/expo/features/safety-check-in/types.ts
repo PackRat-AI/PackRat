@@ -1,8 +1,10 @@
 import type {
+  CreateEmergencyContactRequest,
   EmergencyContact,
   IdentifyingGearItem,
   SafetyCheckInLocationInput,
   StartSafetyCheckInRequest,
+  UpdateEmergencyContactRequest,
 } from '@packrat/schemas/safetyCheckIn';
 
 export type { EmergencyContact, IdentifyingGearItem, SafetyCheckInLocationInput };
@@ -36,7 +38,27 @@ export type PendingSafetyOperation =
   | { kind: 'start'; tripId: string; checkInId: string; request: StartSafetyCheckInRequest }
   | { kind: 'extend'; checkInId: string; expectedReturnAt: string }
   | { kind: 'end'; checkInId: string; outcome: SafetyCheckInOutcome; endedAt: string }
-  | { kind: 'locations'; checkInId: string; locations: SafetyCheckInLocationInput[] };
+  | { kind: 'locations'; checkInId: string; locations: SafetyCheckInLocationInput[] }
+  // Contact writes belong to no check-in. They queue alongside check-in writes so a trip started
+  // offline with a new contact always reaches the server after that contact.
+  | {
+      kind: 'addContact';
+      checkInId: null;
+      contactId: string;
+      request: CreateEmergencyContactRequest;
+    }
+  | {
+      kind: 'updateContact';
+      checkInId: null;
+      contactId: string;
+      request: UpdateEmergencyContactRequest;
+    }
+  | { kind: 'deleteContact'; checkInId: null; contactId: string };
+
+export type PendingContactOperation = Extract<
+  PendingSafetyOperation,
+  { kind: 'addContact' | 'updateContact' | 'deleteContact' }
+>;
 
 /** A position from the device, independent of the location module so the store stays testable. */
 export interface SafetyLocationFix {

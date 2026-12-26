@@ -1,167 +1,90 @@
 'use client';
 
 import type { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
-import { arrayIncludes, assertIsString, objectKeys } from '@packrat/guards';
-import { getAppBarOptions } from '@packrat/ui/src/app-bar';
-import type { ListDataItem } from '@packrat/ui/src/list';
-import { List, type ListRenderItemInfo, ListSectionHeader } from '@packrat/ui/src/list';
+import { getAppBarOptions, TopAppBarLargeTitle, useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { SearchOverlay } from '@packrat/ui/src/search-overlay';
 import { AndroidTabBarInsetFix } from 'expo-app/components/AndroidTabBarInsetFix';
 import { Icon } from 'expo-app/components/Icon';
-import { appConfig } from 'expo-app/config';
 import { AIChatTile } from 'expo-app/features/ai/components/AIChatTile';
 import { FeedTile } from 'expo-app/features/feed/components/FeedTile';
 import { GuidesTile } from 'expo-app/features/guides/components/GuidesTile';
+import { HomeGreeting } from 'expo-app/features/home/components/HomeGreeting';
+import { CatalogRow, MyPacksRow, TripsRow } from 'expo-app/features/home/components/HomeNavRows';
+import { HomeSectionList } from 'expo-app/features/home/components/HomeSectionList';
+import {
+  buildHomeSections,
+  filterHomeSections,
+  HomeRowId,
+} from 'expo-app/features/home/utils/homeSections';
 import { OfflineMapsTile } from 'expo-app/features/offline-maps/components/OfflineMapsTile';
 import { PackTemplatesTile } from 'expo-app/features/pack-templates/components/PackTemplatesTile';
 import { useSeasonSuggestionsPrefs } from 'expo-app/features/packs/atoms/seasonSuggestionsAtoms';
-import { CurrentPackTile } from 'expo-app/features/packs/components/CurrentPackTile';
 import { GearInventoryTile } from 'expo-app/features/packs/components/GearInventoryTile';
-import { PackCategoriesTile } from 'expo-app/features/packs/components/PackCategoriesTile';
-import { PackStatsTile } from 'expo-app/features/packs/components/PackStatsTile';
-import { RecentPacksTile } from 'expo-app/features/packs/components/RecentPacksTile';
 import { SeasonSuggestionsTile } from 'expo-app/features/packs/components/SeasonSuggestionsTile';
 import { SeasonSuggestionsUnlockSheet } from 'expo-app/features/packs/components/SeasonSuggestionsUnlockSheet';
 import { SharedPacksTile } from 'expo-app/features/packs/components/SharedPacksTile';
 import { ShoppingListTile } from 'expo-app/features/packs/components/ShoppingListTile';
-import { WeightAnalysisTile } from 'expo-app/features/packs/components/WeightAnalysisTile';
 import { useHasMinimumInventory } from 'expo-app/features/packs/hooks/useHasMinimumInventory';
-import { TripStatsTile } from 'expo-app/features/trip-stats/components/TripStatsTile';
 import { TrailConditionsTile } from 'expo-app/features/trips/components/TrailConditionsTile';
-import { UpcomingTripsTile } from 'expo-app/features/trips/components/UpcomingTripsTile';
 import { WeatherTile } from 'expo-app/features/weather/components/WeatherTile';
 import { WildlifeTile } from 'expo-app/features/wildlife/components/WildlifeTile';
 import { useFeatureFlags } from 'expo-app/hooks/useFeatureFlags';
-import { cn } from 'expo-app/lib/cn';
+import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { Stack, useRouter } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Platform, Pressable, Text, View } from 'react-native';
+import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
 
-const tileInfo = {
-  'current-pack': {
-    title: 'Current Pack',
-    keywords: ['active', 'current', 'pack'],
-    component: CurrentPackTile,
-  },
-  'recent-packs': {
-    title: 'Recent Packs',
-    keywords: ['recent', 'packs', 'history'],
-    component: RecentPacksTile,
-  },
-  'season-suggestions': {
-    title: 'Season Suggestions',
-    keywords: ['season', 'suggestions', 'ai', 'seasonal', 'weather', 'recommendations'],
-    component: SeasonSuggestionsTile,
-  },
-  'ask-packrat-ai': {
-    title: 'Ask PackRat AI',
-    keywords: ['ai', 'chat', 'assistant', 'help'],
-    component: AIChatTile,
-  },
-  'pack-stats': {
-    title: 'Pack Statistics',
-    keywords: ['stats', 'statistics', 'analytics'],
-    component: PackStatsTile,
-  },
-  'weight-analysis': {
-    title: 'Weight Analysis',
-    keywords: ['weight', 'analysis', 'heavy', 'light'],
-    component: WeightAnalysisTile,
-  },
-  'pack-categories': {
-    title: 'Pack Categories',
-    keywords: ['categories', 'organize', 'group'],
-    component: PackCategoriesTile,
-  },
-  'upcoming-trips': {
-    title: 'Upcoming Trips',
-    keywords: ['trips', 'upcoming', 'planned', 'schedule'],
-    component: UpcomingTripsTile,
-  },
-  'trip-stats': {
-    title: 'Trip Stats',
-    keywords: ['trips', 'stats', 'goals', 'parks', 'peaks', 'nights'],
-    component: TripStatsTile,
-  },
-  'trail-conditions': {
-    title: 'Trail Conditions',
-    keywords: ['trail', 'conditions', 'terrain', 'path'],
-    component: TrailConditionsTile,
-  },
-  'offline-maps': {
-    title: 'Offline Maps',
-    keywords: ['offline', 'maps', 'download', 'signal', 'save'],
-    component: OfflineMapsTile,
-  },
-  weather: {
-    title: 'Weather',
-    keywords: ['weather', 'forecast', 'temperature', 'conditions'],
-    component: WeatherTile,
-  },
-  'gear-inventory': {
-    title: 'Gear Inventory',
-    keywords: ['gear', 'inventory', 'equipment', 'items'],
-    component: GearInventoryTile,
-  },
-  'shopping-list': {
-    title: 'Shopping List',
-    keywords: ['shopping', 'list', 'buy', 'purchase'],
-    component: ShoppingListTile,
-  },
-  'shared-packs': {
-    title: 'Shared Packs',
-    keywords: ['shared', 'packs', 'collaborate', 'friends'],
-    component: SharedPacksTile,
-  },
-  'pack-templates': {
-    title: 'Pack Templates',
-    keywords: ['templates', 'preset', 'pattern'],
-    component: PackTemplatesTile,
-  },
-  guides: {
-    title: 'Guides',
-    keywords: ['guides', 'help', 'tutorial', 'documentation', 'learn'],
-    component: GuidesTile,
-  },
-  feed: {
-    title: 'Feed',
-    keywords: ['feed', 'photos', 'social', 'share', 'posts'],
-    component: FeedTile,
-  },
-  wildlife: {
-    // Placeholder: title/keywords are overridden with locale-reactive values inside DashboardScreen
-    title: 'Wildlife',
-    keywords: [
-      'wildlife',
-      'identify',
-      'plant',
-      'flower',
-      'tree',
-      'bird',
-      'mammal',
-      'species',
-      'nature',
-      'animal',
-      'offline',
-    ],
-    component: WildlifeTile,
-  },
-};
+const ROW_COMPONENTS: Readonly<Record<HomeRowId, ComponentType>> = Object.freeze({
+  [HomeRowId.MyPacks]: MyPacksRow,
+  [HomeRowId.Weather]: WeatherTile,
+  [HomeRowId.Trips]: TripsRow,
+  [HomeRowId.TrailConditions]: TrailConditionsTile,
+  [HomeRowId.AskPackRatAi]: AIChatTile,
+  [HomeRowId.GearInventory]: GearInventoryTile,
+  [HomeRowId.SeasonSuggestions]: SeasonSuggestionsTile,
+  [HomeRowId.PackTemplates]: PackTemplatesTile,
+  [HomeRowId.ShoppingList]: ShoppingListTile,
+  [HomeRowId.SharedPacks]: SharedPacksTile,
+  [HomeRowId.Guides]: GuidesTile,
+  [HomeRowId.Catalog]: CatalogRow,
+  [HomeRowId.Feed]: FeedTile,
+  [HomeRowId.OfflineMaps]: OfflineMapsTile,
+  [HomeRowId.Wildlife]: WildlifeTile,
+});
 
-const TILE_NAMES = objectKeys(tileInfo);
-const DASHBOARD_GAP_PREFIX = appConfig.dashboard.gapPrefix;
+/** Extra words a search can match beyond each row's title. */
+const ROW_KEYWORDS: Readonly<Record<HomeRowId, readonly string[]>> = Object.freeze({
+  [HomeRowId.MyPacks]: ['packs', 'packing list', 'gear'],
+  [HomeRowId.Weather]: ['weather', 'forecast', 'temperature', 'alerts'],
+  [HomeRowId.Trips]: ['trips', 'upcoming', 'planned', 'past'],
+  [HomeRowId.TrailConditions]: ['trail', 'conditions', 'reports'],
+  [HomeRowId.AskPackRatAi]: ['ai', 'chat', 'assistant', 'help'],
+  [HomeRowId.GearInventory]: ['gear', 'inventory', 'equipment', 'items'],
+  [HomeRowId.SeasonSuggestions]: ['season', 'suggestions', 'seasonal', 'recommendations'],
+  [HomeRowId.PackTemplates]: ['templates', 'preset'],
+  [HomeRowId.ShoppingList]: ['shopping', 'buy', 'wishlist'],
+  [HomeRowId.SharedPacks]: ['shared', 'friends', 'collaborate'],
+  [HomeRowId.Guides]: ['guides', 'articles', 'learn'],
+  [HomeRowId.Catalog]: ['catalog', 'gear', 'browse', 'products'],
+  [HomeRowId.Feed]: ['feed', 'community', 'photos', 'posts'],
+  [HomeRowId.OfflineMaps]: ['offline', 'maps', 'download'],
+  [HomeRowId.Wildlife]: ['wildlife', 'identify', 'plant', 'bird', 'animal', 'species'],
+});
 
-export default function DashboardScreen() {
+export default function HomeScreen() {
   const [searchValue, setSearchValue] = useState('');
   const unlockSheetRef = useRef<BottomSheetModal>(null);
   const { t } = useTranslation();
+  const appBarScroll = useTopAppBarScroll();
+  const { colors } = useColorScheme();
   const router = useRouter();
   const isFocused = useIsFocused();
   const { hasMinimumItems } = useHasMinimumInventory(20);
   const { announcementSeen } = useSeasonSuggestionsPrefs();
   const featureFlags = useFeatureFlags();
+
   useEffect(() => {
     if (!isFocused || !hasMinimumItems || announcementSeen) return;
     const timer = setTimeout(() => {
@@ -170,196 +93,108 @@ export default function DashboardScreen() {
     return () => clearTimeout(timer);
   }, [isFocused, hasMinimumItems, announcementSeen]);
 
-  const localizedTileInfo = useMemo(
+  // Recomputed when flags change: they resolve from the server after mount.
+  const sections = useMemo(() => buildHomeSections(featureFlags), [featureFlags]);
+
+  const rowTitles = useMemo<Readonly<Record<HomeRowId, string>>>(
     () => ({
-      ...tileInfo,
-      wildlife: {
-        ...tileInfo.wildlife,
-        title: t('wildlife.wildlife'),
-        keywords: [
-          t('wildlife.wildlife').toLowerCase(),
-          t('wildlife.identify').toLowerCase(),
-          t('wildlife.category.plant'),
-          t('wildlife.category.flower'),
-          t('wildlife.category.tree'),
-          t('wildlife.category.bird'),
-          t('wildlife.category.mammal'),
-          'species',
-          'nature',
-          'animal',
-          'offline',
-        ],
-      },
+      [HomeRowId.MyPacks]: t('home.myPacks'),
+      [HomeRowId.Weather]: t('weather.weather'),
+      [HomeRowId.Trips]: t('navigation.trips'),
+      [HomeRowId.TrailConditions]: t('trips.trailConditions'),
+      [HomeRowId.AskPackRatAi]: t('ai.packratAI'),
+      [HomeRowId.GearInventory]: t('packs.gearInventory'),
+      [HomeRowId.SeasonSuggestions]: t('home.seasonSuggestions'),
+      [HomeRowId.PackTemplates]: t('home.packTemplates'),
+      [HomeRowId.ShoppingList]: t('home.shoppingList'),
+      [HomeRowId.SharedPacks]: t('home.sharedPacks'),
+      [HomeRowId.Guides]: t('home.guides'),
+      [HomeRowId.Catalog]: t('navigation.catalog'),
+      [HomeRowId.Feed]: t('navigation.feed'),
+      [HomeRowId.OfflineMaps]: t('home.offlineMaps'),
+      [HomeRowId.Wildlife]: t('wildlife.wildlife'),
     }),
     [t],
   );
 
-  // useMemo (not useRef) since featureFlags can change after mount once the
-  // server config resolves — the layout needs to react to that, unlike the
-  // old build-time-constant flags this replaced.
-  const dashboardLayout = useMemo(
-    () => [
-      ...appConfig.dashboard.layout.base,
-      ...(featureFlags.enableTrips || featureFlags.enableTrailConditions
-        ? [appConfig.dashboard.layout.conditional.tripsOrTrailSpacer]
-        : []),
-      ...(featureFlags.enableTrips ? [appConfig.dashboard.layout.conditional.trips] : []),
-      ...(featureFlags.enableTrips && featureFlags.enableTripStats
-        ? [appConfig.dashboard.layout.conditional.tripStats]
-        : []),
-      ...(featureFlags.enableTrailConditions
-        ? [appConfig.dashboard.layout.conditional.trailConditions]
-        : []),
-      ...(featureFlags.enableOfflineMaps
-        ? [appConfig.dashboard.layout.conditional.offlineMaps]
-        : []),
-      ...appConfig.dashboard.layout.gearSection,
-      ...(featureFlags.enableShoppingList
-        ? [appConfig.dashboard.layout.conditional.shoppingList]
-        : []),
-      ...(featureFlags.enableSharedPacks
-        ? [appConfig.dashboard.layout.conditional.sharedPacks]
-        : []),
-      ...(featureFlags.enablePackTemplates
-        ? [appConfig.dashboard.layout.conditional.packTemplates]
-        : []),
-      ...(featureFlags.enableFeed ? [appConfig.dashboard.layout.conditional.feed] : []),
-      ...appConfig.dashboard.layout.footerSection,
-      ...(featureFlags.enableWildlifeIdentification
-        ? [appConfig.dashboard.layout.conditional.wildlife]
-        : []),
-    ],
-    [featureFlags],
+  const searchTerms = useCallback(
+    (row: HomeRowId) => [rowTitles[row], ...ROW_KEYWORDS[row]],
+    [rowTitles],
   );
 
-  const filteredTiles = useMemo(() => {
-    if (!searchValue.trim()) return [];
+  const searchResults = useMemo(
+    () => filterHomeSections({ sections, query: searchValue, searchTerms }),
+    [sections, searchValue, searchTerms],
+  );
 
-    const searchLower = searchValue.toLowerCase();
-    return dashboardLayout.filter((item) => {
-      if (!item.startsWith(DASHBOARD_GAP_PREFIX) && arrayIncludes(TILE_NAMES, item)) {
-        const info = localizedTileInfo[item];
-        return (
-          info.title.toLowerCase().includes(searchLower) ||
-          info.keywords.some((k) => k.toLowerCase().includes(searchLower))
-        );
-      }
-      return false;
-    });
-  }, [searchValue, dashboardLayout, localizedTileInfo]);
+  const sectionTitles = {
+    plan: t('home.sections.plan'),
+    organize: t('home.sections.organize'),
+    explore: t('home.sections.explore'),
+  };
 
   return (
     <>
       <Stack.Screen
         options={{
           ...getAppBarOptions(),
-          title: t('dashboard.title'),
+          title: t('navigation.home'),
           headerBackVisible: false,
         }}
       />
       <SearchOverlay
-        placeholder={appConfig.dashboard.strings.searchPlaceholder}
+        placeholder={t('home.searchPlaceholder')}
         value={searchValue}
         onChangeText={setSearchValue}
       >
-        {searchValue ? (
-          <FlatList
-            data={filteredTiles}
-            keyExtractor={keyExtractor}
-            contentContainerClassName="gap-4 px-4 pb-4"
-            renderItem={({ item }) => {
-              assertIsString(item);
-              if (!item.startsWith(DASHBOARD_GAP_PREFIX) && arrayIncludes(TILE_NAMES, item)) {
-                const Component = tileInfo[item].component;
-                return (
-                  <Pressable
-                    key={item}
-                    className="overflow-hidden rounded-2xl"
-                    onPress={() => setSearchValue('')}
-                  >
-                    <Component />
-                  </Pressable>
-                );
-              }
-              return null;
-            }}
-            ListHeaderComponent={() =>
-              filteredTiles.length > 0 ? (
-                <Text className="px-4 py-2 text-sm text-muted-foreground">
-                  {filteredTiles.length}{' '}
-                  {filteredTiles.length === 1
-                    ? appConfig.dashboard.strings.resultSingular
-                    : appConfig.dashboard.strings.resultPlural}
-                </Text>
-              ) : null
-            }
-            ListEmptyComponent={() => (
-              <View className="items-center justify-center p-6">
-                <Icon name="file-search-outline" size={48} color="#9ca3af" />
-                <View className="h-4" />
-                <Text className="text-lg font-medium text-muted-foreground">
-                  {t('dashboard.noResults')}
-                </Text>
-                <Text className="mt-1 text-center text-sm text-muted-foreground">
-                  {t('dashboard.tryDifferent')}
-                </Text>
-              </View>
-            )}
-          />
+        {searchValue.trim() ? (
+          searchResults.length > 0 ? (
+            <ScrollView contentContainerClassName="px-4 pb-8" keyboardShouldPersistTaps="handled">
+              <HomeSectionList
+                sections={searchResults}
+                sectionTitles={sectionTitles}
+                rowComponents={ROW_COMPONENTS}
+              />
+            </ScrollView>
+          ) : (
+            <View className="items-center justify-center p-6">
+              <Icon name="file-search-outline" size={48} color={colors.grey} />
+              <Text className="mt-4 text-lg font-medium text-foreground">
+                {t('home.noResults')}
+              </Text>
+              <Text className="mt-1 text-center text-sm text-muted-foreground">
+                {t('home.tryDifferent')}
+              </Text>
+            </View>
+          )
         ) : (
           <View className="flex-1 items-center justify-center p-4">
-            <Text className="text-muted-foreground">{t('dashboard.searchPlaceholder')}</Text>
+            <Text className="text-muted-foreground">{t('home.searchHint')}</Text>
           </View>
         )}
       </SearchOverlay>
 
-      <List
-        contentContainerClassName="pt-4"
+      <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        variant="insets"
-        data={dashboardLayout}
-        renderItem={renderDashboardItem}
-        keyExtractor={keyExtractor}
-        sectionHeaderAsGap
-        ListFooterComponent={
-          <>
-            <View className="h-12" />
-            <AndroidTabBarInsetFix />
-          </>
-        }
-      />
+        contentContainerClassName="px-4 pb-12 pt-2"
+        {...appBarScroll}
+      >
+        {/* The large title carries its own 16dp inset; cancel the content's px-4. */}
+        <View className="-mx-4">
+          <TopAppBarLargeTitle title={t('navigation.home')} />
+        </View>
+        <HomeGreeting />
+        <HomeSectionList
+          sections={sections}
+          sectionTitles={sectionTitles}
+          rowComponents={ROW_COMPONENTS}
+        />
+        <AndroidTabBarInsetFix />
+      </ScrollView>
       <SeasonSuggestionsUnlockSheet
         ref={unlockSheetRef}
         onExplore={() => router.push('/season-suggestions')}
       />
     </>
   );
-}
-
-function renderDashboardItem<T extends ListDataItem>(info: ListRenderItemInfo<T>) {
-  const item = info.item as string;
-
-  if (item.startsWith(DASHBOARD_GAP_PREFIX)) {
-    return <ListSectionHeader {...info} />;
-  }
-
-  if (!arrayIncludes(TILE_NAMES, item)) return null;
-  const TileItem = tileInfo[item].component;
-  return (
-    <View
-      className={cn(
-        'rounded-xl overflow-hidden',
-        Platform.select({
-          ios: 'mb-1',
-          android: 'mb-0',
-        }),
-      )}
-    >
-      <TileItem />
-    </View>
-  );
-}
-
-function keyExtractor(item: string, _index: number) {
-  return item;
 }

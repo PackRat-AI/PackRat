@@ -171,7 +171,7 @@ ${inventoryFormatted}`;
             }),
           ),
         }),
-        system: systemPrompt,
+        instructions: systemPrompt,
         prompt: 'Generate',
         temperature: 0.8,
       });

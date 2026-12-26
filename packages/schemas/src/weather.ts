@@ -299,3 +299,17 @@ export const OpenWeatherResponseSchema = z.object({
   weather: z.array(z.object({ main: z.string() })),
   wind: z.object({ speed: z.number() }),
 });
+
+/** OpenWeather direct-geocoding results, used to resolve a place name to coordinates. */
+export const GeocodeResultSchema = z.array(
+  z.object({
+    name: z.string(),
+    lat: z.number(),
+    lon: z.number(),
+    country: z.string().optional(),
+    state: z.string().optional(),
+  }),
+);
+
+/** WeatherAPI search hits; only the id is read. */
+export const WeatherApiSearchResultSchema = z.array(z.object({ id: z.number() }));

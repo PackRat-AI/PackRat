@@ -41,7 +41,7 @@ struct PhotoCarousel: View {
             .scrollTargetLayout()
         }
         .scrollTargetBehavior(.paging)
-        .scrollIndicators(.hidden)
+        .stripScrollIndicators()
         .scrollPosition(id: $scrolledID)
         .scrollDisabled(images.count < 2)
         .aspectRatio(aspectRatio, contentMode: .fit)

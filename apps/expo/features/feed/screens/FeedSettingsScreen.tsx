@@ -1,4 +1,5 @@
 import { Alert, type AlertMethods } from '@packrat/ui/src/alert';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
 import { Text } from '@packrat/ui/src/text';
@@ -44,6 +45,7 @@ function Section({
 
 /** Who can tag the user, which feed activity notifies them, and who they have blocked. */
 export function FeedSettingsScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const { t } = useTranslation();
   const { colors } = useColorScheme();
   const router = useRouter();
@@ -102,7 +104,7 @@ export function FeedSettingsScreen() {
           </Pressable>
         </View>
       ) : (
-        <ScrollView contentContainerClassName="gap-6 p-4 pb-10">
+        <ScrollView {...appBarScroll} contentContainerClassName="gap-6 p-4 pb-10">
           <Section
             title={t('feed.tagging')}
             footer={current.allowTagging ? t('feed.taggingAnyone') : t('feed.taggingNoOne')}

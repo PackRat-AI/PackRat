@@ -53,12 +53,11 @@ function ContactForm({ existing }: { existing: EmergencyContact | undefined }) {
   const [name, setName] = useState(existing?.name ?? '');
   const [email, setEmail] = useState(existing?.email ?? '');
   const [isDefault, setIsDefault] = useState(existing?.isDefault ?? false);
-  const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const trimmedEmail = email.trim();
   const emailInvalid = trimmedEmail.length > 0 && !looksLikeEmail(trimmedEmail);
-  const canSave = !saving && name.trim().length > 0 && trimmedEmail.length > 0 && !emailInvalid;
+  const canSave = name.trim().length > 0 && trimmedEmail.length > 0 && !emailInvalid;
 
   const pickFromContacts = async () => {
     setErrorMessage(null);
@@ -83,24 +82,16 @@ function ContactForm({ existing }: { existing: EmergencyContact | undefined }) {
     }
   };
 
-  const save = async () => {
-    setSaving(true);
-    setErrorMessage(null);
-    try {
-      await saveContact({
-        id: existing?.id,
-        name: name.trim(),
-        email: trimmedEmail,
-        // Phone isn't edited here; an existing number is kept as is.
-        phone: existing?.phone ?? null,
-        isDefault,
-      });
-      router.back();
-    } catch {
-      setErrorMessage(t('safetyCheckIn.form.saveFailed'));
-    } finally {
-      setSaving(false);
-    }
+  const save = () => {
+    saveContact({
+      id: existing?.id,
+      name: name.trim(),
+      email: trimmedEmail,
+      // Phone isn't edited here; an existing number is kept as is.
+      phone: existing?.phone ?? null,
+      isDefault,
+    });
+    router.back();
   };
 
   return (

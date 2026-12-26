@@ -21,22 +21,39 @@ struct PackDetailView: View {
     @State private var showingWeightAnalysis = false
     @State private var showingAskAI = false
     @State private var showingCatalogBrowser = false
+    @State private var showingGearPicker = false
     @State private var showingItemsScan = false
     @State private var editingItem: PackItem?
     @State private var detailItem: PackItem?
     @State private var error: String?
     @State private var dropTargetCategory: String?
     @State private var triggerShare = false
+    @State private var showingShareSheet = false
     @State private var itemPendingDeletion: PackItem?
     @State private var showingDeleteConfirmation = false
     /// Separate from `showingDeleteConfirmation`, which is the *item* alert — the two
     /// can never be presented together, but sharing one flag would make the alert
     /// builder ambiguous about what is being deleted.
     @State private var showingDeletePackConfirmation = false
+    @State private var showingMembers = false
+    @State private var isCopying = false
+    @State private var sharedAlert: FeedAlert?
+    /// Close the pack once the user has read why it is gone.
+    @State private var closesAfterAlert = false
+    private var sharedStore = SharedPacksStore.shared
     @Environment(\.dismiss) private var dismiss
+    /// Absent in a standalone Mac pack window, which has no Packs list.
+    @Environment(AppState.self) private var appState: AppState?
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
+    @State private var duplicateRequest: Pack?
     @Environment(\.modelContext) private var modelContext
     @Environment(\.weightUnit) private var weightUnit
     @State private var statusMessage: String?
+    /// iOS: the bar shows the pack's name only once the wrapping title at the
+    /// top of the page has scrolled away, so a long name is never cut off.
+    @State private var showsBarTitle = false
 
     // MARK: Packing mode
 
@@ -57,10 +74,44 @@ struct PackDetailView: View {
     }
 
     private var currentPack: Pack {
-        viewModel.packs.first { $0.id == pack.id } ?? pack
+        viewModel.packs.first { $0.id == pack.id }
+            ?? viewModel.sharedPacks.first { $0.id == pack.id }
+            ?? pack
     }
 
     private var items: [PackItem] { currentPack.activeItems }
+
+    /// Someone else's pack — opened from Explore or a shared link — is never in
+    /// the user's own list. It can be browsed, weighed and shared, not changed.
+    private var isOwnPack: Bool {
+        viewModel.packs.contains { $0.id == pack.id }
+    }
+
+    // MARK: Shared packs
+
+    /// The pack's members, once loaded. Nil when shared packs are off.
+    private var membership: PackMembers? {
+        SharedPacksStore.isAvailable ? sharedStore.members[pack.id] : nil
+    }
+
+    /// The user's role in a pack someone else shares with them.
+    private var sharedRole: PackRole? {
+        guard !isOwnPack, let role = membership?.myRole, role != .owner else { return nil }
+        return role
+    }
+
+    private var isMember: Bool { sharedRole != nil }
+
+    /// The owner and Editors change items; Viewers and strangers only read.
+    private var canEditItems: Bool { isOwnPack || sharedRole == .editor }
+
+    /// "Added by …" once the pack has other people in it.
+    private func addedByLabel(for item: PackItem) -> String? {
+        guard let membership, !membership.members.isEmpty, let userId = item.userId else { return nil }
+        if userId == AccountScope.currentOwnerId { return "Added by you" }
+        guard let person = membership.everyone.first(where: { $0.userId == userId }) else { return nil }
+        return "Added by \(SharedPackFormat.firstName(person.name))"
+    }
 
     /// Items after the packing-mode filter. Outside packing mode this is every
     /// item, so the normal browsing view is unaffected.
@@ -94,14 +145,26 @@ struct PackDetailView: View {
     }
 
     private var packShareURL: URL? {
-        URL(string: "https://packrat.world/packs/\(currentPack.id)")
+        SharePackSheet.linkURL(for: currentPack.id)
     }
 
     /// The ways to add gear, shared by the toolbar's Add Item menu and the
     /// empty pack's button.
     @ViewBuilder
     private var addItemOptions: some View {
-        Button("Add Manually", systemImage: "square.and.pencil") {
+        if FeatureFlagStore.shared.isEnabled("enableGearInventory"), KeychainService.shared.sessionToken != nil {
+            Button("From Gear Inventory", systemImage: "shippingbox") {
+                showingGearPicker = true
+            }
+            .accessibilityIdentifier("pack_detail_add_from_gear")
+        }
+
+        Button("From Catalog", systemImage: "magnifyingglass") {
+            showingCatalogBrowser = true
+        }
+        .accessibilityIdentifier("pack_detail_add_from_catalog")
+
+        Button("New Item", systemImage: "square.and.pencil") {
             showingAddItemSheet = true
         }
         .accessibilityIdentifier("pack_detail_add_manually")
@@ -110,16 +173,30 @@ struct PackDetailView: View {
             showingItemsScan = true
         }
         .accessibilityIdentifier("pack_detail_scan_photo")
-
-        Button("Add from Catalog", systemImage: "magnifyingglass") {
-            showingCatalogBrowser = true
-        }
-        .accessibilityIdentifier("pack_detail_add_from_catalog")
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                #if os(iOS)
+                Text(currentPack.name)
+                    .font(.largeTitle.bold())
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal)
+                    .accessibilityAddTraits(.isHeader)
+                    .onGeometryChange(for: Bool.self) { proxy in
+                        proxy.frame(in: .scrollView).maxY < 0
+                    } action: { scrolledAway in
+                        showsBarTitle = scrolledAway
+                    }
+                #endif
+
+                if let membership, isMember || !membership.members.isEmpty {
+                    membersRow(membership)
+                        .padding(.horizontal)
+                }
+
                 if isPackingMode {
                     // "0 of 0 packed" at 0% is technically true and reads like a
                     // bug, so an empty pack gets the empty state instead of a
@@ -129,8 +206,11 @@ struct PackDetailView: View {
                             .padding(.horizontal)
                     }
                 } else {
-                    weightSummary
-                        .padding(.horizontal)
+                    VStack(spacing: 10) {
+                        weightSummary
+                        weightAnalysisLink
+                    }
+                    .padding(.horizontal)
 
                     PackWeightChart(pack: currentPack)
 
@@ -164,7 +244,9 @@ struct PackDetailView: View {
                                                 packingStore.toggle(itemId: item.id, in: currentPack.id)
                                             }
                                           )
-                                        : nil
+                                        : nil,
+                                    isEditable: canEditItems,
+                                    addedBy: addedByLabel(for: item)
                                 )
                                 Divider().padding(.leading)
                             }
@@ -173,7 +255,14 @@ struct PackDetailView: View {
                         }
                     }
 
-                    if items.isEmpty {
+                    if items.isEmpty && !canEditItems {
+                        EmptyStateView(
+                            "No Items",
+                            subtitle: "This pack has no items yet.",
+                            systemImage: "archivebox"
+                        )
+                        .frame(minHeight: 200)
+                    } else if items.isEmpty {
                         // Packing mode gets its own copy: the reason the screen
                         // is empty is different (nothing to check off, rather
                         // than nothing in the pack), and the way out is the same
@@ -214,9 +303,11 @@ struct PackDetailView: View {
             .padding(.bottom)
             .readableWidth()
         }
-        .navigationTitle(currentPack.name)
         #if os(iOS)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationTitle(showsBarTitle ? currentPack.name : "")
+        .navigationBarTitleDisplayMode(.inline)
+        #else
+        .navigationTitle(currentPack.name)
         #endif
         .toolbar {
             if isPackingMode {
@@ -224,6 +315,35 @@ struct PackDetailView: View {
                     Button("Done") { exitPackingMode() }
                         .bold()
                         .accessibilityIdentifier("pack_detail_done_packing")
+                }
+            } else if isMember {
+                memberToolbar
+            } else if !isOwnPack {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Menu {
+                        Button("Duplicate", systemImage: "plus.square.on.square") {
+                            duplicateRequest = currentPack
+                        }
+                        .accessibilityIdentifier("pack_detail_duplicate")
+
+                        Divider()
+
+                        Button("Weight Analysis", systemImage: "chart.bar.fill") {
+                            showingWeightAnalysis = true
+                        }
+                        .disabled(items.isEmpty)
+
+                        if currentPack.isPublic == true, let shareURL = packShareURL {
+                            ShareLink(item: shareURL) {
+                                Label("Share", systemImage: "square.and.arrow.up")
+                            }
+                        }
+                    } label: {
+                        Label("More", systemImage: "ellipsis.circle")
+                            .labelStyle(.iconOnly)
+                    }
+                    .accessibilityIdentifier("pack_detail_more_menu")
+                    .accessibilityLabel("More")
                 }
             } else {
                 // One group rather than two separate ToolbarItems — these two
@@ -266,18 +386,22 @@ struct PackDetailView: View {
                         Button("Weight Analysis", systemImage: "chart.bar.fill") {
                             showingWeightAnalysis = true
                         }
-                        .disabled(items.isEmpty)
 
                         Button("Gap Analysis", systemImage: "sparkle.magnifyingglass") {
                             showingGapAnalysis = true
                         }
                         .disabled(items.isEmpty)
 
-                        if currentPack.isPublic == true, let shareURL = packShareURL {
-                            ShareLink(item: shareURL, subject: Text(currentPack.name),
-                                      message: Text("Check out my pack on PackRat")) {
-                                Label("Share", systemImage: "square.and.arrow.up")
+                        Button("Share…", systemImage: "square.and.arrow.up") {
+                            showingShareSheet = true
+                        }
+                        .accessibilityIdentifier("pack_detail_share")
+
+                        if SharedPacksStore.isAvailable {
+                            Button("Share with People", systemImage: "person.2") {
+                                showingMembers = true
                             }
+                            .accessibilityIdentifier("pack_detail_share_with_people")
                         }
 
                         Divider()
@@ -301,6 +425,36 @@ struct PackDetailView: View {
                 }
             }
         }
+        .sheet(isPresented: $showingShareSheet) {
+            SharePackSheet(pack: currentPack, viewModel: viewModel)
+        }
+        // The main window's list owns My Packs, so the copy goes there even when
+        // this screen was opened with a view model of its own.
+        .duplicatesPacks(request: $duplicateRequest, viewModel: appState?.packsVM ?? viewModel) { copy in
+            openDuplicatedPack(copy)
+        }
+        .sheet(isPresented: $showingMembers) {
+            PackMembersSheet(packId: currentPack.id, packName: currentPack.name) {
+                viewModel.forgetSharedPack(pack.id)
+                dismiss()
+            }
+        }
+        .task(id: pack.id) { await refreshMembership() }
+        .refreshable {
+            if isMember { await refreshMembership() }
+        }
+        .alert(
+            sharedAlert?.title ?? "",
+            isPresented: Binding(get: { sharedAlert != nil }, set: { if !$0 { sharedAlert = nil } }),
+            presenting: sharedAlert
+        ) { _ in
+            Button("OK", role: .cancel) {
+                sharedAlert = nil
+                if closesAfterAlert { dismiss() }
+            }
+        } message: { alert in
+            Text(alert.message)
+        }
         .sheet(isPresented: $showingEditSheet) {
             PackFormView(viewModel: viewModel, existingPack: currentPack)
         }
@@ -311,7 +465,9 @@ struct PackDetailView: View {
             PackItemFormView(packId: currentPack.id, viewModel: viewModel, existingItem: item)
         }
         .sheet(item: $detailItem) { item in
-            PackItemDetailView(item: item, packId: currentPack.id, viewModel: viewModel)
+            PackItemDetailView(
+                item: item, packId: currentPack.id, viewModel: viewModel, isEditable: canEditItems
+            )
         }
         .sheet(isPresented: $showingGapAnalysis) {
             GapAnalysisSheet(
@@ -356,6 +512,11 @@ struct PackDetailView: View {
                 }
             )
         }
+        .sheet(isPresented: $showingGearPicker) {
+            PackGearPickerSheet(packId: currentPack.id) { added, failed in
+                statusMessage = addedStatusMessage(added: added, failed: failed, source: "your gear")
+            }
+        }
         .sheet(isPresented: $showingItemsScan) {
             PackItemsScanSheet(
                 packId: currentPack.id,
@@ -368,7 +529,7 @@ struct PackDetailView: View {
             )
         }
         .navigationDestination(isPresented: $showingWeightAnalysis) {
-            PackWeightAnalysisView(pack: currentPack)
+            PackWeightAnalysisView(pack: currentPack, viewModel: viewModel)
         }
         // ⌘I opens the manual add form directly. It can't live on the Add Item
         // toolbar Menu — the shortcut would merely open the menu — and a
@@ -377,19 +538,26 @@ struct PackDetailView: View {
         // space in the bar.
         .background {
             Button("Add Item Manually") { showingAddItemSheet = true }
+                .disabled(!canEditItems)
                 .keyboardShortcut("i", modifiers: .command)
                 .frame(width: 0, height: 0)
                 .opacity(0)
                 .accessibilityHidden(true)
         }
-        .focusedSceneValue(\.sharePackAction, $triggerShare)
+        // Only a public pack has a link, so a private one leaves the menu item off.
+        .focusedSceneValue(\.sharePackAction, currentPack.isPublic == true && packShareURL != nil ? $triggerShare : nil)
         .onChange(of: triggerShare) { _, new in
-            if new, currentPack.isPublic == true, let url = packShareURL {
+            guard new else { return }
+            triggerShare = false
+            // Your own pack opens the sheet that decides who can see it; someone
+            // else's pack is public, so its link is copied straight away.
+            if isOwnPack {
+                showingShareSheet = true
+            } else if let url = packShareURL {
                 #if os(macOS)
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(url.absoluteString, forType: .string)
                 #endif
-                triggerShare = false
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -450,6 +618,121 @@ struct PackDetailView: View {
         "\(count) \(count == 1 ? "item" : "items")"
     }
 
+    // MARK: - Shared packs
+
+    /// Member photos under the title; opens the members sheet.
+    private func membersRow(_ membership: PackMembers) -> some View {
+        Button {
+            showingMembers = true
+        } label: {
+            HStack(spacing: 10) {
+                AvatarStack(people: membership.everyone, max: 5)
+                if sharedRole == .viewer {
+                    Text("View Only")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(.quaternary, in: Capsule())
+                        .accessibilityIdentifier("pack_detail_view_only")
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(sharedRole == .viewer
+            ? "People in this pack, view only"
+            : "People in this pack")
+        .accessibilityHint("Opens sharing")
+        .accessibilityIdentifier("pack_detail_members_row")
+    }
+
+    /// The toolbar in a pack someone shares with the user.
+    @ToolbarContentBuilder
+    private var memberToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            if canEditItems {
+                Menu {
+                    addItemOptions
+                } label: {
+                    Label("Add Item", systemImage: "plus")
+                        .labelStyle(.iconOnly)
+                }
+                .accessibilityIdentifier("pack_detail_add_item_button")
+                .accessibilityLabel("Add Item")
+            }
+
+            Menu {
+                Button("Start Packing", systemImage: "checklist") {
+                    startPackingMode()
+                }
+                .accessibilityIdentifier("pack_detail_start_packing")
+
+                Divider()
+
+                Button("Weight Analysis", systemImage: "chart.bar.fill") {
+                    showingWeightAnalysis = true
+                }
+                .disabled(items.isEmpty)
+
+                Button("Share with People", systemImage: "person.2") {
+                    showingMembers = true
+                }
+                .accessibilityIdentifier("pack_detail_share_with_people")
+
+                Button(isCopying ? "Copying…" : "Copy to My Packs", systemImage: "doc.on.doc") {
+                    copyToMyPacks()
+                }
+                .disabled(isCopying)
+                .accessibilityIdentifier("pack_detail_copy_to_my_packs")
+            } label: {
+                Label("More", systemImage: "ellipsis.circle")
+                    .labelStyle(.iconOnly)
+            }
+            .accessibilityIdentifier("pack_detail_more_menu")
+            .accessibilityLabel("More")
+        }
+    }
+
+    /// Loads who is in the pack and, for a pack shared with the user, its
+    /// latest items, so other members' changes show when it opens.
+    private func refreshMembership() async {
+        guard SharedPacksStore.isAvailable else { return }
+        do {
+            let members = try await sharedStore.loadMembers(of: pack.id)
+            guard members.myRole != .owner || members.isShared else { return }
+            if members.myRole != .owner, !isOwnPack {
+                try await viewModel.loadSharedPack(pack.id)
+            }
+            sharedStore.markViewed(pack.id)
+        } catch {
+            // Someone else's public pack has no members to load; only a pack
+            // the user was in can be lost.
+            guard isMember, SharedPacksView.isGone(error) else { return }
+            viewModel.forgetSharedPack(pack.id)
+            sharedStore.forget(pack.id)
+            closesAfterAlert = true
+            sharedAlert = FeedAlert(
+                title: "Pack Unavailable",
+                message: "This pack was deleted or is no longer shared with you."
+            )
+        }
+    }
+
+    private func copyToMyPacks() {
+        isCopying = true
+        UserAction.start {
+            defer { isCopying = false }
+            do {
+                let copy = try await viewModel.copyPack(currentPack, context: modelContext)
+                statusMessage = "\u{201C}\(copy.name)\u{201D} is now in your packs."
+            } catch {
+                sharedAlert = .failure("Couldn't Copy the Pack", error)
+            }
+        }
+    }
+
     // MARK: - Packing mode
 
     private func startPackingMode() {
@@ -463,6 +746,20 @@ struct PackDetailView: View {
     }
 
     /// Shown at the top of the list while packing: how far along you are.
+    /// Leaves someone else's pack for the copy in My Packs. A standalone Mac
+    /// pack window has no list to switch to, so the copy opens in its own window.
+    private func openDuplicatedPack(_ copy: Pack) {
+        guard let appState else {
+            #if os(macOS)
+            openWindow(id: "pack", value: copy.id)
+            #endif
+            return
+        }
+        appState.navItem = .packs
+        appState.duplicatedPackId = copy.id
+        dismiss()
+    }
+
     private var packingHeader: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
@@ -561,7 +858,7 @@ struct PackDetailView: View {
     /// for replay rather than failing at the call site.
     private func deletePack() {
         let packId = currentPack.id
-        Task {
+        UserAction.start {
             await viewModel.deletePack(packId, context: modelContext)
             dismiss()
         }
@@ -584,7 +881,7 @@ struct PackDetailView: View {
 
     private func deleteItem(_ item: PackItem) {
         itemPendingDeletion = nil
-        Task {
+        UserAction.start {
             do {
                 try await viewModel.deleteItem(item.id, from: currentPack.id, context: modelContext)
                 error = nil
@@ -618,11 +915,11 @@ struct PackDetailView: View {
         // packing — rows aren't draggable in that mode, and a stray drop
         // shouldn't recategorize gear mid-checklist.
         .dropDestination(for: String.self) { itemIds, _ in
-            guard !isPackingMode,
+            guard !isPackingMode, canEditItems,
                   let itemId = itemIds.first,
                   let item = items.first(where: { $0.id == itemId }),
                   item.category != category else { return false }
-            Task {
+            UserAction.start {
                 do {
                     try await viewModel.updateItem(
                         itemId, in: currentPack.id,
@@ -646,6 +943,30 @@ struct PackDetailView: View {
         }
     }
 
+    /// The way into Weight Analysis, as its own row so it reads as a link
+    /// rather than leaving the summary cards to look tappable.
+    private var weightAnalysisLink: some View {
+        Button { showingWeightAnalysis = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "chart.bar.fill")
+                    .foregroundStyle(.tint)
+                Text("Weight Analysis")
+                    .fontWeight(.medium)
+                    .foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("pack_detail_weight_analysis_link")
+    }
+
     private var weightSummary: some View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
             // `currentPack`, not the captured `pack`: the latter is a stale snapshot
@@ -653,8 +974,8 @@ struct PackDetailView: View {
             // the live pack no longer has (empty list next to a non-zero total).
             weightCard("Total", value: currentPack.totalWeight, color: .blue)
             weightCard("Base", value: currentPack.baseWeight, color: .green)
-            weightCard("Worn", value: currentPack.wornWeight, color: .orange)
-            weightCard("Consumable", value: currentPack.consumableWeight, color: .purple)
+            weightCard("Worn", value: currentPack.derivedWornWeight, color: .orange)
+            weightCard("Consumable", value: currentPack.derivedConsumableWeight, color: .purple)
         }
     }
 

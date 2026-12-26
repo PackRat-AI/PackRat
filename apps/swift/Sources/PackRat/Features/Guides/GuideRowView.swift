@@ -115,7 +115,7 @@ struct GuideTopicChips: View {
     @Binding var selection: String?
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal, showsIndicators: stripShowsIndicators) {
             HStack(spacing: 8) {
                 chip(nil, label: "All")
                 ForEach(topics, id: \.self) { topic in

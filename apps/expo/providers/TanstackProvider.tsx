@@ -2,7 +2,10 @@ import * as Sentry from '@sentry/react-native';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { isSessionExpiredError, requestReauthPrompt } from 'expo-app/features/auth/lib/session';
+import { GEAR_QUERY_KEY } from 'expo-app/features/gear/api';
 import { FEATURE_ACCESS_QUERY_KEY } from 'expo-app/features/purchases/hooks/useFeatureAccess';
+import { SHOPPING_LIST_QUERY_KEY } from 'expo-app/features/shopping-list/api';
 import { useRefreshFeatureStatesOnForeground } from 'expo-app/hooks/useRefreshFeatureStatesOnForeground';
 import AsyncStorage from 'expo-app/lib/asyncStorage';
 import type React from 'react';
@@ -24,7 +27,12 @@ function getHttpMeta(error: unknown): {
 // explicit allowlist so we persist small, safe config — not large or sensitive
 // payloads. `feature-access` config powers the early-access gate: persisting it
 // lets the gate resolve which features are gated without a network round-trip.
-const PERSISTED_QUERY_KEYS: readonly (readonly unknown[])[] = [FEATURE_ACCESS_QUERY_KEY];
+// The gear inventory and shopping list are small, per-user lists the user expects to see offline.
+const PERSISTED_QUERY_KEYS: readonly (readonly unknown[])[] = [
+  FEATURE_ACCESS_QUERY_KEY,
+  GEAR_QUERY_KEY,
+  SHOPPING_LIST_QUERY_KEY,
+];
 
 function isPersistedQuery(queryKey: readonly unknown[]): boolean {
   return PERSISTED_QUERY_KEYS.some(
@@ -43,6 +51,12 @@ export const queryClient = new QueryClient({
   },
   queryCache: new QueryCache({
     onError(error, query) {
+      // Background queries fail quietly while the sign-in has lapsed; a query a user action
+      // depends on (search, for one) opts in with `meta: { requiresSession: true }` to prompt.
+      if (isSessionExpiredError(error)) {
+        if (query.meta?.requiresSession) requestReauthPrompt();
+        return;
+      }
       const { capture, httpStatus, errorCode } = getHttpMeta(error);
       if (!capture) return;
       Sentry.captureException(error, {
@@ -53,6 +67,11 @@ export const queryClient = new QueryClient({
   }),
   mutationCache: new MutationCache({
     onError(error) {
+      // A mutation is always something the user just did, so it earns the sign-in prompt.
+      if (isSessionExpiredError(error)) {
+        requestReauthPrompt();
+        return;
+      }
       const { capture, httpStatus, errorCode } = getHttpMeta(error);
       if (!capture) return;
       Sentry.captureException(error, {

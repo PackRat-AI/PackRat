@@ -30,17 +30,9 @@ struct ProfileView: View {
         }
         .navigationTitle("Profile")
         .onAppear { prefill() }
-        .alert("Sign Out", isPresented: $showingSignOutAlert) {
-            Button("Sign Out", role: .destructive) {
-                Task { try? await authManager.logout() }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Are you sure you want to sign out?")
-        }
         .alert("Delete Account", isPresented: $showingDeleteAccountAlert) {
             Button("Delete Account", role: .destructive) {
-                Task { await deleteAccount() }
+                UserAction.start { await deleteAccount() }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -106,6 +98,27 @@ struct ProfileView: View {
         }
     }
 
+    @ViewBuilder
+    private var sharedPacksSection: some View {
+        if NavItem.sharedPacks.isFeatureEnabled {
+            Section {
+                NavigationLink {
+                    SharedPacksView().environment(appState)
+                } label: {
+                    LabeledContent {
+                        if let total = SharedPacksStore.shared.total {
+                            Text("\(total)")
+                        }
+                    } label: {
+                        Label("Shared Packs", systemImage: "person.2")
+                    }
+                }
+                .accessibilityIdentifier("profile_shared_packs_row")
+            }
+            .task { await SharedPacksStore.shared.loadAll() }
+        }
+    }
+
     private var profileForm: some View {
         Form {
             Section {
@@ -119,6 +132,22 @@ struct ProfileView: View {
             .listRowBackground(Color.clear)
 
             tripStatsSection
+            sharedPacksSection
+
+            if authManager.isSignInExpired {
+                Section {
+                    Label {
+                        Text("Sign in to sync your changes.")
+                    } icon: {
+                        Image(systemName: "person.crop.circle.badge.exclamationmark")
+                            .foregroundStyle(.orange)
+                    }
+                    .accessibilityIdentifier("profile_sign_in_to_sync")
+                    SignInToSyncButton()
+                } footer: {
+                    Text("Your packs and trips keep working on this device. Your changes sync once you sign in.")
+                }
+            }
 
             Section("Account Info") {
                 LabeledContent("Email") {
@@ -173,6 +202,8 @@ struct ProfileView: View {
                 Button("Sign Out", role: .destructive) {
                     showingSignOutAlert = true
                 }
+                // On the button, so the confirmation points at what was tapped.
+                .signOutConfirmation(isPresented: $showingSignOutAlert)
                 Button("Delete Account", role: .destructive) {
                     showingDeleteAccountAlert = true
                 }
@@ -235,7 +266,7 @@ struct ProfileView: View {
         #if os(iOS)
         .onChange(of: avatarPhotoItem) { _, item in
             guard let item else { return }
-            Task {
+            UserAction.start {
                 defer { avatarPhotoItem = nil }
                 guard let data = try? await item.loadTransferable(type: Data.self),
                       let image = UIImage(data: data) else { return }
@@ -254,7 +285,7 @@ struct ProfileView: View {
             allowsMultipleSelection: false
         ) { result in
             guard let url = try? result.get().first else { return }
-            Task { await uploadAvatar(url: url) }
+            UserAction.start { await uploadAvatar(url: url) }
         }
         #endif
     }
@@ -286,7 +317,7 @@ struct ProfileView: View {
         isSaving = true
         saveError = nil
         saveSuccess = false
-        Task {
+        UserAction.start {
             defer { isSaving = false }
             do {
                 struct UpdateBody: Encodable { let firstName: String; let lastName: String }

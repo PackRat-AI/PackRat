@@ -1,7 +1,5 @@
-import SwiftUI
-#if os(iOS)
 import GoogleSignIn
-#endif
+import SwiftUI
 
 struct AuthGateView: View {
     @Environment(AuthManager.self) private var authManager
@@ -25,6 +23,7 @@ struct AuthGateView: View {
                     .background(Color.secondary.opacity(0.08))
             } else if authManager.canUseApp {
                 AppNavigation()
+                    .presentsReauthentication()
             } else if showsIntro {
                 IntroView(onFinished: { hasSeenIntro = true })
                     .transition(.opacity)
@@ -78,11 +77,7 @@ struct AuthGateView: View {
             await FeatureFlagStore.shared.refresh()
         }
         .onOpenURL { url in
-            #if os(iOS)
-            if GIDSignIn.sharedInstance.handle(url) {
-                return
-            }
-            #endif
+            _ = GIDSignIn.sharedInstance.handle(url)
         }
     }
 

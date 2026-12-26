@@ -15,6 +15,11 @@ struct PackItemRow: View {
     /// toggles packed rather than opening the item. Edit/delete/drag are
     /// suppressed so a packing pass can't accidentally mutate the pack.
     var packingState: PackingRowState? = nil
+    /// False for someone else's pack: the row opens the item's details but
+    /// offers no edit, delete or drag.
+    var isEditable = true
+    /// "Added by …" under the item in a shared pack; nil elsewhere.
+    var addedBy: String? = nil
 
     struct PackingRowState {
         let isPacked: Bool
@@ -53,7 +58,26 @@ struct PackItemRow: View {
         .accessibilityAddTraits(state.isPacked ? [.isButton, .isSelected] : .isButton)
     }
 
+    @ViewBuilder
     private var standardRow: some View {
+        if isEditable {
+            editableRow
+        } else {
+            readOnlyRow
+        }
+    }
+
+    private var readOnlyRow: some View {
+        Button {
+            onDetail?()
+        } label: {
+            rowContent
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("pack_item_row_\(item.id)")
+    }
+
+    private var editableRow: some View {
         Button {
             onDetail?() ?? onEdit()
         } label: {
@@ -87,6 +111,18 @@ struct PackItemRow: View {
 
     private var rowContent: some View {
         HStack(spacing: 12) {
+            RemoteImage(url: item.photoReference, contentMode: .fill, cornerRadius: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8).fill(.fill.secondary)
+                    Image(systemName: "backpack")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 40, height: 40)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .accessibilityHidden(true)
+
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.name)
                     .font(.body)
@@ -114,6 +150,12 @@ struct PackItemRow: View {
                             .font(.caption)
                             .foregroundStyle(.purple)
                     }
+                }
+
+                if let addedBy {
+                    Text(addedBy)
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
                 }
             }
 

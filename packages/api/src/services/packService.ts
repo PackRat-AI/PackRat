@@ -160,7 +160,7 @@ export class PackService {
       model: aiProvider(DEFAULT_MODELS.OPENAI_CHAT),
       output: 'array',
       schema: packConceptSchema,
-      system: PACK_CONCEPTS_SYSTEM_PROMPT,
+      instructions: PACK_CONCEPTS_SYSTEM_PROMPT,
       prompt: `${count}`,
       temperature: 0.8,
     });

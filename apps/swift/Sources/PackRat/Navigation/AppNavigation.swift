@@ -3,15 +3,16 @@ import SwiftUI
 
 enum NavItem: String, CaseIterable, Identifiable {
     // Order matters: first entries are the primary iPhone tab bar destinations.
-    case home, packs, trips, weather, chat
+    case home, packs, sharedPacks, trips, weather, chat
     case catalog, templates, trailConditions, feed
-    case guides, gearInventory, wildlife, tripStats
+    case guides, gearInventory, shoppingList, wildlife, tripStats
 
     var id: String { rawValue }
     var label: String {
         switch self {
         case .home:          return "Home"
         case .packs:         return "Packs"
+        case .sharedPacks:   return "Shared Packs"
         case .trips:         return "Trips"
         case .weather:       return "Weather"
         case .chat:          return "Assistant"
@@ -21,6 +22,7 @@ enum NavItem: String, CaseIterable, Identifiable {
         case .feed:          return "Feed"
         case .guides:        return "Guides"
         case .gearInventory: return "Gear Inventory"
+        case .shoppingList:  return "Shopping List"
         case .wildlife:      return "Wildlife"
         case .tripStats:     return "Trip Stats"
         }
@@ -29,6 +31,7 @@ enum NavItem: String, CaseIterable, Identifiable {
         switch self {
         case .home:          return "house"
         case .packs:         return "backpack"
+        case .sharedPacks:   return "person.2"
         case .trips:         return "map"
         case .weather:       return "cloud.sun"
         case .chat:          return "bubble.left.and.text.bubble.right"
@@ -38,6 +41,7 @@ enum NavItem: String, CaseIterable, Identifiable {
         case .feed:          return "newspaper"
         case .guides:        return "book"
         case .gearInventory: return "shippingbox"
+        case .shoppingList:  return "cart"
         case .wildlife:      return "pawprint"
         case .tripStats:     return "chart.bar.xaxis"
         }
@@ -66,6 +70,9 @@ enum NavItem: String, CaseIterable, Identifiable {
         case .feed: return FeatureFlagStore.shared.isEnabled("enableFeed")
         case .wildlife: return FeatureFlagStore.shared.isEnabled("enableWildlifeIdentification")
         case .tripStats: return FeatureFlagStore.shared.isEnabled("enableTripStats")
+        case .gearInventory: return FeatureFlagStore.shared.isEnabled("enableGearInventory")
+        case .shoppingList: return FeatureFlagStore.shared.isEnabled("enableShoppingList")
+        case .sharedPacks: return SharedPacksStore.isAvailable
         default: return true
         }
     }
@@ -109,14 +116,31 @@ private enum PhoneTab: Hashable {
 /// models started their launch fetches. On the Mac that flooded the API with
 /// forecast requests and starved everything else (#3013). Creating it once,
 /// on first appearance, keeps construction to one per window.
+///
+/// The `AppState` also belongs to one account. Signing in as someone else from
+/// the re-auth sheet swaps the account without leaving this view, so its view
+/// models would keep showing the previous account's packs and trips until each
+/// screen reloaded. A new account gets a fresh `AppState`; renewing the same
+/// account's sign-in keeps the current one.
 struct AppNavigation: View {
+    @Environment(AuthManager.self) private var authManager
     @State private var appState: AppState?
+    @State private var appStateOwner: String?
 
     var body: some View {
         if let appState {
             AppNavigationContent(appState: appState)
+                .id(ObjectIdentifier(appState))
+                .onChange(of: authManager.currentUser?.id) { _, newOwner in
+                    guard let newOwner, newOwner != appStateOwner else { return }
+                    appStateOwner = newOwner
+                    self.appState = AppState()
+                }
         } else {
-            Color.clear.onAppear { appState = AppState() }
+            Color.clear.onAppear {
+                appStateOwner = authManager.currentUser?.id
+                appState = AppState()
+            }
         }
     }
 }
@@ -190,10 +214,22 @@ private struct AppNavigationContent: View {
 
     var body: some View {
         navigationBody
+            .signOutConfirmation()
             .onOpenURL { url in
                 appState.apply(DeepLink.parse(url))
             }
+            // A guest's packs and trips just joined this account; show them
+            // from the cache now rather than after the upload round-trips.
+            .onReceive(NotificationCenter.default.publisher(for: .accountDataChanged)) { _ in
+                Task {
+                    appState.packsVM.isCacheLoaded = false
+                    appState.tripsVM.isCacheLoaded = false
+                    await appState.packsVM.load(context: modelContext)
+                    await appState.tripsVM.load(context: modelContext)
+                }
+            }
             .modifier(PostLinkPresenter(appState: appState))
+            .modifier(PackLinkPresenter(appState: appState))
             #if os(iOS) || os(macOS)
             // The alert badge has to be right before the user has been
             // anywhere — its whole job is to catch a hazard whose push was
@@ -310,12 +346,15 @@ private struct AppNavigationContent: View {
             .frame(minWidth: 480, idealWidth: 540, minHeight: 560, idealHeight: 680)
             #endif
         }
+        #if os(iOS)
+        // On Mac the View menu's Search… owns ⌘F.
         .background {
             Button("") { state.isGlobalSearchPresented.toggle() }
                 .keyboardShortcut("f", modifiers: .command)
                 .frame(width: 0, height: 0)
                 .hidden()
         }
+        #endif
         .focusedSceneValue(\.globalSearchAction, $state.isGlobalSearchPresented)
         #if os(iOS)
         .watchCompanionSync(appState)
@@ -351,23 +390,33 @@ private struct AppNavigationContent: View {
         @Bindable var state = appState
         // Trip Stats leaves the sidebar once the user turns it off; Settings turns it back on.
         let items = NavItem.allCases.filter { $0.isFeatureEnabled }
-        return List(items) { item in
-            Button {
-                state.navItem = item
-            } label: {
-                Label(item.label, systemImage: item.symbol)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+        return List {
+            ForEach(items) { item in
+                Button {
+                    state.navItem = item
+                } label: {
+                    Label(item.label, systemImage: item.symbol)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("nav_\(item.rawValue)")
+                .badge(item == .weather ? activeWeatherAlertCount : 0)
+                .listRowBackground(state.navItem == item ? Color.accentColor.opacity(0.16) : Color.clear)
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("nav_\(item.rawValue)")
-            .badge(item == .weather ? activeWeatherAlertCount : 0)
-            .listRowBackground(state.navItem == item ? Color.accentColor.opacity(0.16) : Color.clear)
+            #if os(macOS)
+            // Gear dragged out of the inventory table drops onto a pack here.
+            if appState.navItem == .gearInventory {
+                SidebarPackDropSection(appState: appState)
+            }
+            #endif
         }
         .accessibilityIdentifier("app_sidebar")
         .navigationTitle("PackRat")
         #if os(macOS)
-        .navigationSplitViewColumnWidth(min: 160, ideal: 190)
+        // Wide enough that the account footer shows the name, the email and the
+        // "Sign in to sync" warning in full.
+        .navigationSplitViewColumnWidth(min: 230, ideal: 250)
         #endif
         .safeAreaInset(edge: .bottom) {
             userFooter
@@ -433,7 +482,13 @@ private struct AppNavigationContent: View {
             // Its own stack so a guide pushes its article in the column.
             NavigationStack { GuidesView() }
         case .gearInventory:
-            GearInventoryView().environment(appState)
+            // Its own stack so an item's packs and catalog page can push.
+            NavigationStack { GearInventoryView().environment(appState) }
+        case .shoppingList:
+            NavigationStack { ShoppingListView().environment(appState) }
+        case .sharedPacks:
+            // Its own stack so a shared pack pushes its detail in the column.
+            NavigationStack { SharedPacksView().environment(appState) }
         case .wildlife:
             // Wildlife ID is the feature carrying a real early-access window,
             // and the server enforces the same gate on /wildlife/identify — so
@@ -443,6 +498,11 @@ private struct AppNavigationContent: View {
                 EarlyAccessGate(featureKey: "wildlife-identification") {
                     WildlifeDestination()
                 }
+                // Every other section names itself in the toolbar; without a
+                // title this column fell back to "PackRat" and the window's
+                // toolbar collapsed, pulling the sidebar up under the
+                // window controls.
+                .navigationTitle(NavItem.wildlife.label)
             }
         case .tripStats:
             // Its own stack so the Parks, Peaks and Trails drill-downs can push.
@@ -626,6 +686,8 @@ private struct AppNavigationContent: View {
         case .feed:            FeedView(viewModel: appState.feedVM)
         case .guides:          GuidesView()
         case .gearInventory:   GearInventoryView().environment(appState)
+        case .shoppingList:    ShoppingListView().environment(appState)
+        case .sharedPacks:     SharedPacksView().environment(appState)
         case .wildlife:
             // Same gate as the split-view path above. Both destinations have to
             // wrap it: the phone and the iPad/Mac layouts render the feature
@@ -665,6 +727,19 @@ private struct AppNavigationContent: View {
                         .font(.caption.bold())
                         .lineLimit(1)
                 }
+                if authManager.isSignInExpired {
+                    Button {
+                        ReauthCoordinator.shared.present()
+                    } label: {
+                        Label("Sign in to sync", systemImage: "exclamationmark.circle.fill")
+                            .labelStyle(.titleAndIcon)
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("sidebar_sign_in_to_sync")
+                }
             }
             .help(email)
             Spacer()
@@ -695,9 +770,16 @@ private struct AppNavigationContent: View {
                 // offering to undo something that never happened. Mirror the
                 // affordance ProfileView's guest branch already uses, and
                 // which the menu-bar command already guards on.
+                if authManager.isSignInExpired {
+                    Button {
+                        ReauthCoordinator.shared.present()
+                    } label: {
+                        Label("Sign In to Sync", systemImage: "person.crop.circle.badge.checkmark")
+                    }
+                }
                 if authManager.isAuthenticated {
                     Button("Sign Out", role: .destructive) {
-                        Task { try? await authManager.logout() }
+                        SignOutConfirmation.shared.request()
                     }
                 } else {
                     Button {

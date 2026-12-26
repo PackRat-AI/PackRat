@@ -146,7 +146,7 @@ struct GapAnalysisSheet: View {
                                 isAdded: added.contains(gap.id),
                                 isAdding: adding.contains(gap.id),
                                 onSwap: { chosen[gap.id] = $0 },
-                                onAdd: { item in Task { await add(item, for: gap) } }
+                                onAdd: { item in UserAction.start { await add(item, for: gap) } }
                             )
                         }
                     }

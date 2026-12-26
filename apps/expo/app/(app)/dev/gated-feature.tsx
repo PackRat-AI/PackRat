@@ -1,3 +1,4 @@
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Text } from '@packrat/ui/src/text';
 import { EarlyAccessGate } from 'expo-app/features/purchases';
 import { useFeatureAccessConfig } from 'expo-app/features/purchases/hooks/useFeatureAccess';
@@ -41,12 +42,17 @@ export default function GatedFeatureScreen() {
 
 /** What a viewer sees only once the gate has allowed them through. */
 function UnlockedContent({ featureKey }: { featureKey: string }) {
+  const appBarScroll = useTopAppBarScroll();
   const { data: config } = useFeatureAccessConfig();
   const feature = config?.find((f) => f.key === featureKey);
   const until = feature?.earlyAccessUntil ? new Date(feature.earlyAccessUntil) : null;
 
   return (
-    <ScrollView className="flex-1 px-4 py-6" contentInsetAdjustmentBehavior="automatic">
+    <ScrollView
+      {...appBarScroll}
+      className="flex-1 px-4 py-6"
+      contentInsetAdjustmentBehavior="automatic"
+    >
       <View className="gap-4">
         <View className="rounded-xl border border-border bg-card p-4">
           <Text variant="title3" className="mb-1">

@@ -367,6 +367,103 @@ export const packs = pgTable('packs', {
   isAIGenerated: boolean('is_ai_generated').notNull().default(false),
   localCreatedAt: timestamp('local_created_at').notNull(),
   localUpdatedAt: timestamp('local_updated_at').notNull(),
+  /**
+   * Who made the latest change to the pack or its items. With `updatedAt` it
+   * tells shared-pack members what changed last and by whom. Null for changes
+   * made before shared packs existed, and once that account is deleted.
+   */
+  lastChangedByUserId: text('last_changed_by_user_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+/** What a shared-pack member may do: editors change items, viewers read. */
+export const PACK_MEMBER_ROLES = Object.freeze(['editor', 'viewer'] as const);
+export type PackMemberRole = (typeof PACK_MEMBER_ROLES)[number];
+
+export const PACK_INVITE_STATUSES = Object.freeze([
+  'pending',
+  'accepted',
+  'declined',
+  'cancelled',
+] as const);
+export type PackInviteStatus = (typeof PACK_INVITE_STATUSES)[number];
+
+/**
+ * People a pack is shared with. The owner is never a row here: ownership is
+ * `packs.user_id`. See docs/features/shared-packs.md.
+ */
+export const packMembers = pgTable(
+  'pack_members',
+  {
+    id: text('id').primaryKey(),
+    packId: text('pack_id')
+      .references(() => packs.id, { onDelete: 'cascade' })
+      .notNull(),
+    userId: text('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    role: text('role', { enum: PACK_MEMBER_ROLES }).notNull(),
+    /** When this member last opened the pack; drives the unseen-changes dot. */
+    lastViewedAt: timestamp('last_viewed_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (t) => [
+    unique('pack_members_pack_user_unique').on(t.packId, t.userId),
+    index('pack_members_user_id_idx').on(t.userId),
+  ],
+);
+
+/**
+ * Invites sent to an email address. `invitedUserId` is set when the address
+ * belongs to an account; an address that signs up later still matches by
+ * email. `token` is the single-use join link the invite email carries.
+ */
+export const packInvites = pgTable(
+  'pack_invites',
+  {
+    id: text('id').primaryKey(),
+    packId: text('pack_id')
+      .references(() => packs.id, { onDelete: 'cascade' })
+      .notNull(),
+    /** Always lowercased. */
+    email: text('email').notNull(),
+    invitedUserId: text('invited_user_id').references(() => users.id, { onDelete: 'set null' }),
+    role: text('role', { enum: PACK_MEMBER_ROLES }).notNull(),
+    invitedByUserId: text('invited_by_user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    token: text('token').notNull().unique(),
+    status: text('status', { enum: PACK_INVITE_STATUSES }).notNull().default('pending'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    respondedAt: timestamp('responded_at'),
+  },
+  (t) => [
+    uniqueIndex('pack_invites_pending_pack_email_idx')
+      .on(t.packId, t.email)
+      .where(sql`${t.status} = 'pending'`),
+    index('pack_invites_invited_user_id_idx').on(t.invitedUserId),
+    index('pack_invites_email_idx').on(t.email),
+  ],
+);
+
+/**
+ * Per-pack sharing settings, created the first time the owner changes one.
+ * A pack with no row has no invite link and editors cannot invite.
+ */
+export const packSharing = pgTable('pack_sharing', {
+  packId: text('pack_id')
+    .primaryKey()
+    .references(() => packs.id, { onDelete: 'cascade' }),
+  /** Null when the invite link is off. Resetting replaces it, so old links stop working. */
+  inviteToken: text('invite_token').unique(),
+  inviteLinkRole: text('invite_link_role', { enum: PACK_MEMBER_ROLES }).notNull().default('viewer'),
+  editorsCanInvite: boolean('editors_can_invite').notNull().default(false),
+  /** The owner's own last-opened time; members keep theirs on `pack_members`. */
+  ownerLastViewedAt: timestamp('owner_last_viewed_at'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
@@ -518,6 +615,8 @@ export const packItems = pgTable(
     deleted: boolean('deleted').notNull().default(false),
     isAIGenerated: boolean('is_ai_generated').notNull().default(false),
     templateItemId: text('template_item_id').references(() => packTemplateItems.id),
+    // The owned gear this entry carries; see docs/features/gear-inventory.md.
+    gearItemId: text('gear_item_id').references(() => gearItems.id, { onDelete: 'set null' }),
     embedding: vector('embedding', { dimensions: 1536 }),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -529,6 +628,77 @@ export const packItems = pgTable(
     ),
   }),
 );
+
+// A piece of gear the user owns, held once whether or not it is in a pack.
+// Pack items link to it via pack_items.gear_item_id. See
+// docs/features/gear-inventory.md.
+export const gearItems = pgTable(
+  'gear_items',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    name: text('name').notNull(),
+    category: text('category'),
+    brand: text('brand'),
+    weight: real('weight').notNull().default(0),
+    weightUnit: text('weight_unit').notNull().$type<WeightUnit>(),
+    quantity: integer('quantity').default(1).notNull(),
+    image: text('image'),
+    purchasePrice: real('purchase_price'),
+    purchaseDate: timestamp('purchase_date'),
+    notes: text('notes'),
+    status: text('status', { enum: ['active', 'retired'] })
+      .notNull()
+      .default('active'),
+    catalogItemId: integer('catalog_item_id').references(() => catalogItems.id, {
+      onDelete: 'set null',
+    }),
+    deleted: boolean('deleted').notNull().default(false),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [index('gear_items_user_id_idx').on(table.userId)],
+);
+
+// Gear the user still needs to buy. Marking it purchased creates the gear
+// item it becomes. See docs/features/shopping-list.md.
+export const shoppingListItems = pgTable(
+  'shopping_list_items',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    name: text('name').notNull(),
+    category: text('category'),
+    brand: text('brand'),
+    quantity: integer('quantity').default(1).notNull(),
+    weight: real('weight'),
+    weightUnit: text('weight_unit').$type<WeightUnit>(),
+    image: text('image'),
+    estimatedPrice: real('estimated_price'),
+    notes: text('notes'),
+    catalogItemId: integer('catalog_item_id').references(() => catalogItems.id, {
+      onDelete: 'set null',
+    }),
+    packId: text('pack_id').references(() => packs.id, { onDelete: 'set null' }),
+    packItemId: text('pack_item_id').references(() => packItems.id, { onDelete: 'set null' }),
+    purchasedAt: timestamp('purchased_at'),
+    // The gear item created when this was marked purchased.
+    gearItemId: text('gear_item_id').references(() => gearItems.id, { onDelete: 'set null' }),
+    deleted: boolean('deleted').notNull().default(false),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [index('shopping_list_items_user_id_idx').on(table.userId)],
+);
+
+export type GearItem = InferSelectModel<typeof gearItems>;
+export type NewGearItem = InferInsertModel<typeof gearItems>;
+export type ShoppingListItem = InferSelectModel<typeof shoppingListItems>;
+export type NewShoppingListItem = InferInsertModel<typeof shoppingListItems>;
 
 export const packWeightHistory = pgTable('weight_history', {
   id: text('id').primaryKey(),
@@ -902,6 +1072,24 @@ export const packItemsRelations = relations(packItems, ({ one }) => ({
     fields: [packItems.catalogItemId],
     references: [catalogItems.id],
   }),
+  gearItem: one(gearItems, { fields: [packItems.gearItemId], references: [gearItems.id] }),
+}));
+
+export const gearItemsRelations = relations(gearItems, ({ one, many }) => ({
+  user: one(users, { fields: [gearItems.userId], references: [users.id] }),
+  catalogItem: one(catalogItems, {
+    fields: [gearItems.catalogItemId],
+    references: [catalogItems.id],
+  }),
+  packItems: many(packItems),
+}));
+
+export const shoppingListItemsRelations = relations(shoppingListItems, ({ one }) => ({
+  user: one(users, { fields: [shoppingListItems.userId], references: [users.id] }),
+  catalogItem: one(catalogItems, {
+    fields: [shoppingListItems.catalogItemId],
+    references: [catalogItems.id],
+  }),
 }));
 
 export const catalogItemsRelations = relations(catalogItems, ({ many }) => ({
@@ -1077,6 +1265,9 @@ export type NewOAuthConsent = InferInsertModel<typeof oauthConsent>;
 export type Pack = InferSelectModel<typeof packs>;
 export type PackWithItems = Pack & { items: PackItem[] };
 export type NewPack = InferInsertModel<typeof packs>;
+export type PackMember = InferSelectModel<typeof packMembers>;
+export type PackInvite = InferSelectModel<typeof packInvites>;
+export type PackSharing = InferSelectModel<typeof packSharing>;
 export type CatalogItem = InferSelectModel<typeof catalogItems>;
 export type NewCatalogItem = InferInsertModel<typeof catalogItems>;
 export type CatalogItemOffer = InferSelectModel<typeof catalogItemOffers>;

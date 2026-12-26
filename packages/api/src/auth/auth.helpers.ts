@@ -44,3 +44,10 @@ export async function generateAppleClientSecret(env: ValidatedEnv): Promise<stri
     return null;
   }
 }
+
+const DAY_SECONDS = 60 * 60 * 24;
+
+/** Sign-ins last 60 days and slide forward with use. Same for every client. */
+export const SESSION_EXPIRES_IN_SECONDS = 60 * DAY_SECONDS;
+/** Extend the session at most once a day, so requests don't each write to the DB. */
+export const SESSION_UPDATE_AGE_SECONDS = DAY_SECONDS;

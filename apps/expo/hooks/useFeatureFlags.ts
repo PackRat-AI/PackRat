@@ -7,6 +7,7 @@ import {
   normalizeFlags,
 } from 'expo-app/atoms/featureFlagsAtom';
 import { apiClient } from 'expo-app/lib/api/packrat';
+import { resolveFlagDecision } from 'expo-app/lib/utils/resolveFlagDecision';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
@@ -95,4 +96,25 @@ export function useFeatureFlags(): FeatureFlagsMap {
  */
 export function useFeatureFlag(key: FeatureFlagKey): boolean {
   return useFeatureFlags()[key] ?? false;
+}
+
+/**
+ * One flag, plus whether its value can be trusted yet. An on value is trusted at once; an off
+ * value is only final once the server has answered (or failed to), because on a fresh install the
+ * cached map is just the coded defaults. Use it where "off" sends the user away, such as a deep
+ * link, so a cold start shows a loading state instead of bouncing before the flags arrive.
+ */
+export function useResolvedFeatureFlag(key: FeatureFlagKey): {
+  enabled: boolean;
+  resolved: boolean;
+} {
+  const cached = useFeatureFlag(key);
+  const { data, isError } = useFeatureFlagsQuery();
+  // Read a fresh answer straight from the response: the cached map only catches up in an effect,
+  // a render later, and deciding on the stale value in between would bounce the user.
+  return resolveFlagDecision({
+    cached,
+    fresh: data ? (normalizeFlags(data)[key] ?? false) : undefined,
+    failed: isError,
+  });
 }

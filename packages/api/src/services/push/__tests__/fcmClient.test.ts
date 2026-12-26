@@ -161,6 +161,22 @@ describe('sendFcmPush', () => {
     expect(sentMessage().data).toEqual({ tripId: 'trip-9', reportId: 'report-3' });
   });
 
+  it('carries a shared-pack id and event as strings', async () => {
+    const { sendFcmPush } = await loadClient();
+
+    await sendFcmPush({
+      env,
+      deviceToken: 'device-1',
+      payload: {
+        alert: { title: 'Invite', body: 'Join JMT' },
+        packId: 'pack-1',
+        sharedPackEvent: 'invited',
+      },
+    });
+
+    expect(sentMessage().data).toEqual({ packId: 'pack-1', sharedPackEvent: 'invited' });
+  });
+
   it('carries a post id and badge count', async () => {
     const { sendFcmPush } = await loadClient();
 

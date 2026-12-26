@@ -19,7 +19,9 @@ import { packsStore } from 'expo-app/features/packs/store/packs';
 import {
   describeAddedItem,
   listUserPacksFromStore,
+  packNotFound,
   prepareAddItemToPack,
+  resolvePackRef,
 } from 'expo-app/features/packs/utils/chatPackTools';
 import { writePackItem } from 'expo-app/features/packs/utils/writePackItem';
 import {
@@ -99,11 +101,9 @@ export function createLocalTools(isAuthenticated = false) {
           const allPacks = packsStore.get();
 
           if (packId) {
-            const pack = allPacks[packId];
-            if (!pack || pack.deleted) {
-              return { success: false, error: 'Pack not found' };
-            }
-            const items = getPackItems(packId);
+            const pack = resolvePackRef({ packs: allPacks, ref: packId });
+            if (!pack) return packNotFound({ packs: allPacks, ref: packId });
+            const items = getPackItems(pack.id);
             const categories = Array.from(
               new Set(items.map((item) => item.category || 'Uncategorized')),
             );
@@ -246,7 +246,8 @@ export function createLocalTools(isAuthenticated = false) {
             return { success: false, error: `No location found for "${location}"` };
           }
           const weatherData = await getWeatherData(firstResult.id);
-          return { success: true, data: formatWeatherData(weatherData) };
+          // Weather screens' data is °C and km/h; the card needs to know, as the cloud tool's is not.
+          return { success: true, data: { ...formatWeatherData(weatherData), units: 'metric' } };
         } catch (error) {
           Sentry.captureException(error, {
             tags: { feature: 'ai.tool', action: 'getWeatherForLocation' },

@@ -41,17 +41,11 @@ final class TripsViewModel {
         }
     }
 
-    var upcomingTrips: [Trip] {
-        let today = Calendar.current.startOfDay(for: Date())
-        return trips
-            .filter { ($0.startDate?.toDate() ?? .distantPast) >= today }
-            .sorted { ($0.startDate ?? "") < ($1.startDate ?? "") }
-    }
+    /// Soonest first; a trip in progress stays upcoming until its end date passes.
+    var upcomingTrips: [Trip] { TripTiming.split(trips, now: Date()).upcoming }
 
-    var pastTrips: [Trip] {
-        let today = Calendar.current.startOfDay(for: Date())
-        return trips.filter { ($0.startDate?.toDate() ?? .distantPast) < today }
-    }
+    /// Most recent first.
+    var pastTrips: [Trip] { TripTiming.split(trips, now: Date()).past }
 
     func load(context: ModelContext? = nil) async {
         if VisualSampleData.isEnabled && !trips.isEmpty {
@@ -71,7 +65,9 @@ final class TripsViewModel {
             // Clear rows from the retired `local-` id scheme before reading the cache,
             // so they never reach the UI or the outbox.
             LegacyLocalIDMigration.runIfNeeded(context: context)
+            let owner = AccountScope.currentOwnerId
             let cached = (try? context.fetch(FetchDescriptor<CachedTrip>(
+                predicate: #Predicate { $0.ownerUserId == owner },
                 sortBy: [SortDescriptor(\.cachedAt, order: .reverse)]
             ))) ?? []
             let cachedTrips = cached.compactMap { $0.toTrip() }.activeTrips
@@ -144,13 +140,16 @@ final class TripsViewModel {
         hasMore = true
 
         if let context {
-            try? context.delete(model: CachedTrip.self)
+            // Only this account's rows; another account's stay dormant.
+            for row in AccountData.rows(CachedTrip.self, owner: AccountScope.currentOwnerId, in: context) {
+                context.delete(row)
+            }
             try? context.save()
         }
     }
 
     private func writeCacheTrips(_ freshTrips: [Trip], context: ModelContext) {
-        let existing = (try? context.fetch(FetchDescriptor<CachedTrip>())) ?? []
+        let existing = AccountData.rows(CachedTrip.self, owner: AccountScope.currentOwnerId, in: context)
         let existingMap = Dictionary(uniqueKeysWithValues: existing.map { ($0.id, $0) })
         for trip in freshTrips {
             if let cached = existingMap[trip.id] {

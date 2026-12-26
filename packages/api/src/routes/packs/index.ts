@@ -2,7 +2,17 @@ import { createDb } from '@packrat/api/db';
 import { adminAuthPlugin, authPlugin } from '@packrat/api/middleware/auth';
 import { ImageDetectionService, PackService } from '@packrat/api/services';
 import { applyPackTemplate } from '@packrat/api/services/applyPackTemplateService';
+import { duplicatePack } from '@packrat/api/services/duplicatePackService';
 import { generateEmbedding } from '@packrat/api/services/embeddingService';
+import { listExplorePacks, PACK_ITEM_LIST_COLUMNS } from '@packrat/api/services/packListService';
+import { getPublicPack } from '@packrat/api/services/publicPackService';
+import {
+  canEditPackItems,
+  canReadPack,
+  getPackAccess,
+  getPackRole,
+  recordPackChange,
+} from '@packrat/api/services/sharedPacks/access';
 import {
   computePackBreakdown,
   computePacksWeights,
@@ -13,6 +23,7 @@ import { getEmbeddingText } from '@packrat/api/utils/embeddingHelper';
 import { getEnv } from '@packrat/api/utils/env-validation';
 import { getPresignedUrl } from '@packrat/api/utils/getPresignedUrl';
 import { captureApiException } from '@packrat/api/utils/sentry';
+import { PACK_CATEGORIES } from '@packrat/constants';
 import {
   catalogItems,
   type NewPack,
@@ -30,6 +41,7 @@ import {
   GapAnalysisRequestSchema,
   PackItemSchema,
   PackWithWeightsSchema,
+  PublicPackSchema,
   UpdatePackItemRequestSchema,
   UpdatePackRequestSchema,
 } from '@packrat/schemas/packs';
@@ -43,6 +55,7 @@ import {
   eq,
   getTableColumns,
   isNotNull,
+  ne,
   notInArray,
   or,
   type SQL,
@@ -51,6 +64,7 @@ import {
 import { Elysia, NotFoundError, status } from 'elysia';
 import { z } from 'zod';
 
+// Drop packItems.embedding (1536-dim) from list payloads.
 type PackItemEmbeddingParams = {
   value: string;
   env: ReturnType<typeof getEnv>;
@@ -94,6 +108,23 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
   .use(authPlugin)
   .use(adminAuthPlugin)
 
+  // public-route: shared pack links on packratai.com; returns public, non-deleted packs only
+  .get(
+    '/public/:packId',
+    async ({ params, set }) => {
+      const pack = await getPublicPack({ packId: params.packId });
+      if (!pack) return status(404, { error: 'Pack not found' });
+      // A pack made private must stop showing promptly.
+      set.headers['cache-control'] = 'public, max-age=60';
+      return pack;
+    },
+    {
+      params: z.object({ packId: z.string().min(1).max(64) }),
+      response: { 200: PublicPackSchema, 404: z.object({ error: z.string() }) },
+      detail: { tags: ['Packs'], summary: 'Get a shared pack for its public page' },
+    },
+  )
+
   // List packs
   .get(
     '/',
@@ -118,27 +149,6 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
       // bytes per call. Wire-shape was already clean (PackItemSchema doesn't
       // declare embedding so Zod strips downstream), but the bytes were still
       // crossing the wire from Neon.
-      const PACK_ITEM_LIST_COLUMNS = Object.freeze({
-        id: true,
-        name: true,
-        description: true,
-        weight: true,
-        weightUnit: true,
-        quantity: true,
-        category: true,
-        consumable: true,
-        worn: true,
-        image: true,
-        notes: true,
-        packId: true,
-        catalogItemId: true,
-        userId: true,
-        deleted: true,
-        isAIGenerated: true,
-        templateItemId: true,
-        createdAt: true,
-        updatedAt: true,
-      } as const);
 
       const result = await db.tag('packs.list').query.packs.findMany({
         where,
@@ -159,6 +169,77 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
       response: { 200: z.array(PackWithWeightsSchema) },
       isAuthenticated: true,
       detail: { tags: ['Packs'], summary: 'List user packs', security: [{ bearerAuth: [] }] },
+    },
+  )
+
+  // Explore: other people's public packs, newest first. The caller's own packs
+  // (public or private) live in My Packs and are never listed here.
+  .get(
+    '/explore',
+    async ({ query, user }) => {
+      const result = await listExplorePacks({
+        viewerId: user.userId,
+        search: query.search,
+        category: query.category,
+        limit: query.limit,
+        offset: query.offset,
+      });
+      return z.array(PackWithWeightsSchema).parse(computePacksWeights({ packs: result }));
+    },
+    {
+      query: z.object({
+        search: z.string().max(200).optional(),
+        category: z.enum(PACK_CATEGORIES).optional(),
+        limit: z.coerce.number().int().min(1).max(100).optional(),
+        offset: z.coerce.number().int().min(0).optional(),
+      }),
+      response: { 200: z.array(PackWithWeightsSchema) },
+      isAuthenticated: true,
+      detail: {
+        tags: ['Packs'],
+        summary: "List other people's public packs",
+        security: [{ bearerAuth: [] }],
+      },
+    },
+  )
+
+  // Duplicate a public pack (or one's own) into a new private pack the caller owns.
+  .post(
+    '/:packId/duplicate',
+    async ({ params, body, user }) => {
+      const result = await duplicatePack({
+        sourcePackId: params.packId,
+        newPackId: body.id,
+        userId: user.userId,
+      });
+      if (!result.ok) {
+        return result.reason === 'not_found'
+          ? status(404, { error: 'Pack not found' })
+          : status(409, { error: 'Pack id already in use' });
+      }
+
+      const db = createDb();
+      const pack = await db.tag('packs.duplicate.read').query.packs.findFirst({
+        where: eq(packs.id, result.packId),
+        with: {
+          items: { columns: PACK_ITEM_LIST_COLUMNS, where: eq(packItems.deleted, false) },
+        },
+      });
+      if (!pack) return status(404, { error: 'Pack not found' });
+      return status(
+        result.created ? 201 : 200,
+        PackWithWeightsSchema.parse(computePackWeights({ pack })),
+      );
+    },
+    {
+      params: z.object({ packId: z.string() }),
+      body: z.object({ id: z.string().min(1) }),
+      isAuthenticated: true,
+      detail: {
+        tags: ['Packs'],
+        summary: 'Duplicate a pack into My Packs',
+        security: [{ bearerAuth: [] }],
+      },
     },
   )
 
@@ -339,7 +420,7 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
   // Get pack by ID
   .get(
     '/:packId',
-    async ({ params }) => {
+    async ({ params, user }) => {
       const db = createDb();
       // Drop packItems.embedding (1536-dim). Wire-shape was already clean via
       // Zod strip (PackWithWeightsSchema doesn't declare embedding); this
@@ -376,12 +457,25 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
         },
       });
 
-      if (!pack) throw new NotFoundError('Pack not found');
+      // Someone else's private pack reads as missing, not forbidden, so a shared
+      // link to a pack made private gives nothing away about it. Members of a
+      // shared pack read it like the owner.
+      if (!pack) return status(404, { error: 'Pack not found' });
+      if (!pack.isPublic) {
+        const role = await getPackRole({
+          packId: pack.id,
+          ownerId: pack.userId,
+          userId: user.userId,
+        });
+        if (!canReadPack({ role, isPublic: pack.isPublic })) {
+          return status(404, { error: 'Pack not found' });
+        }
+      }
       return PackWithWeightsSchema.parse(computePackWeights({ pack }));
     },
     {
       params: z.object({ packId: z.string() }),
-      response: { 200: 'packs.PackWithWeights' },
+      response: { 200: 'packs.PackWithWeights', 404: 'packs.ErrorResponse' },
       isAuthenticated: true,
       detail: { tags: ['Packs'], summary: 'Get pack by ID', security: [{ bearerAuth: [] }] },
     },
@@ -422,8 +516,12 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
           },
         });
         if (!pack) return status(404, { error: 'Pack not found' });
-        const canAccess = pack.isPublic || pack.userId === user.userId;
-        if (!canAccess) return status(403, { error: 'Unauthorized' });
+        const role = pack.isPublic
+          ? null
+          : await getPackRole({ packId: pack.id, ownerId: pack.userId, userId: user.userId });
+        if (!canReadPack({ role, isPublic: pack.isPublic })) {
+          return status(403, { error: 'Unauthorized' });
+        }
         return computePackBreakdown(pack);
       } catch (error) {
         captureApiException({
@@ -470,6 +568,7 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
           updateData.localUpdatedAt = new Date(data.localUpdatedAt);
 
         updateData.updatedAt = new Date();
+        updateData.lastChangedByUserId = user.userId;
 
         await db
           .tag('packs.update')
@@ -678,7 +777,9 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
         let weatherContext = '';
         if (destination) {
           try {
-            const weatherResult = await weatherService.getWeatherForLocation(destination);
+            const weatherResult = await weatherService.getWeatherForLocation({
+              location: destination,
+            });
             weatherContext = `Current weather in ${destination}: ${safeJsonStringify(weatherResult)}`;
           } catch (error) {
             console.warn('Weather lookup failed:', error);
@@ -805,11 +906,19 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
 
       if (!pack) return status(404, { error: 'Pack not found' });
 
-      const canAccess = pack.isPublic || pack.userId === user.userId;
-      if (!canAccess) return status(403, { error: 'Unauthorized' });
+      const role = await getPackRole({
+        packId: pack.id,
+        ownerId: pack.userId,
+        userId: user.userId,
+      });
+      if (!canReadPack({ role, isPublic: pack.isPublic })) {
+        return status(403, { error: 'Unauthorized' });
+      }
 
+      // The owner and members sync deletions, so they get tombstones; a public
+      // reader only sees live items.
       const conditions = [eq(packItems.packId, params.packId)];
-      if (pack.userId !== user.userId) {
+      if (role === null) {
         conditions.push(eq(packItems.deleted, false));
       }
 
@@ -839,6 +948,7 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
           deleted: true,
           isAIGenerated: true,
           templateItemId: true,
+          gearItemId: true,
           createdAt: true,
           updatedAt: true,
         },
@@ -887,6 +997,13 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
       const env = getEnv();
       const itemId = data.id;
 
+      // The owner and editors add items; viewers and strangers cannot.
+      const access = await getPackAccess({ packId, userId: user.userId });
+      if (!access || !canReadPack({ role: access.role, isPublic: access.pack.isPublic })) {
+        return status(404, { error: 'Pack not found' });
+      }
+      if (!canEditPackItems(access.role)) return status(403, { error: 'Forbidden' });
+
       const embeddingText = getEmbeddingText({ item: data });
       const embedding = await generatePackItemEmbedding({ value: embeddingText, env });
 
@@ -897,6 +1014,7 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
           id: itemId,
           packId,
           catalogItemId: data.catalogItemId ? Number(data.catalogItemId) : null,
+          gearItemId: data.gearItemId ?? null,
           name: data.name,
           description: data.description,
           weight: data.weight,
@@ -912,11 +1030,7 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
         } as NewPackItem) // safe-cast: object literal matches NewPackItem shape; cast required because embedding field type is narrower in the inferred type
         .returning(); // lint:allow-unprojected-fat-table reason: POST returns full newItem to client (route spreads ...newItem at 201); defer narrowing to Tier-3 #13 (response-schema split)
 
-      await db
-        .tag('packs.update')
-        .update(packs)
-        .set({ updatedAt: new Date() })
-        .where(eq(packs.id, packId));
+      await recordPackChange({ packId, userId: user.userId });
 
       if (!newItem) return status(400, { error: 'Failed to create item' });
 
@@ -989,10 +1103,20 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
 
       if (!item) throw new NotFoundError('Item not found');
 
-      const isOwner = item.userId === user.userId;
+      const isAuthor = item.userId === user.userId;
       const isPublic = item.pack.isPublic;
+      const role =
+        isAuthor || isPublic
+          ? null
+          : await getPackRole({
+              packId: item.packId,
+              ownerId: item.pack.userId,
+              userId: user.userId,
+            });
 
-      if (!isOwner && !isPublic) return status(403, { error: 'Forbidden' });
+      if (!isAuthor && !canReadPack({ role, isPublic })) {
+        return status(403, { error: 'Forbidden' });
+      }
 
       return PackItemSchema.parse(item);
     },
@@ -1018,10 +1142,16 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
 
       const existingItem = await db.tag('packs.getItem').query.packItems.findFirst({
         // lint:allow-unprojected-fat-table reason: PATCH path reads existingItem for getEmbeddingText diff (needs name/description/etc.); defer to pivot migration where embedding regen source can be sourced explicitly
-        where: and(eq(packItems.id, itemId), eq(packItems.userId, user.userId)),
+        where: eq(packItems.id, itemId),
       });
 
       if (!existingItem) throw new NotFoundError('Pack item not found');
+
+      // Anyone who can edit the pack's items may change this one, whoever added it.
+      const access = await getPackAccess({ packId: existingItem.packId, userId: user.userId });
+      if (!access || !canEditPackItems(access.role)) {
+        throw new NotFoundError('Pack item not found');
+      }
 
       const newEmbeddingText = getEmbeddingText({ item: data, existingItem });
       const oldEmbeddingText = getEmbeddingText({ item: existingItem });
@@ -1037,6 +1167,7 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
       if ('worn' in data) updateData.worn = data.worn;
       if ('image' in data) updateData.image = data.image;
       if ('notes' in data) updateData.notes = data.notes;
+      if ('gearItemId' in data) updateData.gearItemId = data.gearItemId ?? null;
       if ('deleted' in data) updateData.deleted = data.deleted;
 
       if (newEmbeddingText !== oldEmbeddingText) {
@@ -1050,10 +1181,23 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
         try {
           const item = await db.tag('packs.getItem').query.packItems.findFirst({
             // lint:allow-unprojected-fat-table reason: image-cleanup helper reads only .image; could narrow to columns: { image: true } in Tier-2 cleanup pass
-            where: and(eq(packItems.id, itemId), eq(packItems.userId, user.userId)),
+            where: eq(packItems.id, itemId),
           });
           const oldImage = item?.image ?? null;
-          if (oldImage) {
+          // Duplicated packs share image keys with their source, so only drop an
+          // image no other item still points at.
+          const stillReferenced =
+            oldImage !== null &&
+            (oldImage === data.image ||
+              (
+                await db
+                  .tag('packs.imageStillReferenced')
+                  .select({ id: packItems.id })
+                  .from(packItems)
+                  .where(and(eq(packItems.image, oldImage), ne(packItems.id, itemId)))
+                  .limit(1)
+              ).length > 0);
+          if (oldImage && !stillReferenced) {
             const { PACKRAT_BUCKET } = getEnv();
             await PACKRAT_BUCKET.delete(oldImage);
           }
@@ -1066,16 +1210,12 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
         .tag('packs.updateItem')
         .update(packItems)
         .set(updateData)
-        .where(and(eq(packItems.id, itemId), eq(packItems.userId, user.userId)))
+        .where(eq(packItems.id, itemId))
         .returning(); // lint:allow-unprojected-fat-table reason: PATCH returns full updatedItem to client via PackItemSchema; defer narrowing to Tier-3 #13 (response-schema split)
 
       if (!updatedItem) throw new NotFoundError('Pack item not found');
 
-      await db
-        .tag('packs.update')
-        .update(packs)
-        .set({ updatedAt: new Date() })
-        .where(eq(packs.id, updatedItem.packId));
+      await recordPackChange({ packId: updatedItem.packId, userId: user.userId });
 
       updatedItem.embedding = null;
       return PackItemSchema.parse(updatedItem);
@@ -1101,19 +1241,20 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
       const itemId = params.itemId;
 
       const item = await db.tag('packs.getItem').query.packItems.findFirst({
-        // lint:allow-unprojected-fat-table reason: DELETE existence check + reads .packId; could narrow but defer to pivot-migration cleanup
-        where: and(eq(packItems.id, itemId), eq(packItems.userId, user.userId)),
+        columns: { id: true, packId: true },
+        where: eq(packItems.id, itemId),
       });
 
       if (!item) return status(404, { error: 'Pack item not found' });
 
+      const access = await getPackAccess({ packId: item.packId, userId: user.userId });
+      if (!access || !canEditPackItems(access.role)) {
+        return status(404, { error: 'Pack item not found' });
+      }
+
       const packId = item.packId;
       await db.tag('packs.deleteItem').delete(packItems).where(eq(packItems.id, itemId));
-      await db
-        .tag('packs.update')
-        .update(packs)
-        .set({ updatedAt: new Date() })
-        .where(eq(packs.id, packId));
+      await recordPackChange({ packId, userId: user.userId });
 
       return { success: true, itemId };
     },
@@ -1150,8 +1291,15 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
         return status(404, { error: 'Pack item not found or has no embedding' });
       }
 
-      if (sourceItem.pack.userId !== user.userId && !sourceItem.pack.isPublic) {
-        return status(403, { error: 'Access denied to private pack' });
+      if (!sourceItem.pack.isPublic) {
+        const role = await getPackRole({
+          packId: sourceItem.packId,
+          ownerId: sourceItem.pack.userId,
+          userId: user.userId,
+        });
+        if (!canReadPack({ role, isPublic: false })) {
+          return status(403, { error: 'Access denied to private pack' });
+        }
       }
 
       // HNSW-eligible: ORDER BY raw distance ASC. The `similarity` field is

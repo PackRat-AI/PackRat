@@ -75,7 +75,7 @@ export class ImageDetectionService {
     const { object } = await generateObject({
       model: aiProvider(DEFAULT_MODELS.OPENAI_CHAT),
       schema: imageAnalysisSchema,
-      system: ITEM_DETECTION_SYSTEM_PROMPT,
+      instructions: ITEM_DETECTION_SYSTEM_PROMPT,
       prompt: [
         {
           role: 'user',
@@ -85,8 +85,9 @@ export class ImageDetectionService {
               text: 'Please identify all the outdoor gear and equipment items visible in this image.',
             },
             {
-              type: 'image',
-              image: imageUrl,
+              type: 'file',
+              data: new URL(imageUrl),
+              mediaType: 'image',
             },
           ],
         },

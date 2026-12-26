@@ -54,7 +54,7 @@ struct TripTrailConditionsSection: View {
                     viewModel: appState.trailConditionsVM,
                     tripId: trip.id,
                     trail: trip.trailId.map { TrailSummary(id: $0, name: trip.trailName ?? "Trail") },
-                    onSubmitted: { Task { await load() } }
+                    onSubmitted: { UserAction.start { await load() } }
                 )
             }
         }
@@ -118,7 +118,7 @@ struct TripTrailConditionsSection: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Try Again") { Task { await load() } }
+                Button("Try Again") { UserAction.start { await load() } }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
             }

@@ -9,3 +9,16 @@ extension View {
             .frame(maxWidth: .infinity)
     }
 }
+
+extension View {
+    /// A drill-down list on Mac: a centred column of inset rows instead of rows
+    /// and separators stretched across the whole window. iOS keeps its style.
+    @ViewBuilder
+    func macReadableList(_ maxWidth: CGFloat = 760) -> some View {
+        #if os(macOS)
+        self.listStyle(.inset).readableWidth(maxWidth)
+        #else
+        self
+        #endif
+    }
+}

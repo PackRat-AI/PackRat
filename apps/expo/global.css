@@ -77,7 +77,7 @@
       --android-primary: 173 199 255; /* primary */
       --android-primary-foreground: 0 46 104; /* onPrimary */
       --android-secondary: 47 73 120; /* secondaryContainer */
-      --android-secondary-foreground: 159 184 239; /* onSecondaryContainer */
+      --android-secondary-foreground: 214 227 255; /* onSecondaryContainer */
       --android-muted: 50 53 61; /* surfaceContainerHighest */
       --android-muted-foreground: 193 198 214; /* onSurfaceVariant */
       --android-accent: 255 182 149; /* tertiary */

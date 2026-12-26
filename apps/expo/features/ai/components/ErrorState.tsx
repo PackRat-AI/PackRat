@@ -1,9 +1,10 @@
-import { EvilIcons, Ionicons } from '@expo/vector-icons';
-import { Card, CardContent } from '@packrat/ui/src/card';
+import { Button } from '@packrat/ui/src/button';
 import { Text } from '@packrat/ui/src/text';
+import { Icon } from 'expo-app/components/Icon';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
-import { Pressable, View } from 'react-native';
+import { testIds } from 'expo-app/lib/testIds';
+import { View } from 'react-native';
 
 interface ErrorStateProps {
   error?: Error;
@@ -13,61 +14,58 @@ interface ErrorStateProps {
 
 const CONTEXT_OVERFLOW_PATTERNS = ['Context is full', 'Context limit reached'];
 
-function isContextOverflow(error: Error): boolean {
+export function isContextOverflow(error: Error): boolean {
   return CONTEXT_OVERFLOW_PATTERNS.some((pattern) => error.message.includes(pattern));
 }
 
+/**
+ * A failed answer, shown in the conversation: Retry for a one-off failure, Clear chat when the
+ * conversation has grown too long to continue.
+ */
 export function ErrorState({ error, onRetry, onClear }: ErrorStateProps) {
   const { colors } = useColorScheme();
   const { t } = useTranslation();
 
   if (!error) return null;
-
-  if (isContextOverflow(error)) {
-    return (
-      <Card rootClassName="border border-border rounded-xl bg-inherit shadow-none mx-4">
-        <CardContent className="gap-3">
-          <View className="flex-row items-center gap-2">
-            <Ionicons name="warning-outline" size={20} color={colors.destructive} />
-            <Text variant="subhead" className="font-semibold text-foreground">
-              {t('errors.contextOverflow.title')}
-            </Text>
-          </View>
-          <Text variant="caption1" className="text-muted-foreground" wrap>
-            {t('errors.contextOverflow.description')}
-          </Text>
-          <Text variant="caption1" className="text-muted-foreground" wrap>
-            {t('errors.contextOverflow.hint')}
-          </Text>
-          {onClear && (
-            <Pressable
-              onPress={onClear}
-              className="items-center rounded-lg bg-destructive py-2 px-4 self-start"
-            >
-              <Text variant="caption1" className="font-medium text-white">
-                {t('errors.contextOverflow.clearChat')}
-              </Text>
-            </Pressable>
-          )}
-        </CardContent>
-      </Card>
-    );
-  }
+  const tooLong = isContextOverflow(error);
 
   return (
-    <Card rootClassName="border border-border rounded-xl bg-inherit shadow-none mx-4">
-      <CardContent className="flex-row items-center justify-between">
-        <View className="flex-1 flex-row items-center gap-2 pr-2">
-          <Ionicons name="alert-circle-outline" size={24} color={colors.destructive} />
-
-          <Text variant="caption2" numberOfLines={2} wrap>
-            {t('errors.looksLikeError')}
+    <View className="mx-4 mb-4 gap-3 rounded-xl border border-border p-4">
+      <View className="flex-row items-start gap-3">
+        <Icon
+          name={tooLong ? 'message-alert-outline' : 'alert-circle-outline'}
+          size={24}
+          color={colors.destructive}
+        />
+        <View className="flex-1 gap-1">
+          <Text variant="body" className="font-medium">
+            {tooLong ? t('errors.contextOverflow.title') : t('ai.answerFailedTitle')}
+          </Text>
+          <Text variant="subhead" className="text-muted-foreground">
+            {tooLong ? t('errors.contextOverflow.description') : t('ai.answerFailedBody')}
           </Text>
         </View>
-        <Pressable onPress={onRetry}>
-          <EvilIcons name="redo" size={24} color={colors.foreground} />
-        </Pressable>
-      </CardContent>
-    </Card>
+      </View>
+      <View className="flex-row justify-end">
+        {tooLong ? (
+          onClear ? (
+            <Button
+              variant="filled"
+              label={t('errors.contextOverflow.clearChat')}
+              onPress={onClear}
+              testID={testIds.aiChat.clearChatBtn}
+            />
+          ) : null
+        ) : (
+          <Button
+            variant="outlined"
+            icon="refresh"
+            label={t('common.retry')}
+            onPress={onRetry}
+            testID={testIds.aiChat.retryBtn}
+          />
+        )}
+      </View>
+    </View>
   );
 }

@@ -1,4 +1,4 @@
-import { createGoogleGenerativeAI, type GoogleGenerativeAIProvider } from '@ai-sdk/google';
+import { createGoogle, type GoogleProvider } from '@ai-sdk/google';
 import type { OpenAIProvider } from '@ai-sdk/openai';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createPerplexity, type PerplexityProvider } from '@ai-sdk/perplexity';
@@ -116,7 +116,7 @@ export function createAIProvider(config: AIProviderConfig): CreateAIProviderRetu
   });
 }
 
-export function createGoogleAIProvider(config: BaseProviderConfig): GoogleGenerativeAIProvider {
+export function createGoogleAIProvider(config: BaseProviderConfig): GoogleProvider {
   const { googleApiKey, cloudflareAccountId, cloudflareGatewayId, cloudflareApiToken } = config;
   const billingPath = getGoogleBillingPath(config);
 
@@ -127,7 +127,7 @@ export function createGoogleAIProvider(config: BaseProviderConfig): GoogleGenera
   });
 
   if (billingPath === 'cloudflare-unified') {
-    return createGoogleGenerativeAI({
+    return createGoogle({
       apiKey: cloudflareApiToken,
       baseURL: `https://gateway.ai.cloudflare.com/v1/${cloudflareAccountId}/${cloudflareGatewayId}/google-ai-studio`,
     });
@@ -139,7 +139,7 @@ export function createGoogleAIProvider(config: BaseProviderConfig): GoogleGenera
     );
   }
 
-  return createGoogleGenerativeAI({ apiKey: googleApiKey });
+  return createGoogle({ apiKey: googleApiKey });
 }
 
 export type PerplexityBillingPath = Extract<

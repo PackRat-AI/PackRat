@@ -22,16 +22,14 @@ export enum OpenAIModels {
   TEXT_EMBEDDING_ADA_002 = 'text-embedding-ada-002',
 }
 
+// @ai-sdk/perplexity v5 calls the Agent API (/v1/agent), which rejects the legacy
+// Sonar chat-completions model ids ("sonar-pro" etc.) with a 400. Use Agent API presets.
 export enum PerplexityModels {
-  SONAR = 'sonar',
-  SONAR_PRO = 'sonar-pro',
-  SONAR_REASONING = 'sonar reasoning',
-  SONAR_REASONING_PRO = 'sonar reasoning pro',
-  SONAR_DEEP_RESEARCH = 'sonar deep research',
-  GPT_5 = 'gpt-5',
-  CLAUDE_4_SONNET = 'claude 4.0 sonnet',
-  GEMINI_2_5_PRO = 'gemini 2.5 pro',
-  SONAR_LARGE = 'sonar large',
+  FAST = 'fast',
+  LOW = 'low',
+  MEDIUM = 'medium',
+  HIGH = 'high',
+  XHIGH = 'xhigh',
 }
 
 // Default models for each use case
@@ -40,5 +38,5 @@ export const DEFAULT_MODELS = {
   EMBEDDING: CloudflareAIModels.BGE_BASE_EN_V1_5,
   OPENAI_CHAT: OpenAIModels.GPT_4O,
   OPENAI_EMBEDDING: OpenAIModels.TEXT_EMBEDDING_3_SMALL,
-  PERPLEXITY_SEARCH: PerplexityModels.SONAR_PRO,
+  PERPLEXITY_SEARCH: PerplexityModels.LOW,
 } as const;

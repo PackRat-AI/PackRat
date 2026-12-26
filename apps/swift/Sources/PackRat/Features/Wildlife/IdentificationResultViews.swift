@@ -105,7 +105,7 @@ struct IdentificationResultRow: View {
                     .foregroundStyle(.secondary)
                 // Every result says who produced it. The user is entitled to
                 // know whether the phone or the server named the thing.
-                Label(result.source.displayName, systemImage: result.source == .offline ? "iphone" : "cloud")
+                Label(result.source.displayName, systemImage: result.source.symbolName)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -197,5 +197,17 @@ struct SpeciesDetailView: View {
                 }
             }
         }
+    }
+}
+
+extension IdentificationSource {
+    /// The device that named the species, or the cloud.
+    var symbolName: String {
+        guard self == .offline else { return "cloud" }
+        #if os(macOS)
+        return "laptopcomputer"
+        #else
+        return "iphone"
+        #endif
     }
 }

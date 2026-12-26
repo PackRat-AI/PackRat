@@ -14,6 +14,54 @@ final class PackService: Sendable {
         return try await api.send(endpoint)
     }
 
+    /// Explore: other people's public packs, newest first. Never includes the
+    /// caller's own packs, public or private — those live in My Packs.
+    /// `search` matches pack names, case-insensitively; `category` narrows to
+    /// one category. Both apply server-side, across every page.
+    func explorePacks(
+        limit: Int = 50,
+        offset: Int = 0,
+        search: String? = nil,
+        category: PackCategory? = nil
+    ) async throws -> [Pack] {
+        try await api.send(Self.exploreEndpoint(
+            limit: limit, offset: offset, search: search, category: category
+        ))
+    }
+
+    /// Copies a pack into a new private pack the caller owns, items included.
+    ///
+    /// `newId` is caller-supplied so a retried request replays the same copy
+    /// instead of making a second one.
+    func duplicatePack(_ packId: String, newId: String) async throws -> Pack {
+        try await api.send(Self.duplicateEndpoint(packId: packId, newId: newId))
+    }
+
+    static func exploreEndpoint(
+        limit: Int,
+        offset: Int,
+        search: String? = nil,
+        category: PackCategory? = nil
+    ) -> Endpoint {
+        let trimmed = search?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return Endpoint(.get, "/api/packs/explore", query: [
+            "limit": "\(limit)",
+            "offset": "\(offset)",
+            "search": trimmed?.isEmpty == false ? trimmed : nil,
+            "category": category?.rawValue,
+        ])
+    }
+
+    static func duplicateEndpoint(packId: String, newId: String) -> Endpoint {
+        Endpoint(.post, "/api/packs/\(packId)/duplicate", body: DuplicatePackRequest(id: newId))
+    }
+
+    /// One pack with its items. Someone else's pack only comes back while it is
+    /// public; otherwise the server answers not found.
+    func getPack(_ packId: String) async throws -> Pack {
+        try await api.send(Endpoint(.get, "/api/packs/\(packId)"))
+    }
+
     /// `id` is caller-supplied so an offline-created pack keeps the same identity
     /// when the outbox replays its create against the server.
     func createPack(id: String = UUID().uuidString.lowercased(), name: String, description: String? = nil, category: String? = nil, isPublic: Bool = false) async throws -> Pack {
@@ -48,7 +96,7 @@ final class PackService: Sendable {
         try await api.sendDiscarding(endpoint)
     }
 
-    func addItem(to packId: String, id: String = UUID().uuidString.lowercased(), name: String, weight: Double? = nil, weightUnit: String? = nil, quantity: Int? = nil, category: String? = nil, consumable: Bool? = nil, worn: Bool? = nil, notes: String? = nil, catalogItemId: Int? = nil, image: String? = nil) async throws -> PackItem {
+    func addItem(to packId: String, id: String = UUID().uuidString.lowercased(), name: String, weight: Double? = nil, weightUnit: String? = nil, quantity: Int? = nil, category: String? = nil, consumable: Bool? = nil, worn: Bool? = nil, notes: String? = nil, catalogItemId: Int? = nil, image: String? = nil, gearItemId: String? = nil) async throws -> PackItem {
         let body = CreatePackItemRequest(
             id: id,
             name: name,
@@ -60,13 +108,14 @@ final class PackService: Sendable {
             worn: worn,
             notes: notes,
             catalogItemId: catalogItemId,
-            image: image
+            image: image,
+            gearItemId: gearItemId
         )
         let endpoint = Endpoint(.post, "/api/packs/\(packId)/items", body: body)
         return try await api.send(endpoint)
     }
 
-    func updateItem(_ itemId: String, in packId: String, name: String? = nil, weight: Double? = nil, weightUnit: String? = nil, quantity: Int? = nil, category: String? = nil, consumable: Bool? = nil, worn: Bool? = nil, notes: String? = nil) async throws -> PackItem {
+    func updateItem(_ itemId: String, in packId: String, name: String? = nil, weight: Double? = nil, weightUnit: String? = nil, quantity: Int? = nil, category: String? = nil, consumable: Bool? = nil, worn: Bool? = nil, notes: String? = nil, image: PackItemPhotoEdit = .keep) async throws -> PackItem {
         let body = UpdatePackItemRequest(
             name: name,
             weight: weight,
@@ -75,7 +124,8 @@ final class PackService: Sendable {
             category: category,
             consumable: consumable,
             worn: worn,
-            notes: notes
+            notes: notes,
+            image: image
         )
         // Item routes are keyed by item ID alone — `/api/packs/items/:itemId`,
         // not nested under the pack. `packId` stays in the signature because
@@ -104,4 +154,8 @@ final class PackService: Sendable {
                                 body: Body(destination: destination, tripType: tripType, duration: duration))
         return try await api.send(endpoint)
     }
+}
+
+struct DuplicatePackRequest: Encodable, Sendable {
+    let id: String
 }

@@ -12,11 +12,8 @@ final class SeasonSuggestionsTests: AppUITestCase {
         XCTAssertTrue(
             app.navigationBars["Season Suggestions"].waitForExistence(timeout: 5)
             || app.staticTexts["Sign In for Season Suggestions"].waitForExistence(timeout: 5),
-            "Season Suggestions sheet must appear"
+            "Season Suggestions screen must appear"
         )
-
-        // Dismiss
-        app.buttons["Done"].tapIfExists()
     }
 
     func testSeasonSuggestionsHasLocationField() {
@@ -28,8 +25,6 @@ final class SeasonSuggestionsTests: AppUITestCase {
             || app.staticTexts["Sign In for Season Suggestions"].waitForExistence(timeout: 3),
             "Location prompt must appear"
         )
-
-        app.buttons["Done"].tapIfExists()
     }
 
     func testGetSuggestionsButtonDisabledWithEmptyLocation() {
@@ -39,8 +34,6 @@ final class SeasonSuggestionsTests: AppUITestCase {
         if getButton.waitForExistence(timeout: 5) {
             XCTAssertFalse(getButton.isEnabled, "Get Suggestions must be disabled until location is entered")
         }
-
-        app.buttons["Done"].tapIfExists()
     }
 
     func testGetSuggestionsReturnsDeterministicResults() {
@@ -61,9 +54,25 @@ final class SeasonSuggestionsTests: AppUITestCase {
             || app.staticTexts["Shoulder Season Overnight"].waitForExistence(timeout: 2),
             "Season Suggestions must render deterministic E2E results"
         )
+    }
 
-        app.buttons["Done"].tapIfExists()
+    func testSuggestionOpensDetailWithCreatePack() {
+        goToHomeAction("Season Suggestions")
+
+        let locationField = app.textFields["season_suggestions_location"]
+        waitFor(locationField, timeout: 5, message: "Season Suggestions location field must be visible")
+        locationField.tap()
+        locationField.typeText("Yosemite")
+        app.buttons["season_suggestions_submit"].tap()
+
+        let row = app.buttons["season_suggestion_row"].firstMatch
+        waitFor(row, timeout: 20, message: "A suggestion row must appear")
+        row.tap()
+
+        XCTAssertTrue(
+            app.buttons["season_suggestion_create_pack"].waitForExistence(timeout: 5),
+            "A suggestion's own screen must offer Create Pack"
+        )
     }
 }
-
 #endif

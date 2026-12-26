@@ -149,6 +149,12 @@ private struct ErrorSurfaceView: View {
             if let retry, presentation.allowsRetry {
                 AsyncButton(presentation.retryTitle, action: retry)
                     .buttonStyle(.borderedProminent)
+            } else if presentation.accessibilityIdentifier == FriendlyErrorPresentation.accountRequired.accessibilityIdentifier {
+                // Signs an expired account back in where it stands, or takes a
+                // guest to sign-in. Nothing for a signed-in account that simply
+                // lacks access.
+                SignInToSyncButton()
+                    .buttonStyle(.borderedProminent)
             }
         }
         .accessibilityIdentifier(presentation.accessibilityIdentifier)
@@ -173,6 +179,7 @@ struct FriendlyErrorPresentation {
             || normalized.contains("forbidden")
             || normalized.contains("not authenticated")
             || normalized.contains("requires auth")
+            || normalized.contains("sign in to continue")
             || normalized.contains("session")
             || normalized.contains("token") {
             self = .accountRequired
@@ -310,15 +317,12 @@ struct FriendlyErrorPresentation {
         self.accessibilityIdentifier = accessibilityIdentifier
     }
 
-    // Copy follows what / payoff / action: say plainly that this part needs a
-    // connection to PackRat, then what the account gets you, then what still
-    // works without one. Deliberately says nothing about syncing — these
-    // features are not offline data waiting to upload, they need a live
-    // server, and "syncs with your account" described a mechanism that does
-    // not exist rather than an outcome anyone wants.
+    // Copy follows what / payoff: what signing in gets you here, then what
+    // keeps working without it. The button beneath opens the sign-in sheet for
+    // an expired account, so this never bounces anyone out of the app.
     static let accountRequired = FriendlyErrorPresentation(
-        title: "Sign In to Continue",
-        description: "This part of PackRat runs on our servers, so it needs an account. Your packs and trips stay on this device and keep working either way.",
+        title: "Sign In to See This",
+        description: "Your packs and trips are saved on this device and keep working. Sign in to load this.",
         systemImage: "person.crop.circle.badge.exclamationmark",
         inlineSystemImage: "person.crop.circle.badge.exclamationmark",
         inlineColor: .orange,

@@ -117,15 +117,18 @@ export function ReportModal({
             />
 
             <View className="flex-row justify-end gap-2">
-              <Button variant="tonal" onPress={onClose} disabled={reportContentMutation.isPending}>
-                <Text>{t('ai.cancel')}</Text>
-              </Button>
               <Button
+                variant="text"
+                onPress={onClose}
+                disabled={reportContentMutation.isPending}
+                label={t('ai.cancel')}
+              />
+              <Button
+                variant="filled"
                 onPress={handleSubmit}
                 disabled={!selectedReason || reportContentMutation.isPending}
-              >
-                <Text>{reportContentMutation.isPending ? t('ai.submitting') : t('ai.submit')}</Text>
-              </Button>
+                label={reportContentMutation.isPending ? t('ai.submitting') : t('ai.submit')}
+              />
             </View>
           </View>
         </View>

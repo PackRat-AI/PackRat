@@ -85,6 +85,29 @@ final class CatalogService: CatalogBrowsing, Sendable {
         return try decodeCatalogItems(from: data)
     }
 
+    /// One product with everything its page shows: specs, retailers' links,
+    /// reviews, questions, variants and how many packs carry it.
+    func details(id: Int) async throws -> CatalogItemDetails {
+        try await api.send(Endpoint(.get, "/api/catalog/\(id)"), as: CatalogItemDetails.self)
+    }
+
+    /// Comparable products by embedding similarity. Empty when the product has
+    /// no embedding yet (the route answers 404).
+    func similar(id: Int, limit: Int = 10) async throws -> [CatalogItem] {
+        struct Response: Decodable { let items: [CatalogItem] }
+        do {
+            let response = try await api.send(
+                Endpoint(.get, "/api/catalog/\(id)/similar", query: ["limit": "\(limit)"]),
+                as: Response.self
+            )
+            return response.items
+        } catch PackRatError.notFound {
+            return []
+        } catch PackRatError.httpError(let status, _) where status == 404 {
+            return []
+        }
+    }
+
     private func decodeCatalogItems(from data: Data) throws -> [CatalogItem] {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase

@@ -50,7 +50,7 @@ appId: ${APP_ID}
 
 # Assert pack detail loaded
 - assertVisible:
-    text: "Pack Details"
+    id: "pack-more-actions"
 
 # Scroll to verify Ask AI button exists
 - scrollUntilVisible:

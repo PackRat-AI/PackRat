@@ -310,7 +310,7 @@ struct GoalEditorView: View {
             .confirmationDialog("Delete this goal?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Delete Goal", role: .destructive) {
                     guard let goal else { return }
-                    Task {
+                    UserAction.start {
                         await appState.tripGoalsVM.delete(goal, context: modelContext)
                         dismiss()
                     }
@@ -404,6 +404,9 @@ struct GoalEditorView: View {
                             .foregroundStyle(Color.accentColor)
                             .accessibilityLabel("Climbed")
                     }
+                }
+                .macDeleteMenu("Remove Peak") {
+                    peaks.removeAll { $0.peakKey == peak.peakKey }
                 }
             }
             .onDelete { peaks.remove(atOffsets: $0) }
@@ -586,7 +589,7 @@ struct GoalEditorView: View {
                 localCreatedAt: goal?.localCreatedAt
             )
         }
-        Task { await appState.tripGoalsVM.save(next, context: modelContext) }
+        UserAction.start { await appState.tripGoalsVM.save(next, context: modelContext) }
         dismiss()
     }
 }
@@ -625,7 +628,12 @@ private struct ParkSelectionView: View {
             .accessibilityAddTraits(selection.contains(park.code) ? .isSelected : [])
             .accessibilityIdentifier("park_select_\(park.code)")
         }
+        .macReadableList()
+        #if os(macOS)
+        .sheetSearchField(text: $query, prompt: "Park or state")
+        #else
         .searchable(text: $query, prompt: "Park or state")
+        #endif
         .navigationTitle(selection.isEmpty ? "Choose Parks" : "\(selection.count) Selected")
         .toolbar {
             if !selection.isEmpty {
@@ -679,7 +687,7 @@ struct ComebackCard: View {
                 Picker("Why were you away?", selection: Binding(
                     get: { reason },
                     set: { newValue in
-                        Task {
+                        UserAction.start {
                             await appState.tripGoalsVM.setBreakReason(newValue, comebackTripId: comeback.trip.id, context: modelContext)
                         }
                     }

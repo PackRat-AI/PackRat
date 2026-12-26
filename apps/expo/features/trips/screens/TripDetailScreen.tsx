@@ -1,4 +1,5 @@
 import { use$ } from '@legendapp/state/react';
+import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { Card } from '@packrat/ui/src/card';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
@@ -38,6 +39,7 @@ import type { Trip } from '../types';
 import { isDepartureNear, packedIdsFrom, packState } from '../utils/tripReminderPlanner';
 
 export function TripDetailScreen() {
+  const appBarScroll = useTopAppBarScroll();
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const { colors } = useColorScheme();
@@ -85,6 +87,7 @@ export function TripDetailScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['bottom']}>
       <ScrollView
+        {...appBarScroll}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40 }}
       >
@@ -105,7 +108,7 @@ export function TripDetailScreen() {
           {/* Dates */}
           <View className="mb-6" testID={testIds.trips.datesSection}>
             <Text className="text-lg font-semibold text-foreground mb-2">{t('trips.dates')}</Text>
-            <View className="rounded-xl bg-card border border-border">
+            <View className="rounded-xl bg-card">
               <View className="p-3 flex-row justify-between">
                 <View>
                   <Text className="text-sm text-muted-foreground">{t('trips.startDate')}</Text>
@@ -208,7 +211,7 @@ export function TripDetailScreen() {
                     <Button
                       variant="tonal"
                       size="sm"
-                      onPress={() => router.push(`/pack/${pack.id}?packing=1`)}
+                      onPress={() => router.push(`/pack/${pack.id}/packing`)}
                       testID={testIds.trips.startPackingBtn}
                     >
                       <Text>

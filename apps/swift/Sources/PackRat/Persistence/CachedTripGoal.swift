@@ -8,8 +8,13 @@ final class CachedTripGoal {
     @Attribute(.unique) var id: String
     var jsonData: Data?
     var cachedAt: Date
+    /// The account this row belongs to; `nil` for guest data. Optional so
+    /// stores written by earlier builds migrate without a mapping model.
+    /// See `AccountScope`.
+    var ownerUserId: String?
 
-    init(from goal: TripGoal) {
+    init(from goal: TripGoal, ownerUserId: String? = AccountScope.currentOwnerId) {
+        self.ownerUserId = ownerUserId
         self.id = goal.id
         self.jsonData = try? JSONEncoder().encode(goal)
         self.cachedAt = Date()
