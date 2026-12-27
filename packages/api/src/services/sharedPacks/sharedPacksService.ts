@@ -459,7 +459,7 @@ async function markInvite({
     .update(packInvites)
     .set({ status, respondedAt: new Date(), invitedUserId: userId })
     .where(and(eq(packInvites.id, inviteId), eq(packInvites.status, 'pending')))
-    .returning({ id: packInvites.id });
+    .returning();
   return claimed.length > 0;
 }
 
