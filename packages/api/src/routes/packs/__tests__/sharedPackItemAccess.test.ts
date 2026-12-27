@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   itemsQueryWhere: [] as unknown[],
   recordedChanges: [] as { packId: string; userId: string }[],
   deleted: [] as unknown[],
+  updates: [] as Record<string, unknown>[],
 }));
 
 vi.mock('@packrat/api/services/sharedPacks/access', async (importOriginal) => {
@@ -85,7 +86,13 @@ vi.mock('@packrat/api/db', () => ({
         },
       },
       insert: () => ({ values: () => ({ returning }) }),
-      update: () => ({ set: () => ({ where: () => ({ returning }) }) }),
+      update: () => ({
+        set: (values: Record<string, unknown>) => {
+          state.updates.push(values);
+          const result = Promise.resolve([]);
+          return { where: () => Object.assign(result, { returning }) };
+        },
+      }),
       delete: () => ({
         where: async (where: unknown) => {
           state.deleted.push(where);
@@ -135,6 +142,7 @@ beforeEach(() => {
   state.itemsQueryWhere.length = 0;
   state.recordedChanges.length = 0;
   state.deleted.length = 0;
+  state.updates.length = 0;
 });
 
 describe('POST /packs/:packId/items', () => {
@@ -187,18 +195,21 @@ describe('PATCH /packs/items/:itemId', () => {
 });
 
 describe('DELETE /packs/items/:itemId', () => {
-  it('lets an editor delete an item', async () => {
+  it('lets an editor delete an item by marking it deleted, keeping the row', async () => {
     as('editor');
     const res = await request({ method: 'DELETE', path: '/packs/items/item-1' });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ success: true, itemId: 'item-1' });
-    expect(state.deleted).toHaveLength(1);
+    expect(state.deleted).toHaveLength(0);
+    expect(state.updates).toEqual([{ deleted: true, updatedAt: expect.any(Date) }]);
+    expect(state.recordedChanges).toEqual([{ packId: 'pack-1', userId: 'member-1' }]);
   });
 
   it('refuses a viewer and deletes nothing', async () => {
     as('viewer');
     expect((await request({ method: 'DELETE', path: '/packs/items/item-1' })).status).toBe(404);
     expect(state.deleted).toHaveLength(0);
+    expect(state.updates).toHaveLength(0);
   });
 });
 
