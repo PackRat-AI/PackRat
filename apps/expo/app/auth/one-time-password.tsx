@@ -246,15 +246,17 @@ export default function OneTimePasswordScreen() {
             )}
           </Animated.View>
         </View>
-        <Button size="lg" onPress={onSubmit} disabled={isLoading}>
-          {isLoading ? (
-            <View className="py-1">
-              <ActivityIndicator color={colors.primaryForeground} />
-            </View>
-          ) : (
-            <Text>{t('auth.continue')}</Text>
-          )}
-        </Button>
+        <View className="pb-6">
+          <Button size="lg" onPress={onSubmit} disabled={isLoading}>
+            {isLoading ? (
+              <View className="py-1">
+                <ActivityIndicator color={colors.primaryForeground} />
+              </View>
+            ) : (
+              <Text>{t('auth.continue')}</Text>
+            )}
+          </Button>
+        </View>
       </KeyboardAwareScrollView>
       <AlertAnchor ref={alertRef} />
     </>
