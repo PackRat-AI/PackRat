@@ -758,20 +758,24 @@ describe('sharing settings and stop sharing', () => {
     });
   });
 
-  it('stopping removes every member, cancels invites, turns the link off and notifies', async () => {
+  it('stopping turns the link off, cancels invites and removes every member in one transaction', async () => {
     access(null, 'owner');
-    when('sharedPacks.stopSharing.removeMembers', [{ userId: 'u2' }, { userId: 'u3' }]);
+    when('tx', undefined, undefined, [{ userId: 'u2' }, { userId: 'u3' }]);
     when('sharedPacks.loadPeople', [person('owner', 'Olive')]);
 
     const result = await stopSharing({ packId: 'p1', userId: 'owner' });
 
     expect(result.removedCount).toBe(2);
-    expect(argsOf('sharedPacks.stopSharing.cancelInvites', 'set')[0]).toMatchObject({
-      status: 'cancelled',
-    });
-    expect(argsOf('sharedPacks.stopSharing.disableLink', 'set')[0]).toMatchObject({
-      inviteToken: null,
-    });
+    const txWrites = mocks.calls
+      .filter((c) => c.label === 'tx' && ['set', 'delete'].includes(c.method))
+      .map((c) => (c.method === 'delete' ? 'delete' : c.args[0]));
+    // Link first, so a failure part way can never leave it live.
+    expect(txWrites).toEqual([
+      expect.objectContaining({ inviteToken: null }),
+      expect.objectContaining({ status: 'cancelled' }),
+      'delete',
+    ]);
+    expect(mocks.calls.some((c) => c.label.startsWith('sharedPacks.stopSharing'))).toBe(false);
     expect(result.notifications.map((n) => n.kind === 'push' && n.userId)).toEqual(['u2', 'u3']);
   });
 

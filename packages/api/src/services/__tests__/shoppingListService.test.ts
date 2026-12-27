@@ -196,7 +196,14 @@ describe('updateShoppingItem', () => {
 
   it('ticking off creates the gear item with the client id and links the pack item', async () => {
     const updated = row({ purchasedAt: new Date(PURCHASED), gearItemId: 'g-client' });
-    fake.current?.queue([row({ packItemId: 'pi-1' })], undefined, undefined, undefined, [updated]);
+    fake.current?.queue(
+      [row({ packItemId: 'pi-1' })],
+      undefined, // gear insert
+      [{ id: 'g-client' }], // the gear is the caller's
+      undefined,
+      undefined,
+      [updated],
+    );
 
     const result = await updateShoppingItem({
       userId: 'u1',
@@ -224,7 +231,7 @@ describe('updateShoppingItem', () => {
   });
 
   it('ticking off without a client id mints one and skips the pack link', async () => {
-    fake.current?.queue([row()], undefined, undefined, [row()]);
+    fake.current?.queue([row()], undefined, [{ id: 'minted' }], undefined, [row()]);
     await updateShoppingItem({
       userId: 'u1',
       id: 's1',
@@ -233,6 +240,35 @@ describe('updateShoppingItem', () => {
     const gear = fake.current?.argsOf('shopping.purchase.gear', 'values')?.[0];
     expect(gear).toMatchObject({ id: expect.any(String), purchasePrice: 40 });
     expect(fake.current?.tags()).not.toContain('shopping.purchase.link');
+  });
+
+  it('never links to a client gear id that is already someone else’s gear', async () => {
+    fake.current?.queue(
+      [row({ packItemId: 'pi-1' })],
+      undefined, // insert skipped on conflict
+      [], // the id is not the caller's
+      undefined, // insert with a fresh id
+      undefined,
+      undefined,
+      [row()],
+    );
+    await updateShoppingItem({
+      userId: 'u1',
+      id: 's1',
+      body: { purchasedAt: PURCHASED, gearItemId: 'g-foreign' },
+    });
+
+    const inserts = fake.current?.calls.filter(
+      (c) => c.tag === 'shopping.purchase.gear' && c.method === 'values',
+    );
+    const freshId = (inserts?.[1]?.args[0] as { id: string }).id;
+    expect(freshId).not.toBe('g-foreign');
+    expect(fake.current?.argsOf('shopping.purchase.link', 'set')?.[0]).toMatchObject({
+      gearItemId: freshId,
+    });
+    expect(fake.current?.argsOf('shopping.update', 'set')?.[0]).toMatchObject({
+      gearItemId: freshId,
+    });
   });
 
   it('unticking removes the gear the purchase created and unlinks the pack', async () => {

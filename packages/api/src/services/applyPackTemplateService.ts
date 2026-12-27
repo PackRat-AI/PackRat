@@ -166,7 +166,11 @@ export async function applyPackTemplate({
 
   await db.transaction(async (tx) => {
     await tx.insert(packItems).values(rows);
-    await tx.update(packs).set({ updatedAt: now }).where(eq(packs.id, packId));
+    // Same stamp as recordPackChange, so shared-pack members see who changed it.
+    await tx
+      .update(packs)
+      .set({ updatedAt: now, lastChangedByUserId: userId })
+      .where(eq(packs.id, packId));
   });
 
   await defer(() =>

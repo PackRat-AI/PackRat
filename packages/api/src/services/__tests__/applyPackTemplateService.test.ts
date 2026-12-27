@@ -132,7 +132,11 @@ describe('applyPackTemplate()', () => {
       ['Tent', 'ti1', null, 'p1'],
       ['Stove', 'ti2', null, 'p1'],
     ]);
-    expect(mocks.updateSet).toHaveBeenCalledWith({ updatedAt: expect.any(Date) });
+    // Stamped like any other pack change, so shared-pack members see who did it.
+    expect(mocks.updateSet).toHaveBeenCalledWith({
+      updatedAt: expect.any(Date),
+      lastChangedByUserId: args.userId,
+    });
     expect(deferred).toHaveLength(1);
 
     if (!result.ok) throw new Error('expected ok');

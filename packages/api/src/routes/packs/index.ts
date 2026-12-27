@@ -4,6 +4,8 @@ import { ImageDetectionService, PackService } from '@packrat/api/services';
 import { applyPackTemplate } from '@packrat/api/services/applyPackTemplateService';
 import { duplicatePack } from '@packrat/api/services/duplicatePackService';
 import { generateEmbedding } from '@packrat/api/services/embeddingService';
+import { ownsGear } from '@packrat/api/services/gearService';
+import { isImageReferenced } from '@packrat/api/services/imageReferenceService';
 import { listExplorePacks, PACK_ITEM_LIST_COLUMNS } from '@packrat/api/services/packListService';
 import { getPublicPack } from '@packrat/api/services/publicPackService';
 import {
@@ -55,7 +57,6 @@ import {
   eq,
   getTableColumns,
   isNotNull,
-  ne,
   notInArray,
   or,
   type SQL,
@@ -449,6 +450,7 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
               deleted: true,
               isAIGenerated: true,
               templateItemId: true,
+              gearItemId: true,
               createdAt: true,
               updatedAt: true,
             },
@@ -1003,6 +1005,12 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
         return status(404, { error: 'Pack not found' });
       }
       if (!canEditPackItems(access.role)) return status(403, { error: 'Forbidden' });
+      if (
+        data.gearItemId &&
+        !(await ownsGear({ userId: user.userId, gearItemId: data.gearItemId }))
+      ) {
+        return status(404, { error: 'Gear item not found' });
+      }
 
       const embeddingText = getEmbeddingText({ item: data });
       const embedding = await generatePackItemEmbedding({ value: embeddingText, env });
@@ -1152,6 +1160,12 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
       if (!access || !canEditPackItems(access.role)) {
         throw new NotFoundError('Pack item not found');
       }
+      if (
+        data.gearItemId &&
+        !(await ownsGear({ userId: user.userId, gearItemId: data.gearItemId }))
+      ) {
+        throw new NotFoundError('Gear item not found');
+      }
 
       const newEmbeddingText = getEmbeddingText({ item: data, existingItem });
       const oldEmbeddingText = getEmbeddingText({ item: existingItem });
@@ -1184,19 +1198,12 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
             where: eq(packItems.id, itemId),
           });
           const oldImage = item?.image ?? null;
-          // Duplicated packs share image keys with their source, so only drop an
-          // image no other item still points at.
+          // Pack items, gear and shopping items share image keys, so only drop
+          // an image no other row still points at.
           const stillReferenced =
             oldImage !== null &&
             (oldImage === data.image ||
-              (
-                await db
-                  .tag('packs.imageStillReferenced')
-                  .select({ id: packItems.id })
-                  .from(packItems)
-                  .where(and(eq(packItems.image, oldImage), ne(packItems.id, itemId)))
-                  .limit(1)
-              ).length > 0);
+              (await isImageReferenced({ image: oldImage, exceptPackItemId: itemId })));
           if (oldImage && !stillReferenced) {
             const { PACKRAT_BUCKET } = getEnv();
             await PACKRAT_BUCKET.delete(oldImage);

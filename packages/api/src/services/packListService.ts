@@ -22,6 +22,7 @@ export const PACK_ITEM_LIST_COLUMNS = Object.freeze({
   deleted: true,
   isAIGenerated: true,
   templateItemId: true,
+  gearItemId: true,
   createdAt: true,
   updatedAt: true,
 } as const);
