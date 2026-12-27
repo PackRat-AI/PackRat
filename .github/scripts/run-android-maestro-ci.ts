@@ -49,6 +49,16 @@ if (!appId) {
 }
 
 await waitForReadyDevice();
+// The CI emulator's Pixel Launcher ANRs under load, and its "isn't responding" dialog can land
+// on any step of the flow, covering the app. Suppress system error dialogs and stop the
+// launcher, which the flow never needs.
+await run(['adb', 'shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1'], {
+  allowFailure: true,
+});
+await run(
+  ['adb', 'shell', 'pm', 'disable-user', '--user', '0', 'com.google.android.apps.nexuslauncher'],
+  { allowFailure: true },
+);
 await run(['adb', 'install', '-r', '-d', 'apps/expo/build/PackRat.apk']);
 await waitForReadyDevice();
 await run(['adb', 'shell', 'pm', 'path', appId]);
