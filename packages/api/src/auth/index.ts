@@ -16,6 +16,10 @@ import {
   SESSION_UPDATE_AGE_SECONDS,
   verifyPasswordCompat,
 } from '@packrat/api/auth/auth.helpers';
+import {
+  DISABLED_EMAIL_OTP_PATHS,
+  emailVerificationOtpPlugin,
+} from '@packrat/api/auth/emailVerification';
 import { createConnection } from '@packrat/api/db';
 import type { ValidatedEnv } from '@packrat/api/utils/env-validation';
 import * as schema from '@packrat/db/schema';
@@ -239,19 +243,26 @@ async function buildAuth(env: ValidatedEnv): Promise<any> {
       enabled: true,
       autoSignIn: true,
       minPasswordLength: 8,
-      requireEmailVerification: false,
+      // Email/password accounts must verify their address with an emailed
+      // code before they get a session. Apple and Google accounts arrive
+      // verified. Accounts made before this was enforced were backfilled to
+      // verified (src/db/grandfather-email-verification.ts).
+      requireEmailVerification: true,
       password: {
         verify: verifyPasswordCompat,
       },
     },
 
+    // Sign-up and an unverified email sign-in send a six-digit code (the
+    // email-OTP plugin supplies the sender), and a correct code signs the
+    // user in.
     emailVerification: {
-      sendVerificationEmail: async ({ user, url }) => {
-        // Email sending is handled separately via the email service.
-        // Log for now; wire up in the email integration task.
-        console.log(`[auth] email verification for ${user.email}: ${url}`);
-      },
+      sendOnSignUp: true,
+      sendOnSignIn: true,
+      autoSignInAfterVerification: true,
     },
+
+    disabledPaths: [...DISABLED_EMAIL_OTP_PATHS],
 
     socialProviders: {
       google: {
@@ -333,6 +344,9 @@ async function buildAuth(env: ValidatedEnv): Promise<any> {
       // passes for requests from the native app (which can't send a browser
       // Origin header).
       expo(),
+
+      // Six-digit email codes for sign-up verification. See emailVerification.ts.
+      emailVerificationOtpPlugin(),
 
       // OAuth 2.1 Authorization Server for the MCP worker.
       //

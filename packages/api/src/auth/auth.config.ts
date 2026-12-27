@@ -17,6 +17,7 @@ import {
   SESSION_EXPIRES_IN_SECONDS,
   SESSION_UPDATE_AGE_SECONDS,
 } from '@packrat/api/auth/auth.helpers';
+import { emailVerificationOtpPlugin } from '@packrat/api/auth/emailVerification';
 import * as schema from '@packrat/db/schema';
 import { type BetterAuthPlugin, betterAuth } from 'better-auth';
 import { admin, bearer, jwt } from 'better-auth/plugins';
@@ -95,6 +96,7 @@ export const auth = betterAuth({
     jwt({ jwks: { disablePrivateKeyEncryption: true } }),
     // safe-cast: Better Auth 1.6.13's admin plugin return type is narrower than BetterAuthPlugin.
     admin() as unknown as BetterAuthPlugin,
+    emailVerificationOtpPlugin(),
     // OAuth 2.1 provider — schema-affecting; mirrors index.ts. See the
     // runtime config in src/auth/index.ts for the option rationale.
     oauthProvider({
