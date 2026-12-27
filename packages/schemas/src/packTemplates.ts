@@ -84,6 +84,7 @@ export const CreatePackTemplateItemRequestSchema = z.object({
   worn: z.boolean().optional(),
   image: z.string().nullish(),
   notes: z.string().optional(),
+  catalogItemId: z.number().int().nullish(),
 });
 
 export const UpdatePackTemplateItemRequestSchema = z.object({
@@ -95,7 +96,8 @@ export const UpdatePackTemplateItemRequestSchema = z.object({
   category: z.string().optional(),
   consumable: z.boolean().optional(),
   worn: z.boolean().optional(),
-  image: z.string().url().optional(),
+  // A catalog URL or an uploaded photo's file name; null removes the photo.
+  image: z.string().nullish(),
   notes: z.string().optional(),
   deleted: z.boolean().optional(),
 });

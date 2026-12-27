@@ -148,6 +148,7 @@ export class ImageDetectionService {
       console.error('Error in detectAndMatchItems:', error);
       throw new Error(
         `Failed to analyze image: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        { cause: error },
       );
     }
   }

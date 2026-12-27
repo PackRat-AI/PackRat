@@ -4,6 +4,22 @@ import { safeJsonParse } from '@packrat/utils';
 import { z } from 'zod';
 import { datetimeString } from './utils';
 
+export const CatalogItemOfferSchema = z.object({
+  id: z.number().int().positive(),
+  sku: z.string(),
+  productUrl: z.string(),
+  price: z.number().nullable(),
+  currency: z.string().nullable(),
+  seller: z.string().nullable(),
+  availability: z.enum(['in_stock', 'out_of_stock', 'preorder']).nullable(),
+  color: z.string().nullable(),
+  size: z.string().nullable(),
+  condition: z.string().nullable(),
+  productSku: z.string().nullable(),
+});
+
+export type CatalogItemOffer = z.infer<typeof CatalogItemOfferSchema>;
+
 export const CatalogItemSchema = z.object({
   id: z.number().int().positive(),
   name: z.string(),
@@ -93,6 +109,7 @@ export const CatalogItemSchema = z.object({
     .nullable()
     .optional(),
   usageCount: z.number().int().min(0).optional(),
+  offers: z.array(CatalogItemOfferSchema).optional(),
   createdAt: datetimeString,
   updatedAt: datetimeString,
 });

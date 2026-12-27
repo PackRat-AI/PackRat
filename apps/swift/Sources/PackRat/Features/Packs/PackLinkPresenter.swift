@@ -34,6 +34,11 @@ struct PackLinkPresenter: ViewModifier {
             .animation(.easeInOut(duration: 0.2), value: isOpening)
             .sheet(item: $presented) { presented in
                 LinkedPackSheet(pack: presented.pack, viewModel: appState.packsVM)
+                    #if os(iOS)
+                    // Sheets don't inherit it on iPhone, and the detail needs it
+                    // to switch to My Packs and open a copy made from here.
+                    .environment(appState)
+                    #endif
             }
             .alert(
                 failure?.title ?? "",
@@ -79,7 +84,9 @@ struct PackLinkPresenter: ViewModifier {
     /// pack, or one they are already in, simply opens.
     private func join() async {
         guard let token = appState.pendingJoinToken else { return }
-        defer { appState.pendingJoinToken = nil }
+        // A newer invite may replace this one while it is in flight; only
+        // clear state this join still owns.
+        defer { if appState.pendingJoinToken == token { appState.pendingJoinToken = nil } }
 
         guard authManager.isAuthenticated else {
             failure = FeedAlert(
@@ -92,8 +99,10 @@ struct PackLinkPresenter: ViewModifier {
         isOpening = true
         isJoining = true
         defer {
-            isOpening = false
-            isJoining = false
+            if appState.pendingJoinToken == token {
+                isOpening = false
+                isJoining = false
+            }
         }
         do {
             let joined = try await SharedPacksStore.shared.join(token: token)

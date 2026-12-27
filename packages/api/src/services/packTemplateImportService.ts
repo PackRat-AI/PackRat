@@ -3,6 +3,7 @@ import { CatalogService } from '@packrat/api/services/catalogService';
 import { createGoogleAIProvider } from '@packrat/api/utils/ai/provider';
 import { getEnv } from '@packrat/api/utils/env-validation';
 import { setQueryTag } from '@packrat/api/utils/queryMetrics';
+import { captureApiException } from '@packrat/api/utils/sentry';
 import {
   type PackTemplateWithItems,
   packTemplateItems,
@@ -197,7 +198,11 @@ export async function importPackTemplateFromOnlineContent({
   try {
     content = await fetchOnlineContent(contentUrl);
   } catch (error) {
-    console.error('Content service call failed:', error);
+    captureApiException({
+      error,
+      operation: 'packTemplateImport.fetchContent',
+      extra: { contentUrl },
+    });
     return {
       ok: false,
       reason: 'fetch_failed',

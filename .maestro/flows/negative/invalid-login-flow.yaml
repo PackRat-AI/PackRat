@@ -34,7 +34,8 @@ appId: ${APP_ID}
           text: "Close"
       - waitForAnimationToEnd
 
-- runFlow: ../setup/skip-intro.yaml
+# Skip the first-launch intro carousel when the enableIntroScreens flag is on.
+- runFlow: ../helpers/dismiss-intro.yaml
 
 # Navigate to Sign In
 - extendedWaitUntil:

@@ -7,9 +7,9 @@ export const siteConfig = {
   url: 'https://guides.packratai.com',
   ogImage: 'https://guides.packratai.com/og.jpg',
   links: {
-    twitter: 'https://twitter.com/packratguides',
-    github: 'https://github.com/packratguides',
-    instagram: 'https://instagram.com/packratguides',
+    twitter: 'https://x.com/packratai',
+    github: 'https://github.com/PackRat-AI/PackRat',
+    instagram: 'https://www.instagram.com/packratai',
     facebook: 'https://facebook.com/packratguides',
   },
 };

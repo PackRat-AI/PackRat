@@ -1,5 +1,6 @@
 import { ActionSheetProvider } from '@expo/react-native-action-sheet';
 import { BottomSheetModalProvider } from '@expo/ui/community/bottom-sheet';
+import { AlertHost } from '@packrat/ui/src/alert-host';
 import { PortalHost } from '@rn-primitives/portal';
 import { ErrorBoundary } from 'expo-app/components/initial/ErrorBoundary';
 import type { ReactNode } from 'react';
@@ -26,6 +27,7 @@ export function Providers({ children }: { children: ReactNode }) {
                 <BottomSheetModalProvider>
                   {children}
                   <PortalHost />
+                  <AlertHost />
                 </BottomSheetModalProvider>
               </ActionSheetProvider>
             </GestureHandlerRootView>

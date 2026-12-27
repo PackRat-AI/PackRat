@@ -37,7 +37,7 @@ describe('MCP public docs page (/mcp)', () => {
 
   it('exports a Next.js metadata block (indexable)', () => {
     expect(source).toContain('export const metadata');
-    expect(source).toMatch(/title:\s*'PackRat MCP Connector \| PackRat'/);
+    expect(source).toMatch(/title:\s*'MCP Connector'/);
     expect(source).toMatch(/robots:\s*\{\s*index:\s*true/);
   });
 

@@ -84,8 +84,8 @@ final class ChatMacOSTests: AppUITestCase {
 
     func testClearChatHistoryButton() {
         goToSidebar("Assistant")
-        // Clear button is in the toolbar — disabled when no messages.
-        let clearButton = app.buttons["Clear"]
+        // New Chat button is in the toolbar — disabled when no messages.
+        let clearButton = app.buttons["chat_new"]
         if clearButton.waitForExistence(timeout: 5) {
             _ = clearButton.exists
         }

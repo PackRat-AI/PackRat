@@ -4,6 +4,7 @@ import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
 import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { Text } from '@packrat/ui/src/text';
+import * as Sentry from '@sentry/react-native';
 import * as Burnt from 'burnt';
 import { appAlert } from 'expo-app/app/_layout';
 import { ErrorState } from 'expo-app/components/ErrorState';
@@ -109,7 +110,9 @@ export function ItemsScanScreen() {
           handleAnalyzeImage();
         } catch (err) {
           if (handlePermissionDenied(err)) return;
-          console.error('Error handling image:', err);
+          Sentry.captureException(err, {
+            tags: { feature: 'packTemplates', action: 'scanItemsImage' },
+          });
           appAlert.current?.alert({
             title: t('packTemplates.error'),
             message: t('packTemplates.failedToProcessImage'),

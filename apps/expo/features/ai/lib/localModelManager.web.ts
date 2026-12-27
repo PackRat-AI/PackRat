@@ -8,7 +8,6 @@ export function isAppleIntelligenceAvailable(): boolean {
   return false;
 }
 
-// Web never runs inference on the device, so it never warns about a slow one.
 export function isSlowInferenceDevice(): boolean {
   return false;
 }
@@ -26,7 +25,5 @@ export async function initLocalModel(_isAuthenticated?: boolean): Promise<void> 
 export async function downloadLocalModel(_isAuthenticated?: boolean): Promise<void> {}
 
 export async function cancelLocalModelDownload(): Promise<void> {}
-
-export async function releaseLocalModel(): Promise<void> {}
 
 export async function deleteLocalModel(): Promise<void> {}

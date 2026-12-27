@@ -8,8 +8,8 @@ import { ActivityIndicator } from '@packrat/ui/src/loading-indicator';
 import { SegmentedControl } from '@packrat/ui/src/segmented-control';
 import { showSnackbar } from '@packrat/ui/src/snackbar-host';
 import { Text } from '@packrat/ui/src/text';
+import { useQueryClient } from '@tanstack/react-query';
 import { appAlert } from 'expo-app/app/_layout';
-import { devSkipAutoAnalyzeAtom } from 'expo-app/atoms/devAtoms';
 import { Icon } from 'expo-app/components/Icon';
 import {
   EmptyState,
@@ -21,8 +21,6 @@ import {
 } from 'expo-app/components/md3';
 import { useUser } from 'expo-app/features/auth/hooks/useUser';
 import { isAuthed } from 'expo-app/features/auth/store';
-import { ActivityPicker } from 'expo-app/features/packs/components/ActivityPicker';
-import { GapAnalysisModal } from 'expo-app/features/packs/components/GapAnalysisModal';
 import { PackItemCard } from 'expo-app/features/packs/components/PackItemCard';
 import {
   MembersSheet,
@@ -34,15 +32,12 @@ import {
 } from 'expo-app/features/shared-packs';
 import { addedByLookup } from 'expo-app/features/shared-packs/utils/format';
 import { ExtendedFab, FAB_CLEARANCE } from 'expo-app/features/trip-stats/components/StatsParts';
-import { LocationPicker } from 'expo-app/features/weather/components';
-import type { WeatherLocation } from 'expo-app/features/weather/types';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { obs } from 'expo-app/lib/store';
 import { testIds } from 'expo-app/lib/testIds';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useAtomValue } from 'jotai';
-import { useMemo, useState } from 'react';
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { Image, RefreshControl, ScrollView, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AddPackItemActions from '../components/AddPackItemActions';
@@ -52,16 +47,16 @@ import { WeightSummary } from '../components/WeightSummary';
 import {
   PackUnavailableError,
   useDeletePack,
-  useDuplicatePack,
   usePackDetailsFromApi,
   usePackDetailsFromStore,
-  usePackGapAnalysis,
 } from '../hooks';
+import { useDuplicatePackAction } from '../hooks/useDuplicatePackAction';
 import { usePackOwnershipCheck } from '../hooks/usePackOwnershipCheck';
 import { packsStore } from '../store';
 import { packingModeStore } from '../store/packingMode';
-import type { Pack, PackCategory, PackItem } from '../types';
+import type { Pack, PackItem } from '../types';
 import { packLinkUrl } from '../utils/packLinkUrl';
+import { isOwnSeededPack, storeHasSeededItems } from '../utils/seededOwnCopy';
 import { computeWeightAnalysis } from '../utils/weightAnalysis';
 
 export function PackDetailScreen() {
@@ -73,7 +68,7 @@ export function PackDetailScreen() {
 
   const isOwnedByUser = usePackOwnershipCheck(id);
   const deletePack = useDeletePack();
-  const { duplicatePack, isLoading: isDuplicating } = useDuplicatePack();
+  const navigation = useNavigation();
   const user = useUser();
 
   // Sharing: my role comes from the members endpoint, which 404s for anyone not in the pack.
@@ -95,23 +90,6 @@ export function PackDetailScreen() {
   const [activeTab, setActiveTab] = useState(DEFAULT_TAB);
   const packedItems = use$(obs({ store: packingModeStore, id })) ?? {};
 
-  const [isLocationPickerOpen, setIsLocationPickerOpen] = useState(false);
-  const [isActivityPickerOpen, setIsActivityPickerOpen] = useState(false);
-  const [isGapAnalysisModalVisible, setIsGapAnalysisModalVisible] = useState(false);
-
-  const [location, setLocation] = useState<WeatherLocation>();
-  const [selectedActivity, setSelectedActivity] = useState<PackCategory>();
-
-  const devSkipAutoAnalyze = useAtomValue(devSkipAutoAnalyzeAtom);
-
-  const {
-    mutate: analyzeGaps,
-    data: gapAnalysis,
-    isPending: isAnalyzing,
-    isError: isAnalysisError,
-    reset: resetAnalysis,
-  } = usePackGapAnalysis();
-
   const packFromStore = usePackDetailsFromStore(id);
   const {
     pack: packFromApi,
@@ -124,9 +102,24 @@ export function PackDetailScreen() {
     enabled: !isOwnedByUser,
   });
 
+  // A fresh copy from Duplicate is seeded into the query before the store has all its items. Show
+  // the seeded copy until the store catches up, then drop the seed so a later visit (after items
+  // were edited or removed) never falls back to the stale copy.
+  const storeReady =
+    isOwnedByUser &&
+    storeHasSeededItems({
+      storeItemCount: packFromStore.items.length,
+      seededItemCount: packFromApi ? (packFromApi.items?.length ?? 0) : undefined,
+    });
+  const queryClient = useQueryClient();
+  const hasStaleSeed = storeReady && isDefined(packFromApi);
+  useEffect(() => {
+    if (hasStaleSeed) queryClient.removeQueries({ queryKey: ['pack', id], exact: true });
+  }, [hasStaleSeed, queryClient, id]);
+
   // safe-cast: pack is guaranteed non-undefined by the early-return guard below;
   // TypeScript cannot track narrowing across the closure boundary.
-  const pack = (isOwnedByUser ? packFromStore : packFromApi) as Pack;
+  const pack = (storeReady ? packFromStore : packFromApi) as Pack;
 
   const { colors } = useColorScheme();
   const addItemActionsRef = useSheetRef();
@@ -147,7 +140,7 @@ export function PackDetailScreen() {
     return { packed: packedCount, total: totalItems, percentage };
   }, [pack?.items, packedItems]);
 
-  const handleAnalyzeGapsPress = async () => {
+  const handleAnalyzeGapsPress = () => {
     if (!isAuthed.peek()) {
       return router.push({
         pathname: '/auth',
@@ -158,56 +151,7 @@ export function PackDetailScreen() {
       });
     }
 
-    // Start with activity selection
-    setSelectedActivity(undefined);
-    setLocation(undefined);
-    setIsActivityPickerOpen(true);
-  };
-
-  const handleActivitySelect = (activity: PackCategory) => {
-    setSelectedActivity(activity);
-    setIsActivityPickerOpen(false);
-    // After activity selection, show location picker
-    setIsLocationPickerOpen(true);
-  };
-
-  const handleActivitySkip = () => {
-    setSelectedActivity(undefined);
-    setIsActivityPickerOpen(false);
-    // If skipping activity, still show location picker (but location becomes required)
-    setIsLocationPickerOpen(true);
-  };
-
-  const handleLocationSelect = (selectedLocation?: WeatherLocation) => {
-    setLocation(selectedLocation);
-    setIsLocationPickerOpen(false);
-
-    if (!selectedActivity && !selectedLocation) return;
-
-    resetAnalysis();
-    setIsGapAnalysisModalVisible(true);
-    if (!(__DEV__ && devSkipAutoAnalyze)) {
-      analyzeGaps({
-        packId: id,
-        context: {
-          destination: selectedLocation?.name,
-          tripType: selectedActivity || pack.category,
-          startDate: new Date().toISOString().split('T')[0],
-        },
-      });
-    }
-  };
-
-  const handleRetryAnalysis = () => {
-    resetAnalysis();
-    analyzeGaps({
-      packId: id,
-      context: {
-        destination: location?.name,
-        tripType: selectedActivity || pack.category,
-        startDate: new Date().toISOString().split('T')[0],
-      },
-    });
+    router.push({ pathname: '/pack/[id]/gap-analysis', params: { id: pack.id } });
   };
 
   const getFilteredItems = () => {
@@ -270,25 +214,22 @@ export function PackDetailScreen() {
     membersSheetRef.current?.present();
   };
 
-  const copyToMyPacks = async () => {
-    if (isDuplicating) return;
-    try {
-      const newPackId = await duplicatePack(id);
-      showAlert({
-        title: t('sharedPacks.detail.copyToMyPacks'),
-        message: t('sharedPacks.detail.copied', { name: pack.name }),
-        buttons: [
-          { text: t('common.close'), style: 'cancel' },
-          {
-            text: t('common.view'),
-            onPress: () => router.push({ pathname: '/pack/[id]', params: { id: newPackId } }),
-          },
-        ],
-      });
-    } catch {
-      showAlert({ title: t('sharedPacks.errors.title'), message: t('sharedPacks.errors.generic') });
-    }
-  };
+  // Copy into My Packs, then show the copy in place of the original. If the user left this pack
+  // while the copy was made, replacing would swap out whatever screen they are on now; the copy
+  // still appears in My Packs.
+  const {
+    canDuplicate,
+    isDuplicating,
+    duplicate: copyToMyPacks,
+  } = useDuplicatePackAction({
+    onDuplicated: (newPackId) => {
+      if (!navigation.isFocused()) return;
+      router.replace({ pathname: '/pack/[id]', params: { id: newPackId } });
+    },
+  });
+  // A fresh copy is seeded into the pack query before the store pulls it down: it is already the
+  // viewer's, so it must not offer to copy itself.
+  const isOwnCopy = isOwnedByUser || isOwnSeededPack({ pack: packFromApi, userId: user?.id });
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -350,7 +291,7 @@ export function PackDetailScreen() {
           },
         ]
       : []),
-    ...(!isOwnedByUser && isAuthed.peek()
+    ...(!isOwnCopy && canDuplicate
       ? [
           {
             key: 'copy',
@@ -358,7 +299,9 @@ export function PackDetailScreen() {
             title: isDuplicating
               ? t('sharedPacks.detail.copying')
               : t('sharedPacks.detail.copyToMyPacks'),
-            onPress: () => void copyToMyPacks(),
+            onPress: () => {
+              if (!isDuplicating) void copyToMyPacks(id);
+            },
           },
         ]
       : []),
@@ -367,10 +310,8 @@ export function PackDetailScreen() {
           {
             key: 'analyze',
             icon: 'clipboard-search-outline' as const,
-            title: isAnalyzing ? t('packs.analyzing') : t('packs.findGaps'),
-            onPress: () => {
-              if (!isAnalyzing) void handleAnalyzeGapsPress();
-            },
+            title: t('packs.findGaps'),
+            onPress: handleAnalyzeGapsPress,
           },
         ]
       : []),
@@ -718,40 +659,6 @@ export function PackDetailScreen() {
           onLeft={handleLeft}
         />
       ) : null}
-
-      {/* Gap Analysis Flow*/}
-      <ActivityPicker
-        title="Select Activity"
-        subtitle="Choose the activity type for more accurate gear recommendations."
-        open={isActivityPickerOpen}
-        onClose={() => setIsActivityPickerOpen(false)}
-        skipText="Skip"
-        onSkip={handleActivitySkip}
-        selectText="Continue"
-        onSelect={handleActivitySelect}
-        defaultActivity={pack.category}
-      />
-      <LocationPicker
-        subtitle="Get enhanced analysis with weather and terrain data."
-        title="Select Location"
-        open={isLocationPickerOpen}
-        onClose={() => setIsLocationPickerOpen(false)}
-        skipText={selectedActivity ? 'Skip' : undefined} // Only allow skip if activity was selected
-        onSkip={selectedActivity ? handleLocationSelect : undefined} // Only allow skip if activity was selected
-        selectText="Continue"
-        onSelect={handleLocationSelect}
-      />
-      <GapAnalysisModal
-        visible={isGapAnalysisModalVisible}
-        onClose={() => setIsGapAnalysisModalVisible(false)}
-        pack={pack}
-        location={location?.name}
-        activity={selectedActivity}
-        analysis={gapAnalysis ?? null}
-        isLoading={isAnalyzing}
-        isError={isAnalysisError}
-        onRetry={handleRetryAnalysis}
-      />
     </SafeAreaView>
   );
 }

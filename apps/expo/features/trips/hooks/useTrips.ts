@@ -1,5 +1,6 @@
 import { use$ } from '@legendapp/state/react';
-import { tripsStore } from '../store/trips'; // adjust path if needed
+import { tripsStore } from '../store/trips';
+import { tripRecencyTime } from '../utils/tripRecency';
 
 export function useTrips() {
   const trips = use$(() => {
@@ -7,11 +8,7 @@ export function useTrips() {
 
     return tripsArray
       .filter((trip) => trip.deleted === false)
-      .sort((a, b) => {
-        const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-        const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-        return bTime - aTime;
-      });
+      .sort((a, b) => tripRecencyTime(b) - tripRecencyTime(a));
   });
 
   return trips;

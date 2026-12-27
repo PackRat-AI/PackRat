@@ -1,3 +1,4 @@
+import { isRemoteUrl } from '@packrat/guards';
 import { Icon } from 'expo-app/components/Icon';
 import { CatalogItemImage } from 'expo-app/features/catalog/components/CatalogItemImage';
 import { CachedImage } from 'expo-app/features/packs/components/CachedImage';
@@ -22,7 +23,9 @@ export function PackTemplateItemImage({ item, ...imageProps }: PackTemplateItemI
       </View>
     );
 
-  if (item.catalogItemId) {
+  // A catalog or retailer photo is a full URL. An uploaded photo is a file name, even on an item
+  // linked to the catalog (gear whose catalog photo the user replaced).
+  if (isRemoteUrl(item.image)) {
     return <CatalogItemImage imageUrl={item.image} {...imageProps} />;
   }
 

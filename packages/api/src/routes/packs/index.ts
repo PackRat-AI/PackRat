@@ -2,7 +2,9 @@ import { createDb } from '@packrat/api/db';
 import { adminAuthPlugin, authPlugin } from '@packrat/api/middleware/auth';
 import { ImageDetectionService, PackService } from '@packrat/api/services';
 import { applyPackTemplate } from '@packrat/api/services/applyPackTemplateService';
+import { duplicatePack } from '@packrat/api/services/duplicatePackService';
 import { generateEmbedding } from '@packrat/api/services/embeddingService';
+import { listExplorePacks, PACK_ITEM_LIST_COLUMNS } from '@packrat/api/services/packListService';
 import { getPublicPack } from '@packrat/api/services/publicPackService';
 import {
   canEditPackItems,
@@ -21,6 +23,7 @@ import { getEmbeddingText } from '@packrat/api/utils/embeddingHelper';
 import { getEnv } from '@packrat/api/utils/env-validation';
 import { getPresignedUrl } from '@packrat/api/utils/getPresignedUrl';
 import { captureApiException } from '@packrat/api/utils/sentry';
+import { PACK_CATEGORIES } from '@packrat/constants';
 import {
   catalogItems,
   type NewPack,
@@ -52,6 +55,7 @@ import {
   eq,
   getTableColumns,
   isNotNull,
+  ne,
   notInArray,
   or,
   type SQL,
@@ -60,6 +64,7 @@ import {
 import { Elysia, NotFoundError, status } from 'elysia';
 import { z } from 'zod';
 
+// Drop packItems.embedding (1536-dim) from list payloads.
 type PackItemEmbeddingParams = {
   value: string;
   env: ReturnType<typeof getEnv>;
@@ -144,27 +149,6 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
       // bytes per call. Wire-shape was already clean (PackItemSchema doesn't
       // declare embedding so Zod strips downstream), but the bytes were still
       // crossing the wire from Neon.
-      const PACK_ITEM_LIST_COLUMNS = Object.freeze({
-        id: true,
-        name: true,
-        description: true,
-        weight: true,
-        weightUnit: true,
-        quantity: true,
-        category: true,
-        consumable: true,
-        worn: true,
-        image: true,
-        notes: true,
-        packId: true,
-        catalogItemId: true,
-        userId: true,
-        deleted: true,
-        isAIGenerated: true,
-        templateItemId: true,
-        createdAt: true,
-        updatedAt: true,
-      } as const);
 
       const result = await db.tag('packs.list').query.packs.findMany({
         where,
@@ -185,6 +169,77 @@ export const packsRoutes = new Elysia({ prefix: '/packs' })
       response: { 200: z.array(PackWithWeightsSchema) },
       isAuthenticated: true,
       detail: { tags: ['Packs'], summary: 'List user packs', security: [{ bearerAuth: [] }] },
+    },
+  )
+
+  // Explore: other people's public packs, newest first. The caller's own packs
+  // (public or private) live in My Packs and are never listed here.
+  .get(
+    '/explore',
+    async ({ query, user }) => {
+      const result = await listExplorePacks({
+        viewerId: user.userId,
+        search: query.search,
+        category: query.category,
+        limit: query.limit,
+        offset: query.offset,
+      });
+      return z.array(PackWithWeightsSchema).parse(computePacksWeights({ packs: result }));
+    },
+    {
+      query: z.object({
+        search: z.string().max(200).optional(),
+        category: z.enum(PACK_CATEGORIES).optional(),
+        limit: z.coerce.number().int().min(1).max(100).optional(),
+        offset: z.coerce.number().int().min(0).optional(),
+      }),
+      response: { 200: z.array(PackWithWeightsSchema) },
+      isAuthenticated: true,
+      detail: {
+        tags: ['Packs'],
+        summary: "List other people's public packs",
+        security: [{ bearerAuth: [] }],
+      },
+    },
+  )
+
+  // Duplicate a public pack (or one's own) into a new private pack the caller owns.
+  .post(
+    '/:packId/duplicate',
+    async ({ params, body, user }) => {
+      const result = await duplicatePack({
+        sourcePackId: params.packId,
+        newPackId: body.id,
+        userId: user.userId,
+      });
+      if (!result.ok) {
+        return result.reason === 'not_found'
+          ? status(404, { error: 'Pack not found' })
+          : status(409, { error: 'Pack id already in use' });
+      }
+
+      const db = createDb();
+      const pack = await db.tag('packs.duplicate.read').query.packs.findFirst({
+        where: eq(packs.id, result.packId),
+        with: {
+          items: { columns: PACK_ITEM_LIST_COLUMNS, where: eq(packItems.deleted, false) },
+        },
+      });
+      if (!pack) return status(404, { error: 'Pack not found' });
+      return status(
+        result.created ? 201 : 200,
+        PackWithWeightsSchema.parse(computePackWeights({ pack })),
+      );
+    },
+    {
+      params: z.object({ packId: z.string() }),
+      body: z.object({ id: z.string().min(1) }),
+      isAuthenticated: true,
+      detail: {
+        tags: ['Packs'],
+        summary: 'Duplicate a pack into My Packs',
+        security: [{ bearerAuth: [] }],
+      },
     },
   )
 
@@ -1129,7 +1184,20 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
             where: eq(packItems.id, itemId),
           });
           const oldImage = item?.image ?? null;
-          if (oldImage) {
+          // Duplicated packs share image keys with their source, so only drop an
+          // image no other item still points at.
+          const stillReferenced =
+            oldImage !== null &&
+            (oldImage === data.image ||
+              (
+                await db
+                  .tag('packs.imageStillReferenced')
+                  .select({ id: packItems.id })
+                  .from(packItems)
+                  .where(and(eq(packItems.image, oldImage), ne(packItems.id, itemId)))
+                  .limit(1)
+              ).length > 0);
+          if (oldImage && !stillReferenced) {
             const { PACKRAT_BUCKET } = getEnv();
             await PACKRAT_BUCKET.delete(oldImage);
           }

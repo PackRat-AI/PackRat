@@ -3,9 +3,9 @@ appId: ${APP_ID}
 # Dashboard Tiles Flow: Verify dashboard loads with key tiles
 - waitForAnimationToEnd
 
-# Navigate to Dashboard (home tab)
+# Navigate to the Home tab
 - tapOn:
-    text: "Dashboard"
+    text: "Home"
 - waitForAnimationToEnd
 
 # Verify key dashboard tiles are present

@@ -1,6 +1,7 @@
 import { showAlert } from '@packrat/ui/src/alert-host';
 import { useTopAppBarScroll } from '@packrat/ui/src/app-bar';
 import { Button } from '@packrat/ui/src/button';
+import * as Sentry from '@sentry/react-native';
 
 // CreatePackTemplateItemForm.tsx
 
@@ -141,7 +142,9 @@ export const CreatePackTemplateItemForm = ({
 
         router.back();
       } catch (err) {
-        console.error('Error submitting form:', err);
+        Sentry.captureException(err, {
+          tags: { feature: 'packTemplates', action: 'saveTemplateItem' },
+        });
         showAlert({
           title: t('packTemplates.error'),
           message: t('packTemplates.failedToSaveItem'),
@@ -175,7 +178,9 @@ export const CreatePackTemplateItemForm = ({
           if (selectedIndex === 0 || selectedIndex === 1) setImageChanged(true);
         } catch (err) {
           if (handlePermissionDenied(err)) return;
-          console.error('Image error:', err);
+          Sentry.captureException(err, {
+            tags: { feature: 'packTemplates', action: 'pickTemplateItemImage' },
+          });
           showAlert({
             title: t('packTemplates.error'),
             message: t('packTemplates.failedToProcessImage'),

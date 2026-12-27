@@ -1,9 +1,15 @@
 // vitest.global-setup.ts
 
 import { execSync } from 'node:child_process';
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { safeJsonParse } from '@packrat/utils';
 import { Client } from 'pg';
+import { z } from 'zod';
+
+const JournalSchema = z.object({
+  entries: z.array(z.object({ tag: z.string() })),
+});
 
 const COMPOSE_FILE = 'docker-compose.test.yml';
 
@@ -44,11 +50,13 @@ async function runMigrations() {
   try {
     await client.connect();
 
-    // Read and execute all migration files
+    // Read and execute only journaled migration files in Drizzle's order
+    // (avoids orphaned .sql files not registered in meta/_journal.json).
     const migrationsDir = join(process.cwd(), 'drizzle');
-    const files = await readdir(migrationsDir);
-    const sqlFiles = files.filter((f) => f.endsWith('.sql')).sort();
-    console.log(`📦 Found ${sqlFiles.length} migration files`);
+    const journalRaw = await readFile(join(migrationsDir, 'meta/_journal.json'), 'utf-8');
+    const journal = JournalSchema.parse(safeJsonParse(journalRaw, { strict: true }));
+    const sqlFiles = journal.entries.map((entry) => `${entry.tag}.sql`);
+    console.log(`📦 Found ${sqlFiles.length} journaled migration files`);
 
     for (const file of sqlFiles) {
       const migrationSql = await readFile(join(migrationsDir, file), 'utf-8');

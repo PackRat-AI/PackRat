@@ -25,12 +25,12 @@ appId: ${APP_ID}
             - launchApp
 - extendedWaitUntil:
     visible:
-      text: "Dashboard"
+      text: "Home"
     timeout: 15000
 
-# Navigate to Dashboard
+# Navigate to the Home tab
 - tapOn:
-    text: "Dashboard"
+    text: "Home"
 - waitForAnimationToEnd
 
 # Scroll to find the Guides tile
@@ -129,6 +129,6 @@ appId: ${APP_ID}
 - back
 - waitForAnimationToEnd
 
-# Verify we returned to Dashboard
+# Verify we returned to the Home tab
 - assertVisible:
-    text: "Dashboard"
+    text: "Home"

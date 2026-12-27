@@ -49,9 +49,9 @@ if (!appId) {
 }
 
 await waitForReadyDevice();
-// The CI emulator's Pixel Launcher ANRs under load, and its "isn't responding" dialog can land
-// on any step of the flow, covering the app. Suppress system error dialogs and stop the
-// launcher, which the flow never needs.
+// The CI emulator is slow enough that the launcher and the app trip "isn't responding"
+// dialogs mid-suite, covering whatever the flow is waiting for. Hide crash/ANR dialogs
+// for the whole run, and stop the Pixel Launcher outright since no flow needs it.
 await run(['adb', 'shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1'], {
   allowFailure: true,
 });

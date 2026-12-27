@@ -2,7 +2,6 @@ import { Icon } from 'expo-app/components/Icon';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Dimensions,
   FlatList,
   Image,
   type ListViewToken,
@@ -10,6 +9,7 @@ import {
   Platform,
   ScrollView,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 
@@ -54,7 +54,7 @@ type Props = {
 };
 
 export function ImageViewerModal({ visible, images, initialIndex = 0, onClose }: Props) {
-  const { width, height } = Dimensions.get('window');
+  const { width, height } = useWindowDimensions();
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const listRef = useRef<FlatList>(null);
 

@@ -5,12 +5,12 @@ appId: ${APP_ID}
 - waitForAnimationToEnd
 - extendedWaitUntil:
     visible:
-      text: "Dashboard"
+      text: "Home"
     timeout: 30000
 
-# Navigate to Dashboard
+# Navigate to the Home tab
 - tapOn:
-    text: "Dashboard"
+    text: "Home"
 - waitForAnimationToEnd
 
 # Scroll to find the Pack Templates tile
@@ -24,32 +24,32 @@ appId: ${APP_ID}
     id: "dashboard-tile-pack-templates"
 - waitForAnimationToEnd
 
-# Assert templates page loaded
+# Assert templates page loaded. The screen is an Official shelf (only when
+# official templates exist) above the always-present "My Templates" section.
 - extendedWaitUntil:
     visible:
-      id: "pack-templates:list"
+      text: "My Templates"
     timeout: 10000
 
-# Verify either the user's templates or the empty state renders.
-- runFlow:
-    when:
-      notVisible:
-        id: "pack-templates:mine-empty"
-    commands:
-      - assertVisible:
-          id: "pack-templates:card-.*"
+# The Official shelf, when present, is the stable testID'd surface.
 - runFlow:
     when:
       visible:
-        id: "pack-templates:mine-empty"
+        text: "Official"
     commands:
       - assertVisible:
-          text: "New Template"
+          id: "pack-templates:official-shelf"
 
-# Go back to dashboard
+# My Templates shows either the user's template cards or the empty state.
+- scrollUntilVisible:
+    element:
+      id: "pack-templates:card-.*|pack-templates:mine-empty"
+    direction: DOWN
+
+# Go back to the Home tab
 - back
 - waitForAnimationToEnd
 
-# Verify we returned to Dashboard
+# Verify we returned to the Home tab
 - assertVisible:
-    text: "Dashboard"
+    text: "Home"

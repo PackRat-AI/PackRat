@@ -3,7 +3,7 @@ import XCTest
 #if os(macOS)
 /// macOS variant of `PackSubFlowTests`. Recent Packs is reached via the
 /// "Recent" toolbar button in the Packs content column. Weight Analysis and
-/// Gap Analysis live in the detail-column overflow menu.
+/// Find Missing Gear live in the detail-column overflow menu.
 final class PackSubFlowMacOSTests: AppUITestCase {
     private var createdPackName: String?
 
@@ -75,8 +75,8 @@ final class PackSubFlowMacOSTests: AppUITestCase {
         menuButton.click()
 
         XCTAssertTrue(
-            app.menuItems["Gap Analysis"].waitForExistence(timeout: 3),
-            "Gap Analysis must appear in pack menu"
+            app.menuItems["Find Missing Gear"].waitForExistence(timeout: 3),
+            "Find Missing Gear must appear in pack menu"
         )
     }
 

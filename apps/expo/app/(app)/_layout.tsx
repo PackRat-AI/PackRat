@@ -151,14 +151,7 @@ export default function AppLayout() {
         <Stack.Screen name="item/new" options={getItemNewOptions(t)} />
         <Stack.Screen name="ai-chat" />
         <Stack.Screen name="catalog/[id]" options={getCatalogItemDetailOptions(t)} />
-        <Stack.Screen
-          name="weather/search"
-          options={{
-            title: t('weather.addLocation'),
-            presentation: 'modal',
-            animation: 'slide_from_bottom',
-          }}
-        />
+        <Stack.Screen name="weather/search" options={{ headerShown: false, animation: 'fade' }} />
         <Stack.Screen
           name="weather/[id]"
           options={{
@@ -191,6 +184,8 @@ export default function AppLayout() {
           'gear-inventory/pick',
           'shopping-list/form',
           'catalog/add-to-pack/details',
+          'pack/[id]/gap-analysis',
+          'trip/[id]/gap-analysis',
         ].map((name) => (
           <Stack.Screen
             key={name}

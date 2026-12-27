@@ -3,7 +3,7 @@ import { CatalogItemCard } from 'expo-app/features/catalog/components';
 import type { CatalogItem } from 'expo-app/features/catalog/types';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
 import { useRouter } from 'expo-router';
-import { Dimensions, ScrollView, View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 import type { ToolInvocation } from '../types';
 import { ToolCard } from './ToolCard';
 
@@ -39,7 +39,7 @@ interface CatalogItemsGenerativeUIProps {
 
 export function CatalogItemsGenerativeUI({ toolInvocation }: CatalogItemsGenerativeUIProps) {
   const router = useRouter();
-  const screenWidth = Dimensions.get('window').width;
+  const { width: screenWidth } = useWindowDimensions();
   const { t } = useTranslation();
 
   const handleItemPress = (catalogItem: CatalogItem) => {

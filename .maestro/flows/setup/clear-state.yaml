@@ -13,7 +13,7 @@ appId: ${APP_ID}
       - runFlow:
           when:
             visible:
-              text: "isn't responding"
+              text: ".*isn't responding"
           commands:
             - tapOn:
                 text: "Wait"

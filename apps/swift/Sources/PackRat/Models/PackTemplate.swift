@@ -70,10 +70,25 @@ struct PackTemplateItem: Codable, Identifiable, Sendable {
     let consumable: Bool?
     let worn: Bool?
     let notes: String?
+    /// A catalog photo URL, or the bare file name of an uploaded photo whose
+    /// R2 object is `{userId}-{image}`. See `photoReference`.
+    let image: String?
+    let catalogItemId: Int?
+    /// Who added the item; an uploaded photo lives under their key.
+    let userId: String?
     // Optional so older cached payloads (which predate this field) still decode.
     let deleted: Bool?
 
     var isDeleted: Bool { deleted ?? false }
+
+    /// The item's photo as something `RemoteImage` can load, resolved the same
+    /// way as a pack item's (`PackItem.photoReference`).
+    var photoReference: String? {
+        guard let image, !image.isEmpty else { return nil }
+        if image.contains("://") { return image }
+        guard let userId, !userId.isEmpty, !image.hasPrefix("\(userId)-") else { return image }
+        return "\(userId)-\(image)"
+    }
 
     // Explicit init so `deleted` can default — callers constructing new local
     // items never create them pre-deleted.
@@ -88,6 +103,9 @@ struct PackTemplateItem: Codable, Identifiable, Sendable {
         consumable: Bool? = nil,
         worn: Bool? = nil,
         notes: String? = nil,
+        image: String? = nil,
+        catalogItemId: Int? = nil,
+        userId: String? = nil,
         deleted: Bool? = nil
     ) {
         self.id = id
@@ -100,6 +118,9 @@ struct PackTemplateItem: Codable, Identifiable, Sendable {
         self.consumable = consumable
         self.worn = worn
         self.notes = notes
+        self.image = image
+        self.catalogItemId = catalogItemId
+        self.userId = userId
         self.deleted = deleted
     }
 
@@ -158,6 +179,8 @@ struct CreateTemplateItemRequest: Encodable {
     let consumable: Bool
     let worn: Bool
     let notes: String?
+    var image: String?
+    var catalogItemId: Int?
 }
 
 struct UpdateTemplateItemRequest: Encodable {
@@ -169,4 +192,28 @@ struct UpdateTemplateItemRequest: Encodable {
     let consumable: Bool?
     let worn: Bool?
     let notes: String?
+    var image: PackItemPhotoEdit = .keep
+
+    private enum CodingKeys: String, CodingKey {
+        case name, weight, weightUnit, quantity, category, consumable, worn, notes, image
+    }
+
+    // Hand-written so removing a photo sends an explicit `"image": null`, as
+    // `UpdatePackItemRequest` does.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(name, forKey: .name)
+        try container.encodeIfPresent(weight, forKey: .weight)
+        try container.encodeIfPresent(weightUnit, forKey: .weightUnit)
+        try container.encodeIfPresent(quantity, forKey: .quantity)
+        try container.encodeIfPresent(category, forKey: .category)
+        try container.encodeIfPresent(consumable, forKey: .consumable)
+        try container.encodeIfPresent(worn, forKey: .worn)
+        try container.encodeIfPresent(notes, forKey: .notes)
+        switch image {
+        case .keep: break
+        case .set(let value): try container.encode(value, forKey: .image)
+        case .remove: try container.encodeNil(forKey: .image)
+        }
+    }
 }

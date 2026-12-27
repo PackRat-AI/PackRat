@@ -55,32 +55,38 @@ final class PackTemplateService: Sendable {
     }
 
     func addItem(toTemplate templateId: String, name: String, weight: Double, weightUnit: String,
-                 quantity: Int, category: String?, consumable: Bool, worn: Bool, notes: String?) async throws -> PackTemplateItem {
+                 quantity: Int, category: String?, consumable: Bool, worn: Bool, notes: String?,
+                 image: String? = nil, catalogItemId: Int? = nil) async throws -> PackTemplateItem {
         try await addItem(
             toTemplate: templateId, id: UUID().uuidString.lowercased(), name: name,
             weight: weight, weightUnit: weightUnit, quantity: quantity,
-            category: category, consumable: consumable, worn: worn, notes: notes
+            category: category, consumable: consumable, worn: worn, notes: notes,
+            image: image, catalogItemId: catalogItemId
         )
     }
 
     /// Adds a template item under a caller-supplied id, for replaying a queued create.
     func addItem(toTemplate templateId: String, id: String, name: String, weight: Double,
                  weightUnit: String, quantity: Int, category: String?, consumable: Bool,
-                 worn: Bool, notes: String?) async throws -> PackTemplateItem {
+                 worn: Bool, notes: String?, image: String? = nil,
+                 catalogItemId: Int? = nil) async throws -> PackTemplateItem {
         let body = CreateTemplateItemRequest(
             id: id,
             name: name, weight: weight, weightUnit: weightUnit, quantity: quantity,
-            category: category, consumable: consumable, worn: worn, notes: notes
+            category: category, consumable: consumable, worn: worn, notes: notes,
+            image: image, catalogItemId: catalogItemId
         )
         let endpoint = Endpoint(.post, "/api/pack-templates/\(templateId)/items", body: body)
         return try await api.send(endpoint)
     }
 
     func updateItem(_ itemId: String, name: String, weight: Double, weightUnit: String,
-                    quantity: Int, category: String?, consumable: Bool, worn: Bool, notes: String?) async throws -> PackTemplateItem {
+                    quantity: Int, category: String?, consumable: Bool, worn: Bool, notes: String?,
+                    image: PackItemPhotoEdit = .keep) async throws -> PackTemplateItem {
         let body = UpdateTemplateItemRequest(
             name: name, weight: weight, weightUnit: weightUnit, quantity: quantity,
-            category: category, consumable: consumable, worn: worn, notes: notes
+            category: category, consumable: consumable, worn: worn, notes: notes,
+            image: image
         )
         let endpoint = Endpoint(.patch, "/api/pack-templates/items/\(itemId)", body: body)
         return try await api.send(endpoint)

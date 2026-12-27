@@ -101,6 +101,9 @@ struct Trip: Codable, Identifiable, Sendable {
     /// The trail the trip is for (trail-conditions/trails id), and its name.
     var trailId: String? = nil
     var trailName: String? = nil
+    /// What the trip is planned for, a `TripActivity` raw value. Kept as a
+    /// string so a value from a newer server doesn't fail the trip decode.
+    var activity: String? = nil
 }
 
 struct TripChecklistItem: Codable, Identifiable, Hashable, Sendable {

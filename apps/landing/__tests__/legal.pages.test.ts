@@ -43,7 +43,7 @@ describe('Terms of Service page (/terms-of-service)', () => {
 
   it('exports a Next.js metadata block with title/description/robots', () => {
     expect(source).toContain('export const metadata');
-    expect(source).toContain("title: 'Terms of Service | PackRat'");
+    expect(source).toContain("title: 'Terms of Service'");
     expect(source).toMatch(/description:\s*'[^']+'/);
     expect(source).toMatch(/robots:\s*\{[^}]*index:\s*true/);
   });

@@ -2,6 +2,7 @@ import { createDbClient } from '@packrat/api/db';
 import { mapCsvRowToItem } from '@packrat/api/utils/csv-utils';
 import type { Env } from '@packrat/api/utils/env-validation';
 import { isJsonlFile, mapJsonRowToItem } from '@packrat/api/utils/json-utils';
+import { captureApiException } from '@packrat/api/utils/sentry';
 import { etlJobs, type NewCatalogItem, type NewInvalidItemLog } from '@packrat/db/schema';
 import { toRecord } from '@packrat/guards';
 import { safeJsonParse } from '@packrat/utils';
@@ -318,10 +319,11 @@ export async function processCatalogETL({
         .set({ status: 'completed', completedAt: new Date() })
         .where(eq(etlJobs.id, jobId));
     } catch (completionErr) {
-      console.error(
-        `[ETL] Failed to mark job ${jobId} completed — will be reset by stuck-job sweep:`,
-        completionErr,
-      );
+      captureApiException({
+        error: completionErr,
+        operation: 'etl.markJobCompleted',
+        extra: { jobId },
+      });
     }
 
     console.log(`🔍 [TRACE] ✅ Done processing ${objectKey} - ${totalRows} rows processed`);

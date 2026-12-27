@@ -188,10 +188,9 @@ export class CatalogService {
       // are ordered non-deterministically by the planner, causing the same item
       // to appear on multiple pages and other items to be skipped entirely.
       if (field === 'category') {
+        const firstCategory = sql`CASE WHEN jsonb_typeof(${catalogItems.categories}) = 'array' THEN ${catalogItems.categories}->>0 END`;
         orderBy = [
-          order === 'desc'
-            ? desc(sql`jsonb_array_elements_text(${catalogItems.categories})[0]`)
-            : asc(sql`jsonb_array_elements_text(${catalogItems.categories})[0]`),
+          order === 'desc' ? desc(firstCategory) : asc(firstCategory),
           desc(catalogItems.id),
         ];
       } else if (field === 'usage') {
@@ -492,7 +491,7 @@ export class CatalogService {
         category: sql<string>`jsonb_array_elements_text(${catalogItems.categories})`,
       })
       .from(catalogItems)
-      .where(sql`${catalogItems.categories} IS NOT NULL`)
+      .where(sql`jsonb_typeof(${catalogItems.categories}) = 'array'`)
       .groupBy(sql`jsonb_array_elements_text(${catalogItems.categories})`)
       .orderBy(desc(sql`count(*)`))
       .limit(limit);
@@ -767,6 +766,7 @@ export class CatalogService {
         console.error(`Failed to queue batch ${i + 1}/${totalBatches}:`, error);
         throw new Error(
           `Failed to queue batch ${i + 1}: ${error instanceof Error ? error.message : 'Unknown error'}`,
+          { cause: error },
         );
       }
     }
@@ -844,6 +844,7 @@ export class CatalogService {
       console.error('Embeddings batch failed:', error);
       throw new Error(
         `Failed to generate embeddings: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        { cause: error },
       );
     }
   }

@@ -258,3 +258,10 @@ export const PublicPackSchema = z.object({
 export type PublicPackItem = z.infer<typeof PublicPackItemSchema>;
 export type PublicPackCategory = z.infer<typeof PublicPackCategorySchema>;
 export type PublicPack = z.infer<typeof PublicPackSchema>;
+
+/** A copied item photo: where it came from and the file name the copy uses. */
+export const CopiedPackItemPhotoRowSchema = z.object({
+  source_owner: z.string(),
+  source_image: z.string(),
+  new_image: z.string(),
+});

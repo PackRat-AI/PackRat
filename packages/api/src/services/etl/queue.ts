@@ -1,5 +1,6 @@
 import type { MessageBatch, Queue } from '@cloudflare/workers-types';
 import type { Env } from '@packrat/api/utils/env-validation';
+import { captureApiException } from '@packrat/api/utils/sentry';
 import { processCatalogETL } from './processCatalogEtl';
 import type { CatalogETLMessage } from './types';
 
@@ -55,7 +56,11 @@ export async function processQueueBatch({
         env,
       });
     } catch (error) {
-      console.error('Error processing queue message:', error);
+      captureApiException({
+        error,
+        operation: 'etl.processQueueMessage',
+        extra: { messageId: message.id, objectKey: message.body.data.objectKey },
+      });
     }
   }
 }

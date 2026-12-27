@@ -1,4 +1,3 @@
-export * from './useAddCatalogItem';
 export * from './useBulkAddCatalogItems';
 export * from './useCreatePack';
 export * from './useCreatePackFromPack';

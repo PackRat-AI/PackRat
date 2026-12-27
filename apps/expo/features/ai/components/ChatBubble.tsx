@@ -27,7 +27,8 @@ export function messageText(message: UIMessage): string {
 
 /**
  * One message, in the pattern Gemini uses on Android: the hiker's words in a tonal bubble on the
- * right, answers as full-width text with any lookup results as cards. Long-press for actions.
+ * right, answers as full-width text with any lookup results as cards. Long-press for actions; an
+ * answer's press highlight spans the full screen width.
  */
 export const ChatBubble = React.memo(function ChatBubble({
   item,
@@ -45,12 +46,12 @@ export const ChatBubble = React.memo(function ChatBubble({
     : undefined;
 
   return (
-    <View testID={testID} className={cn('mb-4 px-4', isAI ? 'items-stretch' : 'items-end pl-16')}>
+    <View testID={testID} className={cn(isAI ? 'mb-2 items-stretch' : 'mb-4 items-end px-4 pl-16')}>
       <Pressable
         onLongPress={handleLongPress}
         delayLongPress={350}
         android_ripple={handleLongPress ? { color: colors.grey5 } : undefined}
-        className={cn(isAI ? 'rounded-xl' : 'rounded-[20px] px-4 py-2.5')}
+        className={cn(isAI ? 'px-4 py-1' : 'rounded-[20px] px-4 py-2.5')}
         style={isAI ? undefined : { backgroundColor: colors.secondary }}
       >
         {item.parts.map((part, idx) => {

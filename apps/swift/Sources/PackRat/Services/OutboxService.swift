@@ -447,7 +447,8 @@ final class OutboxService {
                     log: payload.log,
                     excludedFromStats: payload.excludedFromStats ?? false,
                     trailId: payload.trailId,
-                    trailName: payload.trailName
+                    trailName: payload.trailName,
+                    activity: payload.activity
                 )
             case (.trip, .update):
                 let payload: TripMutationPayload = try decode(mutation.payload)
@@ -469,7 +470,8 @@ final class OutboxService {
                     excludedFromStats: payload.excludedFromStats ?? false,
                     weatherAlerts: payload.weatherAlerts ?? true,
                     trailId: payload.trailId,
-                    trailName: payload.trailName
+                    trailName: payload.trailName,
+                    activity: payload.carriesActivity == true ? .some(payload.activity) : .none
                 )
             case (.trip, .delete):
                 try await tripService.deleteTrip(mutation.entityId)

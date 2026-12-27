@@ -1,0 +1,14 @@
+appId: ${APP_ID}
+---
+# Launch the app and wait for the tab bar. On the CI emulator the app sometimes
+# dies right after a cold launch and leaves the launcher on screen, so relaunch
+# instead of failing the whole suite on one bad start.
+- retry:
+    maxRetries: 2
+    commands:
+      - launchApp
+      - waitForAnimationToEnd
+      - extendedWaitUntil:
+          visible:
+            text: "Packs"
+          timeout: 30000

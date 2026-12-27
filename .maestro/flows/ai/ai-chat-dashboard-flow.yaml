@@ -28,12 +28,12 @@ appId: ${APP_ID}
             - launchApp
 - extendedWaitUntil:
     visible:
-      text: "Dashboard"
+      text: "Home"
     timeout: 15000
 
-# Navigate to Dashboard
+# Navigate to the Home tab
 - tapOn:
-    text: "Dashboard"
+    text: "Home"
 - waitForAnimationToEnd
 
 # Scroll to find the PackRat AI tile — verifies it renders

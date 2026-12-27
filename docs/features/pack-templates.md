@@ -45,6 +45,13 @@ Official templates are read-only. The user's own templates can be edited
 there: rename, change the description and category, add, edit and remove
 items.
 
+**Add** offers the same ways in as a pack: **From Gear Inventory**, **From
+Catalog**, **New Item** and **Scan Items from Photo**. From Gear Inventory
+opens the same picker a pack uses, without the "added" marks: a template
+lists gear rather than linking to it, so each pick is copied in with quantity
+one under its inventory category, keeping its photo and catalog link. A toast
+confirms how many items were added.
+
 ## Applying a template
 
 **Apply to Pack** opens a sheet with **New Pack** first and the user's

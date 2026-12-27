@@ -36,6 +36,7 @@ const createPackTemplateItem = async (item: PackTemplateItem): Promise<PackTempl
     category: item.category,
     image: item.image ?? null,
     notes: item.notes,
+    catalogItemId: item.catalogItemId ?? null,
   });
   if (error) throw new Error(`Failed to create pack template item: ${error.value}`);
   // safe-cast: Zod parse validates the shape; PackTemplateItem extends the Zod-inferred type

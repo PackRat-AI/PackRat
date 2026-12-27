@@ -45,6 +45,9 @@ export const apiClient = createApiClient({
     // pending changes and retries locally, and nothing hammers the API with doomed requests.
     getAccessToken: () => {
       if (sessionExpired.peek()) throw new SessionExpiredError();
+      // On web, auth lives in the HttpOnly session cookie; returning null lets
+      // @packrat/api-client send credentials: 'include' instead of an unsigned Bearer token.
+      if (Platform.OS === 'web') return null;
       return getSessionToken();
     },
     // Better Auth has no separate refresh-token endpoint; the 60-day sliding session

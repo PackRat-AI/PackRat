@@ -8,10 +8,10 @@ appId: ${APP_ID}
 - runFlow:
     when:
       visible:
-        text: "create-trip-empty-button"
+        id: "create-trip-empty-button"
     commands:
       - tapOn:
-          text: "create-trip-empty-button"
+          id: "create-trip-empty-button"
 - runFlow:
     when:
       visible:

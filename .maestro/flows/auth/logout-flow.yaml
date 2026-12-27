@@ -6,7 +6,7 @@ appId: ${APP_ID}
 - runFlow:
     when:
       visible:
-        text: "Changes still saving"
+        text: ".*still saving"
     commands:
       - tapOn:
           text: "SIGN OUT ANYWAY|Sign out anyway"
@@ -68,7 +68,7 @@ appId: ${APP_ID}
 - runFlow:
     when:
       visible:
-        text: "Changes still saving"
+        text: ".*still saving"
     commands:
       - tapOn:
           text: "SIGN OUT ANYWAY|Sign out anyway"
@@ -113,7 +113,9 @@ appId: ${APP_ID}
           text: "Close"
       - waitForAnimationToEnd
 
-# Assert we are back on the auth screen.
+# Signing out lands on a fresh auth state, so the intro carousel can show again.
+# Skip it, then assert we are back on the auth screen.
+- runFlow: ../helpers/dismiss-intro.yaml
 - extendedWaitUntil:
     visible:
       id: "sign-in-email-button"

@@ -136,9 +136,24 @@ final class PackItemsScanViewModel {
 }
 
 struct PackItemsScanSheet: View {
-    let packId: String
-    let packsViewModel: PacksViewModel
+    /// Adds the chosen detections wherever the sheet was opened from (a pack or a template).
+    let addDetections: ([DetectedItemWithMatches]) async -> (added: Int, failed: Int)
     var onAdded: ((_ added: Int, _ failed: Int) -> Void)?
+
+    init(
+        addDetections: @escaping ([DetectedItemWithMatches]) async -> (added: Int, failed: Int),
+        onAdded: ((_ added: Int, _ failed: Int) -> Void)? = nil
+    ) {
+        self.addDetections = addDetections
+        self.onAdded = onAdded
+    }
+
+    init(packId: String, packsViewModel: PacksViewModel, onAdded: ((_ added: Int, _ failed: Int) -> Void)? = nil) {
+        self.init(
+            addDetections: { await packsViewModel.addDetectedItems($0, to: packId) },
+            onAdded: onAdded
+        )
+    }
 
     @Environment(\.dismiss) private var dismiss
     @Environment(AuthManager.self) private var authManager
@@ -146,6 +161,8 @@ struct PackItemsScanSheet: View {
     @State private var viewModel = PackItemsScanViewModel()
     @State private var photoItem: PhotosPickerItem?
     @State private var showingFileImporter = false
+    /// A failed add. Shown over the review so the detections and picks stay for a retry.
+    @State private var addError: String?
 
     var body: some View {
         NavigationStack {
@@ -164,6 +181,15 @@ struct PackItemsScanSheet: View {
                             addButton
                         }
                     }
+                }
+                .alert(
+                    "Couldn't Add Items",
+                    isPresented: Binding(get: { addError != nil }, set: { if !$0 { addError = nil } }),
+                    presenting: addError
+                ) { _ in
+                    Button("OK", role: .cancel) {}
+                } message: { message in
+                    Text(message)
                 }
                 .onChange(of: photoItem) { _, item in
                     guard let item else { return }
@@ -401,11 +427,11 @@ struct PackItemsScanSheet: View {
         let selections = viewModel.resolvedSelection()
         guard !selections.isEmpty else { return }
         viewModel.isAdding = true
-        let result = await packsViewModel.addDetectedItems(selections, to: packId)
+        let result = await addDetections(selections)
         viewModel.isAdding = false
 
         if result.failed > 0 && result.added == 0 {
-            viewModel.phase = .failed("Couldn't add those items. Check your connection and try again.")
+            addError = "Those items couldn't be added. Check your connection and try again."
             return
         }
         onAdded?(result.added, result.failed)

@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+---
+# Helper: Dismiss an Android "<app> isn't responding" dialog if one is showing.
+#
+# The CI emulator is slow enough that both the Pixel Launcher and the app itself
+# can trip an ANR dialog at any point during startup and login. It covers the
+# screen, so every selector behind it fails. Tapping "Wait" lets the process
+# carry on; it does not kill the app.
+- runFlow:
+    when:
+      platform: Android
+      visible:
+        text: ".*isn't responding"
+    commands:
+      - tapOn:
+          text: "Wait"
+      - waitForAnimationToEnd

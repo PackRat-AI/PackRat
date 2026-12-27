@@ -16,38 +16,27 @@ final class SeasonSuggestionsTests: AppUITestCase {
         )
     }
 
-    func testSeasonSuggestionsHasLocationField() {
+    func testDestinationSearchLeadsWithCurrentLocation() {
         goToHomeAction("Season Suggestions")
 
+        let currentLocation = app.buttons["season_suggestions_current_location"]
         XCTAssertTrue(
-            app.textFields["e.g. Yosemite, Pacific Crest Trail…"].waitForExistence(timeout: 5)
-            || app.staticTexts["Destination"].waitForExistence(timeout: 3)
+            currentLocation.waitForExistence(timeout: 5)
             || app.staticTexts["Sign In for Season Suggestions"].waitForExistence(timeout: 3),
-            "Location prompt must appear"
+            "The destination search must offer Current Location"
         )
-    }
-
-    func testGetSuggestionsButtonDisabledWithEmptyLocation() {
-        goToHomeAction("Season Suggestions")
-
-        let getButton = app.buttons["Get Suggestions"]
-        if getButton.waitForExistence(timeout: 5) {
-            XCTAssertFalse(getButton.isEnabled, "Get Suggestions must be disabled until location is entered")
+        if currentLocation.exists {
+            XCTAssertTrue(app.searchFields["Where are you going?"].exists, "The destination search field must be visible")
         }
     }
 
     func testGetSuggestionsReturnsDeterministicResults() {
         goToHomeAction("Season Suggestions")
 
-        let locationField = app.textFields["season_suggestions_location"]
-        waitFor(locationField, timeout: 5, message: "Season Suggestions location field must be visible")
-        locationField.tap()
-        locationField.typeText("Yosemite")
-
-        let getButton = app.buttons["season_suggestions_submit"]
-        waitFor(getButton, timeout: 5)
-        XCTAssertTrue(getButton.isEnabled, "Get Suggestions must enable when location is entered")
-        getButton.tap()
+        let searchField = app.searchFields.firstMatch
+        waitFor(searchField, timeout: 5, message: "Season Suggestions destination search must be visible")
+        searchField.tap()
+        searchField.typeText("Yosemite" + XCUIKeyboardKey.return.rawValue)
 
         XCTAssertTrue(
             app.descendants(matching: .any)["season_suggestions_results"].waitForExistence(timeout: 20)
@@ -59,11 +48,10 @@ final class SeasonSuggestionsTests: AppUITestCase {
     func testSuggestionOpensDetailWithCreatePack() {
         goToHomeAction("Season Suggestions")
 
-        let locationField = app.textFields["season_suggestions_location"]
-        waitFor(locationField, timeout: 5, message: "Season Suggestions location field must be visible")
-        locationField.tap()
-        locationField.typeText("Yosemite")
-        app.buttons["season_suggestions_submit"].tap()
+        let searchField = app.searchFields.firstMatch
+        waitFor(searchField, timeout: 5, message: "Season Suggestions destination search must be visible")
+        searchField.tap()
+        searchField.typeText("Yosemite" + XCUIKeyboardKey.return.rawValue)
 
         let row = app.buttons["season_suggestion_row"].firstMatch
         waitFor(row, timeout: 20, message: "A suggestion row must appear")

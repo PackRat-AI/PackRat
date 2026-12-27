@@ -2,12 +2,7 @@ appId: ${APP_ID}
 ---
 # Add Item via In-Pack Catalog Flow: Tests BUG-7 — in-pack catalog add doesn't persist
 # Different from add-item-catalog-flow.yaml which uses the main Catalog tab
-- launchApp
-- waitForAnimationToEnd
-- extendedWaitUntil:
-    visible:
-      text: "Packs"
-    timeout: 30000
+- runFlow: ../helpers/launch-to-packs.yaml
 
 # Navigate to Packs tab
 - tapOn:

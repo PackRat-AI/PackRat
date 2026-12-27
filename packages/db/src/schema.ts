@@ -945,6 +945,21 @@ export const trips = pgTable('trips', {
   // without a trail-database round trip.
   trailId: text('trail_id'),
   trailName: text('trail_name'),
+  // What the trip is for (hiking, paddling, …), from the trip activities the log also uses.
+  // Planned up front, so gap analysis and suggestions can use it before the trip happens.
+  activity: text('activity', {
+    enum: [
+      'hiking',
+      'backpacking',
+      'camping',
+      'climbing',
+      'mountaineering',
+      'paddling',
+      'skiing',
+      'biking',
+      'other',
+    ],
+  }),
   // Lifecycle: a trip is planned until the user starts it, and complete once
   // they mark themselves safe (or finish it without a safety check-in).
   status: text('status', { enum: ['planned', 'in_progress', 'complete'] })

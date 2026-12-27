@@ -2,12 +2,7 @@ appId: ${APP_ID}
 ---
 # Shared Packs screen: the scope switch, then a list, an empty state or the early-access state.
 # Shared packs sit behind the enableSharedPacks flag, so the flow does nothing when it is off.
-- launchApp
-- waitForAnimationToEnd
-- extendedWaitUntil:
-    visible:
-      text: "Packs"
-    timeout: 30000
+- runFlow: ../helpers/launch-to-packs.yaml
 - openLink: "packrat://shared-packs"
 - waitForAnimationToEnd
 - runFlow:

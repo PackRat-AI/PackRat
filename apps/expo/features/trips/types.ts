@@ -1,4 +1,5 @@
 import type {
+  TripActivity,
   TripChecklistItem,
   TripStatus as TripLifecycle,
   TripLog,
@@ -28,6 +29,8 @@ export interface Trip {
   /** The trail the trip is on, from PackRat's trails. Its conditions show on the trip. */
   trailId?: string | null;
   trailName?: string | null;
+  /** What the trip is for, e.g. hiking or paddling. */
+  activity?: TripActivity | null;
   log?: TripLog | null;
   /** The trip's Before-you-go list: permits, passes and bookings. */
   checklist?: TripChecklistItem[] | null;

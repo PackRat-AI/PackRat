@@ -112,7 +112,8 @@ export function useAuthInit() {
       // Wait for SQLite persist to hydrate userStore before reading cached user
       await when(userSyncState.isPersistLoaded);
 
-      const cachedUser = userStore.get();
+      const rawCachedUser = userStore.get();
+      const cachedUser = rawCachedUser?.id ? rawCachedUser : null;
       const hasSkippedLogin = await AsyncStorage.getItem('skipped_login');
 
       if (cachedUser || hasSkippedLogin === 'true') {
@@ -166,6 +167,7 @@ export function useAuthInit() {
         if (!error && session?.user) {
           // safe-cast: widening Better Auth User to Record<string, unknown> for runtime additional-field access
           applySessionUser(session.user as Record<string, unknown>);
+          markSessionRestored();
           setIsLoading(false);
           return;
         }
