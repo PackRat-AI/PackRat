@@ -1253,7 +1253,13 @@ Limit to maximum 6 recommendations, prioritizing the most important gaps. Only s
       }
 
       const packId = item.packId;
-      await db.tag('packs.deleteItem').delete(packItems).where(eq(packItems.id, itemId));
+      // Soft delete: members' item lists include deleted rows so their copies
+      // sync the removal, and the owner can still restore the item.
+      await db
+        .tag('packs.deleteItem')
+        .update(packItems)
+        .set({ deleted: true, updatedAt: new Date() })
+        .where(eq(packItems.id, itemId));
       await recordPackChange({ packId, userId: user.userId });
 
       return { success: true, itemId };
