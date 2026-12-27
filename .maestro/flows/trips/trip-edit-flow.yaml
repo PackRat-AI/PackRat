@@ -16,10 +16,14 @@ appId: ${APP_ID}
 - waitForAnimationToEnd
 
 # Tap into the trip created earlier in this run. It sorts to the top.
-- extendedWaitUntil:
-    visible:
+# Leftover in-progress trips on the shared account can sort above it, so scroll in short
+# steps; scrollUntilVisible checks before each step and stops as soon as the row shows.
+- scrollUntilVisible:
+    element:
       id: "trips:list-item-${TRIP_NAME}"
-    timeout: 20000
+    direction: DOWN
+    speed: 40
+    timeout: 30000
 - tapOn:
     id: "trips:list-item-${TRIP_NAME}"
 - waitForAnimationToEnd
