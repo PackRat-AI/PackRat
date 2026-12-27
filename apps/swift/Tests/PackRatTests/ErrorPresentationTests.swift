@@ -131,3 +131,31 @@ struct FriendlyErrorPresentationTests {
         #expect(presentation.inlineDescription(forRawMessage: raw) == presentation.description)
     }
 }
+
+// MARK: - Email verification codes
+
+@Suite("AuthErrorCode")
+struct AuthErrorCodeTests {
+    @Test("recognises Better Auth's email verification codes", arguments: [
+        ("EMAIL_NOT_VERIFIED", AuthErrorCode.emailNotVerified),
+        ("INVALID_OTP", .invalidCode),
+        ("OTP_EXPIRED", .codeExpired),
+        ("TOO_MANY_ATTEMPTS", .tooManyAttempts),
+    ])
+    func recognisesCodes(raw: String, expected: AuthErrorCode) {
+        #expect(AuthErrorCode(rawValue: raw) == expected)
+    }
+
+    @Test("leaves other codes to the server's message")
+    func ignoresOtherCodes() {
+        #expect(AuthErrorCode(rawValue: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") == nil)
+    }
+
+    @Test("shows plain copy for a rejected code")
+    func rejectedCodeCopy() {
+        #expect(
+            PackRatError.auth(.invalidCode).errorDescription
+                == "That code didn't match. Check the email and try again."
+        )
+    }
+}
