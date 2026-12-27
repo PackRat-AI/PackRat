@@ -138,7 +138,7 @@
     "invalidConfirmationText": "Invalid confirmation text.",
     "firstName": "First Name",
     "lastName": "Last Name",
-    "verifyYourEmail": "Verify Your Email",
+    "verifyYourEmail": "Check your email",
     "weSentCodeTo": "We sent the code to",
     "verificationCodeResent": "Verification code has been resent",
     "failedToResendCode": "Failed to resend code",
@@ -176,7 +176,8 @@
     "addToAccount": "Add to account",
     "signOutConfirmTitle": "Sign out?",
     "signOutConfirmMessage": "You can sign back in anytime to pick up where you left off.",
-    "signOutConfirm": "Sign Out"
+    "signOutConfirm": "Sign Out",
+    "wrongEmail": "Wrong email?"
   },
   "profile": {
     "changePhoto": "Change profile photo",

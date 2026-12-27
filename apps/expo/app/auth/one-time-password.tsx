@@ -9,6 +9,7 @@ import { useAuthActions } from 'expo-app/features/auth/hooks/useAuthActions';
 import { useColorScheme } from 'expo-app/lib/hooks/useColorScheme';
 import { useKeyboardHideBlur } from 'expo-app/lib/hooks/useKeyboardHideBlur';
 import { useTranslation } from 'expo-app/lib/hooks/useTranslation';
+import { testIds } from 'expo-app/lib/testIds';
 import { asNonNullableRef } from 'expo-app/lib/utils/asNonNullableRef';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
@@ -28,7 +29,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const LOGO_SOURCE = require('expo-app/assets/packrat-app-icon-gradient.png');
 
-const COUNTDOWN_SECONDS_TO_RESEND_CODE = 60;
+const COUNTDOWN_SECONDS_TO_RESEND_CODE = 30;
 const NUM_OF_CODE_CHARACTERS = 6;
 const SCREEN_OPTIONS = {
   headerBackTitle: 'Back',
@@ -110,6 +111,14 @@ export default function OneTimePasswordScreen() {
     }
   }
 
+  // Entering the sixth digit submits a verification code; no button tap needed.
+  const enteredCode = codeValues.join('');
+  React.useEffect(() => {
+    if (mode === 'verification' && enteredCode.length === NUM_OF_CODE_CHARACTERS && !isLoading) {
+      void onSubmit();
+    }
+  }, [enteredCode]);
+
   // Handles both email verification for new accounts and password reset modes
   async function onSubmit() {
     const errorIndexes = codeValues
@@ -139,9 +148,10 @@ export default function OneTimePasswordScreen() {
           params: { email, code },
         });
       } else {
-        await verifyEmail({ _email: email, token: code }); // Navigation is handled in the function
+        await verifyEmail({ email, code }); // Navigation is handled in the function
       }
     } catch (error) {
+      setCodeValues(Array(NUM_OF_CODE_CHARACTERS).fill(''));
       showAlert({
         title: t('common.error'),
         message: error instanceof Error ? error.message : t('auth.invalidVerificationCode'),
@@ -232,6 +242,16 @@ export default function OneTimePasswordScreen() {
             <Text>{t('auth.continue')}</Text>
           )}
         </Button>
+        {mode === 'verification' ? (
+          <Button
+            variant="text"
+            onPress={() => router.back()}
+            disabled={isLoading}
+            testID={testIds.verifyEmail.wrongEmailBtn}
+          >
+            <Text>{t('auth.wrongEmail')}</Text>
+          </Button>
+        ) : null}
       </KeyboardAwareScrollView>
       <AlertAnchor ref={alertRef} />
     </>

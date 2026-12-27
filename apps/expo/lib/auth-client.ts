@@ -1,6 +1,7 @@
 import { expoClient } from '@better-auth/expo/client';
 import { asString, fromZod } from '@packrat/guards';
 import { safeJsonParse } from '@packrat/utils';
+import { emailOTPClient } from 'better-auth/client/plugins';
 import { createAuthClient } from 'better-auth/react';
 import { getApiBaseUrl } from 'expo-app/lib/api/getBaseUrl';
 import * as SecureStore from 'expo-app/lib/secureStore';
@@ -60,6 +61,8 @@ export const authClient = createAuthClient({
         getItemAsync: SecureStore.getItemAsync,
       },
     }),
+    // Six-digit codes that verify an email sign-up.
+    emailOTPClient(),
   ],
 });
 
