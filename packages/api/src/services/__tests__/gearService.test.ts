@@ -12,6 +12,7 @@ import {
   getGear,
   importGearFromPacks,
   listGear,
+  ownsGear,
   type PackItemForGearImport,
   packItemMirrorFields,
   planGearImport,
@@ -187,14 +188,21 @@ describe('packItemMirrorFields', () => {
 });
 
 describe('importGearFromPacks', () => {
-  it('does nothing when every pack item is already linked', async () => {
-    fake.current?.queue([]);
+  it('takes the per-user lock, then does nothing when every pack item is already linked', async () => {
+    fake.current?.queue(undefined, []);
     await expect(importGearFromPacks('u1')).resolves.toEqual({ created: 0, linked: 0 });
-    expect(fake.current?.tags()).toEqual(['gear.import.unlinked']);
+    expect(fake.current?.calls.map((c) => c.method)).toEqual([
+      'execute',
+      'select',
+      'from',
+      'innerJoin',
+      'where',
+    ]);
   });
 
   it('creates missing gear and links pack items in one update per gear item', async () => {
     fake.current?.queue(
+      undefined, // advisory lock
       [
         packItem({ id: 'p1', catalogItemId: 7 }),
         packItem({ id: 'p2', catalogItemId: 7 }),
@@ -205,12 +213,10 @@ describe('importGearFromPacks', () => {
 
     await expect(importGearFromPacks('u1')).resolves.toEqual({ created: 1, linked: 3 });
 
-    const inserted = fake.current?.argsOf('gear.import.create', 'values')?.[0];
+    const inserted = fake.current?.argsOf('tx', 'values')?.[0];
     expect(inserted).toHaveLength(1);
     expect(inserted).toEqual([expect.objectContaining({ userId: 'u1', catalogItemId: 7 })]);
-    const linkSets = fake.current?.calls.filter(
-      (c) => c.tag === 'gear.import.link' && c.method === 'set',
-    );
+    const linkSets = fake.current?.calls.filter((c) => c.tag === 'tx' && c.method === 'set');
     expect(linkSets?.map((c) => c.args[0])).toEqual([
       { gearItemId: expect.any(String) },
       { gearItemId: 'g-stove' },
@@ -219,11 +225,12 @@ describe('importGearFromPacks', () => {
 
   it('skips the insert when everything matches existing gear', async () => {
     fake.current?.queue(
+      undefined, // advisory lock
       [packItem({ id: 'p1' })],
       [{ id: 'g1', name: 'Tent', catalogItemId: null }],
     );
     await expect(importGearFromPacks('u1')).resolves.toEqual({ created: 0, linked: 1 });
-    expect(fake.current?.tags()).not.toContain('gear.import.create');
+    expect(fake.current?.calls.some((c) => c.method === 'insert')).toBe(false);
   });
 });
 
@@ -231,6 +238,7 @@ describe('listGear', () => {
   it('fills the inventory from packs the first time, then lists gear with its packs', async () => {
     fake.current?.queue(
       [], // no gear row has ever existed
+      undefined, // import: advisory lock
       [], // import: nothing unlinked
       [gearRow({ id: 'g1' }), gearRow({ id: 'g2' })],
       [
@@ -243,7 +251,7 @@ describe('listGear', () => {
 
     const items = await listGear('u1');
 
-    expect(fake.current?.tags()).toContain('gear.import.unlinked');
+    expect(fake.current?.tags()).toContain('tx');
     expect(items.map((i) => [i.id, i.packIds])).toEqual([
       ['g1', ['pa', 'pb']],
       ['g2', []],
@@ -320,7 +328,16 @@ describe('updateGear', () => {
   });
 
   it('updates the gear and mirrors weight onto every pack item carrying it', async () => {
-    fake.current?.queue([gearRow()], [], undefined, undefined, [gearRow({ weight: 900 })], []);
+    fake.current?.queue(
+      [gearRow()],
+      [],
+      undefined, // gear update
+      [{ packId: 'pa' }], // own packs carrying it
+      undefined, // mirror update
+      undefined, // recordPackChange
+      [gearRow({ weight: 900 })],
+      [],
+    );
     const item = await updateGear({ userId: 'u1', id: 'g1', body: { weight: 900, notes: 'n' } });
 
     expect(item?.weight).toBe(900);
@@ -329,11 +346,26 @@ describe('updateGear', () => {
       notes: 'n',
     });
     expect(fake.current?.argsOf('gear.update.mirror', 'set')?.[0]).toMatchObject({ weight: 900 });
+    expect(fake.current?.argsOf('packs.recordChange', 'set')?.[0]).toMatchObject({
+      lastChangedByUserId: 'u1',
+    });
   });
 
   it('skips the pack mirror when no mirrored field changed', async () => {
     fake.current?.queue([gearRow()], [], undefined, [gearRow({ status: 'retired' })], []);
     await updateGear({ userId: 'u1', id: 'g1', body: { status: 'retired' } });
     expect(fake.current?.tags()).not.toContain('gear.update.mirror');
+  });
+});
+
+describe('ownsGear', () => {
+  it('is true for the caller’s gear', async () => {
+    fake.current?.queue([{ id: 'g1' }]);
+    await expect(ownsGear({ userId: 'u1', gearItemId: 'g1' })).resolves.toBe(true);
+  });
+
+  it('is false for gear that is missing or someone else’s', async () => {
+    fake.current?.queue([]);
+    await expect(ownsGear({ userId: 'u1', gearItemId: 'g-other' })).resolves.toBe(false);
   });
 });

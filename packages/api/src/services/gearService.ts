@@ -1,8 +1,9 @@
 import { createDb } from '@packrat/api/db';
+import { recordPackChange } from '@packrat/api/services/sharedPacks/access';
 import type { WeightUnit } from '@packrat/constants';
 import { type GearItem, gearItems, type NewGearItem, packItems, packs } from '@packrat/db/schema';
 import type { CreateGearItemBody, UpdateGearItemBody } from '@packrat/schemas/gear';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { createRegExp, global as globalFlag, oneOrMore, whitespace } from 'magic-regexp';
 
 const WHITESPACE_RUN = createRegExp(oneOrMore(whitespace), [globalFlag]);
@@ -128,7 +129,8 @@ export function gearUpdateFields(body: UpdateGearItemBody): Partial<NewGearItem>
   return update;
 }
 
-/** Pack ids per gear item, counting only live pack items in live packs. */
+/** Pack ids per gear item, counting only live pack items in live packs the user
+ * owns. Packs shared with the user belong to their owner's inventory. */
 async function packIdsByGear(userId: string): Promise<Map<string, string[]>> {
   const db = createDb();
   const rows = await db
@@ -136,9 +138,7 @@ async function packIdsByGear(userId: string): Promise<Map<string, string[]>> {
     .select({ gearItemId: packItems.gearItemId, packId: packItems.packId })
     .from(packItems)
     .innerJoin(packs, eq(packs.id, packItems.packId))
-    .where(
-      and(eq(packItems.userId, userId), eq(packItems.deleted, false), eq(packs.deleted, false)),
-    );
+    .where(and(eq(packs.userId, userId), eq(packItems.deleted, false), eq(packs.deleted, false)));
   const map = new Map<string, string[]>();
   for (const row of rows) {
     if (!row.gearItemId) continue;
@@ -149,63 +149,89 @@ async function packIdsByGear(userId: string): Promise<Map<string, string[]>> {
   return map;
 }
 
-/** Links every unlinked pack item to owned gear, creating gear as needed. */
+/**
+ * Links every unlinked pack item in the user's own packs to owned gear,
+ * creating gear as needed. Runs in one transaction under a per-user advisory
+ * lock, so two overlapping first opens cannot both import the same pack items:
+ * the second waits, then finds them already linked.
+ */
 export async function importGearFromPacks(
   userId: string,
 ): Promise<{ created: number; linked: number }> {
   const db = createDb();
-  const unlinked = await db
-    .tag('gear.import.unlinked')
-    .select({
-      id: packItems.id,
-      name: packItems.name,
-      category: packItems.category,
-      weight: packItems.weight,
-      weightUnit: packItems.weightUnit,
-      quantity: packItems.quantity,
-      image: packItems.image,
-      catalogItemId: packItems.catalogItemId,
-    })
-    .from(packItems)
-    .innerJoin(packs, eq(packs.id, packItems.packId))
-    .where(
-      and(
-        eq(packItems.userId, userId),
-        eq(packItems.deleted, false),
-        eq(packs.deleted, false),
-        isNull(packItems.gearItemId),
-      ),
-    );
-  if (unlinked.length === 0) return { created: 0, linked: 0 };
+  // Queries inside the transaction are untagged; `.tag()` lives on the outer client.
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`gear-import:${userId}`}))`);
 
-  const existingGear = await db
-    .tag('gear.import.existing')
-    .select({ id: gearItems.id, name: gearItems.name, catalogItemId: gearItems.catalogItemId })
-    .from(gearItems)
-    .where(and(eq(gearItems.userId, userId), eq(gearItems.deleted, false)));
+    const unlinked = await tx
+      .select({
+        id: packItems.id,
+        name: packItems.name,
+        category: packItems.category,
+        weight: packItems.weight,
+        weightUnit: packItems.weightUnit,
+        quantity: packItems.quantity,
+        image: packItems.image,
+        catalogItemId: packItems.catalogItemId,
+      })
+      .from(packItems)
+      .innerJoin(packs, eq(packs.id, packItems.packId))
+      .where(
+        and(
+          eq(packs.userId, userId),
+          eq(packItems.deleted, false),
+          eq(packs.deleted, false),
+          isNull(packItems.gearItemId),
+        ),
+      );
+    if (unlinked.length === 0) return { created: 0, linked: 0 };
 
-  const plan = planGearImport({
-    userId,
-    packItems: unlinked,
-    existingGear,
-    newId: () => crypto.randomUUID(),
+    const existingGear = await tx
+      .select({ id: gearItems.id, name: gearItems.name, catalogItemId: gearItems.catalogItemId })
+      .from(gearItems)
+      .where(and(eq(gearItems.userId, userId), eq(gearItems.deleted, false)));
+
+    const plan = planGearImport({
+      userId,
+      packItems: unlinked,
+      existingGear,
+      newId: () => crypto.randomUUID(),
+    });
+
+    if (plan.creates.length > 0) {
+      await tx.insert(gearItems).values(plan.creates);
+    }
+    const idsByGear = new Map<string, string[]>();
+    for (const link of plan.links) {
+      idsByGear.set(link.gearItemId, [...(idsByGear.get(link.gearItemId) ?? []), link.packItemId]);
+    }
+    for (const [gearItemId, packItemIds] of idsByGear) {
+      await tx
+        .update(packItems)
+        .set({ gearItemId })
+        .where(and(inArray(packItems.id, packItemIds), isNull(packItems.gearItemId)));
+    }
+    return { created: plan.creates.length, linked: plan.links.length };
   });
+}
 
-  if (plan.creates.length > 0) {
-    await db.tag('gear.import.create').insert(gearItems).values(plan.creates);
-  }
-  const idsByGear = new Map<string, string[]>();
-  for (const link of plan.links) {
-    idsByGear.set(link.gearItemId, [...(idsByGear.get(link.gearItemId) ?? []), link.packItemId]);
-  }
-  for (const [gearItemId, packItemIds] of idsByGear) {
-    await db
-      .tag('gear.import.link')
-      .update(packItems)
-      .set({ gearItemId })
-      .where(and(eq(packItems.userId, userId), inArray(packItems.id, packItemIds)));
-  }
-  return { created: plan.creates.length, linked: plan.links.length };
+/** Whether a gear item exists and belongs to the user. Guards every write that
+ * links a pack item or purchase to a client-supplied gear id. */
+export async function ownsGear({
+  userId,
+  gearItemId,
+}: {
+  userId: string;
+  gearItemId: string;
+}): Promise<boolean> {
+  const db = createDb();
+  const [row] = await db
+    .tag('gear.owns')
+    .select({ id: gearItems.id })
+    .from(gearItems)
+    .where(and(eq(gearItems.id, gearItemId), eq(gearItems.userId, userId)))
+    .limit(1);
+  return row !== undefined;
 }
 
 /**
@@ -313,11 +339,28 @@ export async function updateGear({
 
   const mirror = packItemMirrorFields(body);
   if (Object.keys(mirror).length > 0) {
+    // Only the user's own packs mirror their gear. A pack shared with them is
+    // its owner's, so editing their gear never rewrites someone else's pack.
+    const carrying = and(
+      eq(packItems.gearItemId, id),
+      inArray(
+        packItems.packId,
+        db.select({ id: packs.id }).from(packs).where(eq(packs.userId, userId)),
+      ),
+    );
+    const touched = await db
+      .tag('gear.update.mirrorPacks')
+      .selectDistinct({ packId: packItems.packId })
+      .from(packItems)
+      .where(carrying);
     await db
       .tag('gear.update.mirror')
       .update(packItems)
       .set({ ...mirror, updatedAt: new Date() })
-      .where(and(eq(packItems.userId, userId), eq(packItems.gearItemId, id)));
+      .where(carrying);
+    for (const { packId } of touched) {
+      await recordPackChange({ packId, userId });
+    }
   }
   return getGear({ userId, id });
 }

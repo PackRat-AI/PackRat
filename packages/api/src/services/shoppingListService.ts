@@ -1,4 +1,5 @@
 import { createDb } from '@packrat/api/db';
+import { ownsGear } from '@packrat/api/services/gearService';
 import {
   gearItems,
   type NewGearItem,
@@ -171,13 +172,21 @@ export async function updateShoppingItem({
 
   if (transition === 'purchase' && body.purchasedAt) {
     const purchasedAt = new Date(body.purchasedAt);
-    const gearItemId = body.gearItemId ?? crypto.randomUUID();
     const merged = { ...existing, ...update };
-    await db
-      .tag('shopping.purchase.gear')
-      .insert(gearItems)
-      .values(gearFromPurchase({ item: merged, userId, gearItemId, purchasedAt }))
-      .onConflictDoNothing({ target: gearItems.id });
+    const insertGear = (gearItemId: string) =>
+      db
+        .tag('shopping.purchase.gear')
+        .insert(gearItems)
+        .values(gearFromPurchase({ item: merged, userId, gearItemId, purchasedAt }))
+        .onConflictDoNothing({ target: gearItems.id });
+    let gearItemId = body.gearItemId ?? crypto.randomUUID();
+    await insertGear(gearItemId);
+    // The client's id makes an offline replay create the gear once. If that id
+    // is already someone else's gear, mint a fresh one rather than link to it.
+    if (!(await ownsGear({ userId, gearItemId }))) {
+      gearItemId = crypto.randomUUID();
+      await insertGear(gearItemId);
+    }
     if (merged.packItemId) {
       await db
         .tag('shopping.purchase.link')

@@ -17,6 +17,13 @@ export function createFakeChainDb() {
         const value = results.length > 0 ? results.shift() : [];
         return (resolve: (v: unknown) => void) => resolve(value);
       }
+      if (prop === 'transaction') {
+        // Queries inside a transaction run on the same fake, tagged 'tx'.
+        return (fn: (tx: unknown) => unknown) => {
+          currentTag = 'tx';
+          return fn(proxy);
+        };
+      }
       if (prop === 'tag') {
         return (label: string) => {
           currentTag = label;

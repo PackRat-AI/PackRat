@@ -1087,21 +1087,19 @@ export async function stopSharing({
   const db = createDb();
   const now = new Date();
 
-  const removed = await db
-    .tag('sharedPacks.stopSharing.removeMembers')
-    .delete(packMembers)
-    .where(eq(packMembers.packId, packId))
-    .returning();
-  await db
-    .tag('sharedPacks.stopSharing.cancelInvites')
-    .update(packInvites)
-    .set({ status: 'cancelled', respondedAt: now })
-    .where(and(eq(packInvites.packId, packId), eq(packInvites.status, 'pending')));
-  await db
-    .tag('sharedPacks.stopSharing.disableLink')
-    .update(packSharing)
-    .set({ inviteToken: null, updatedAt: now })
-    .where(eq(packSharing.packId, packId));
+  // One transaction, link first: a failure part way rolls everything back, so
+  // the link and pending invites can never outlive the members they let in.
+  const removed = await db.transaction(async (tx) => {
+    await tx
+      .update(packSharing)
+      .set({ inviteToken: null, updatedAt: now })
+      .where(eq(packSharing.packId, packId));
+    await tx
+      .update(packInvites)
+      .set({ status: 'cancelled', respondedAt: now })
+      .where(and(eq(packInvites.packId, packId), eq(packInvites.status, 'pending')));
+    return tx.delete(packMembers).where(eq(packMembers.packId, packId)).returning();
+  });
 
   if (removed.length === 0) return { removedCount: 0, notifications: [] };
   const owner = await loadPerson(userId);
