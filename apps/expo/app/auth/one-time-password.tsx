@@ -189,6 +189,19 @@ export default function OneTimePasswordScreen() {
                 {email}
               </Text>
             </Text>
+            {mode === 'verification' ? (
+              <View className="items-center">
+                <Button
+                  variant="text"
+                  size="sm"
+                  onPress={() => router.back()}
+                  disabled={isLoading}
+                  testID={testIds.verifyEmail.wrongEmailBtn}
+                >
+                  <Text>{t('auth.wrongEmail')}</Text>
+                </Button>
+              </View>
+            ) : null}
           </View>
           <View className="flex-row justify-between gap-2 py-3">
             {codeValues.map((value, index) => (
@@ -242,16 +255,6 @@ export default function OneTimePasswordScreen() {
             <Text>{t('auth.continue')}</Text>
           )}
         </Button>
-        {mode === 'verification' ? (
-          <Button
-            variant="text"
-            onPress={() => router.back()}
-            disabled={isLoading}
-            testID={testIds.verifyEmail.wrongEmailBtn}
-          >
-            <Text>{t('auth.wrongEmail')}</Text>
-          </Button>
-        ) : null}
       </KeyboardAwareScrollView>
       <AlertAnchor ref={alertRef} />
     </>
