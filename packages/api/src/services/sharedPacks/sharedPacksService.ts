@@ -424,6 +424,7 @@ type InviteForResponse = {
   packId: string;
   role: PackMemberRole;
   invitedByUserId: string;
+  invitedUserId: string | null;
   packOwnerId: string;
   packName: string;
 };
@@ -433,10 +434,16 @@ const inviteForResponseColumns = Object.freeze({
   packId: packInvites.packId,
   role: packInvites.role,
   invitedByUserId: packInvites.invitedByUserId,
+  invitedUserId: packInvites.invitedUserId,
   packOwnerId: packs.userId,
   packName: packs.name,
 });
 
+/**
+ * Moves a pending invite to its answer. Only one caller can win: the update is
+ * conditional on the invite still being pending, and the return value says
+ * whether this call was the one that changed it.
+ */
 async function markInvite({
   inviteId,
   status,
@@ -445,16 +452,35 @@ async function markInvite({
   inviteId: string;
   status: 'accepted' | 'declined';
   userId: string;
-}) {
+}): Promise<boolean> {
   const db = createDb();
-  await db
+  const claimed = await db
     .tag('sharedPacks.respondToInvite')
     .update(packInvites)
     .set({ status, respondedAt: new Date(), invitedUserId: userId })
-    .where(and(eq(packInvites.id, inviteId), eq(packInvites.status, 'pending')));
+    .where(and(eq(packInvites.id, inviteId), eq(packInvites.status, 'pending')))
+    .returning({ id: packInvites.id });
+  return claimed.length > 0;
 }
 
-/** Joins the invite's pack, marks it accepted and tells the inviter. */
+/** Puts a claimed invite back the way it was when joining the pack failed. */
+async function releaseInvite(invite: InviteForResponse) {
+  const db = createDb();
+  await db
+    .tag('sharedPacks.releaseInvite')
+    .update(packInvites)
+    .set({ status: 'pending', respondedAt: null, invitedUserId: invite.invitedUserId })
+    .where(and(eq(packInvites.id, invite.id), eq(packInvites.status, 'accepted')));
+}
+
+const inviteGone = () =>
+  new SharedPackError({
+    message: 'This invite is no longer available.',
+    httpStatus: 404,
+    code: 'INVITE_NOT_FOUND',
+  });
+
+/** Claims the invite, joins its pack and tells the inviter. */
 async function acceptResolvedInvite({
   invite,
   userId,
@@ -466,8 +492,19 @@ async function acceptResolvedInvite({
     await markInvite({ inviteId: invite.id, status: 'accepted', userId });
     return { packId: invite.packId, role: 'owner', notifications: [] };
   }
-  const { role, added } = await addMember({ packId: invite.packId, userId, role: invite.role });
-  await markInvite({ inviteId: invite.id, status: 'accepted', userId });
+  // Claim before joining: an invite is single-use, so when two people open the
+  // same link at once only the one whose claim lands gets in.
+  if (!(await markInvite({ inviteId: invite.id, status: 'accepted', userId }))) {
+    throw inviteGone();
+  }
+  let joined: { role: PackMemberRole; added: boolean };
+  try {
+    joined = await addMember({ packId: invite.packId, userId, role: invite.role });
+  } catch (error) {
+    await releaseInvite(invite);
+    throw error;
+  }
+  const { role, added } = joined;
 
   const notifications: SharedPackNotification[] = [];
   if (added && invite.invitedByUserId !== userId) {
@@ -513,13 +550,7 @@ async function findMyPendingInvite({
       ),
     )
     .limit(1);
-  if (!invite) {
-    throw new SharedPackError({
-      message: 'This invite is no longer available.',
-      httpStatus: 404,
-      code: 'INVITE_NOT_FOUND',
-    });
-  }
+  if (!invite) throw inviteGone();
   return invite;
 }
 
