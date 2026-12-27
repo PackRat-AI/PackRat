@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { nodeEnv } from '@packrat/env/node';
 
@@ -70,17 +70,32 @@ await run(['adb', 'shell', 'input', 'keyevent', 'KEYCODE_BACK'], { allowFailure:
 await run(['adb', 'shell', 'input', 'keyevent', 'KEYCODE_BACK'], { allowFailure: true });
 // Maestro writes evaluated commands, including the typed test password, into maestro.log and
 // commands-*.json. The debug folder is uploaded as an artifact, so scrub it whether or not the
-// suite passes.
+// suite passes. JSON files carry the escaped form, so both forms are replaced. A file that
+// cannot be scrubbed is deleted, so the upload never carries an unredacted copy.
 async function redactSecrets({ dir, secrets }: { dir: string; secrets: string[] }) {
-  const values = secrets.filter((value) => value.length > 0);
+  const values = [
+    ...new Set(
+      secrets
+        .filter((value) => value.length > 0)
+        .flatMap((value) => [value, JSON.stringify(value).slice(1, -1)]),
+    ),
+  ];
   if (values.length === 0) return;
   const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => []);
   for (const entry of entries) {
     if (!entry.isFile() || entry.name.endsWith('.png')) continue;
     const path = join(entry.parentPath, entry.name);
-    const content = await readFile(path, 'utf8');
-    const redacted = values.reduce((text, value) => text.split(value).join('[REDACTED]'), content);
-    if (redacted !== content) await writeFile(path, redacted);
+    try {
+      const content = await readFile(path, 'utf8');
+      const redacted = values.reduce(
+        (text, value) => text.split(value).join('[REDACTED]'),
+        content,
+      );
+      if (redacted !== content) await writeFile(path, redacted);
+    } catch (error) {
+      console.error(`Could not redact ${path}; deleting it before upload.`, error);
+      await rm(path, { force: true });
+    }
   }
 }
 
