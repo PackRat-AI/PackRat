@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   admin: vi.fn(() => ({ id: 'admin' })),
   bearer: vi.fn(() => ({ id: 'bearer' })),
+  emailOTP: vi.fn(() => ({ id: 'email-otp' })),
   betterAuth: vi.fn((_options: { secondaryStorage?: SecondaryStorage }) => ({ handler: vi.fn() })),
   createConnection: vi.fn(() => ({ db: true })),
   drizzleAdapter: vi.fn(() => ({ adapter: true })),
@@ -54,6 +55,7 @@ vi.mock('better-auth', () => ({
 vi.mock('better-auth/plugins', () => ({
   admin: mocks.admin,
   bearer: mocks.bearer,
+  emailOTP: mocks.emailOTP,
   jwt: mocks.jwt,
 }));
 
@@ -108,6 +110,27 @@ describe('getAuth session storage config', () => {
       }),
     );
     expect(mocks.oauthProvider).toHaveBeenCalled();
+  });
+});
+
+describe('getAuth email verification config', () => {
+  it('requires a verified email for email sign-up and sign-in, sending a code', async () => {
+    await getAuth({ ...makeEnv(), PACKRAT_API_URL: 'https://verify.example.test' });
+
+    expect(mocks.betterAuth).toHaveBeenCalledWith(
+      expect.objectContaining({
+        emailAndPassword: expect.objectContaining({ requireEmailVerification: true }),
+        emailVerification: {
+          sendOnSignUp: true,
+          sendOnSignIn: true,
+          autoSignInAfterVerification: true,
+        },
+        disabledPaths: expect.arrayContaining(['/sign-in/email-otp']),
+      }),
+    );
+    expect(mocks.emailOTP).toHaveBeenCalledWith(
+      expect.objectContaining({ otpLength: 6, overrideDefaultEmailVerification: true }),
+    );
   });
 });
 

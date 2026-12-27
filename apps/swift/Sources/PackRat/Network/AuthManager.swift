@@ -27,6 +27,13 @@ struct SignInResult {
     var appleUserID: String?
 }
 
+/// What an email sign-up came back with.
+enum RegistrationOutcome: Equatable {
+    case signedIn
+    /// No session yet: a code was emailed to this address.
+    case verificationRequired(email: String)
+}
+
 /// Thrown when re-authentication locked to one account came back as another.
 /// Nothing has been applied; the caller asks before switching.
 struct SignInAccountMismatch: Error {
@@ -334,9 +341,10 @@ final class AuthManager {
     /// Better Auth requires a `name` field; we synthesize it from
     /// firstName + lastName and also pass each piece through the
     /// `additionalFields` config exposed by `auth.config.ts`.
-    /// `requireEmailVerification` is `false`, so this returns a session
-    /// immediately and the user is signed in.
-    func register(email: String, password: String, firstName: String, lastName: String) async throws {
+    /// Email sign-ups must verify their address, so the server answers with no
+    /// session and emails a six-digit code; finish with `verifyEmail`.
+    @discardableResult
+    func register(email: String, password: String, firstName: String, lastName: String) async throws -> RegistrationOutcome {
         struct RegisterBody: Encodable {
             let email: String
             let password: String
@@ -370,6 +378,38 @@ final class AuthManager {
         )
         let response: RegisterResponse = try await sendSignIn(endpoint, path: "sign-up/email")
 
+        guard let token = response.token, !token.isEmpty else {
+            AuthTelemetry.breadcrumb("Sign-up awaiting email verification")
+            return .verificationRequired(email: email)
+        }
+        let result = SignInResult(
+            user: response.user,
+            token: token,
+            method: .email,
+            isNewAccount: true
+        )
+        try await MainActor.run { try commitSignIn(result, expecting: nil) }
+        verifySessionPersisted(path: "sign-up/email")
+        return .signedIn
+    }
+
+    /// Finishes an email sign-up with the six-digit code. The server signs the
+    /// account in on a correct code.
+    func verifyEmail(email: String, code: String) async throws {
+        struct VerifyBody: Encodable { let email: String; let otp: String }
+        struct VerifyResponse: Decodable {
+            let token: String?
+            let user: User
+        }
+
+        let endpoint = Endpoint(
+            .post,
+            "/api/auth/email-otp/verify-email",
+            body: VerifyBody(email: email, otp: code),
+            requiresAuth: false
+        )
+        let response: VerifyResponse = try await sendSignIn(endpoint, path: "email-otp/verify-email")
+
         let result = SignInResult(
             user: response.user,
             token: Self.sessionToken(from: response.token),
@@ -377,7 +417,21 @@ final class AuthManager {
             isNewAccount: true
         )
         try await MainActor.run { try commitSignIn(result, expecting: nil) }
-        verifySessionPersisted(path: "sign-up/email")
+        verifySessionPersisted(path: "email-otp/verify-email")
+    }
+
+    /// Emails a fresh verification code; the previous one stops working.
+    func resendVerificationCode(email: String) async throws {
+        struct ResendBody: Encodable { let email: String; let type: String }
+        struct ResendResponse: Decodable { let success: Bool? }
+
+        let endpoint = Endpoint(
+            .post,
+            "/api/auth/email-otp/send-verification-otp",
+            body: ResendBody(email: email, type: "email-verification"),
+            requiresAuth: false
+        )
+        let _: ResendResponse = try await sendSignIn(endpoint, path: "email-otp/send-verification-otp")
     }
 
     func requestPasswordReset(email: String) async throws {
@@ -784,6 +838,7 @@ final class AuthManager {
            (400...499).contains(statusCode), statusCode != 429 { return }
         if case PackRatError.unauthorized = error { return }
         if case PackRatError.notFound = error { return }
+        if case PackRatError.auth = error { return }
         SentrySDK.capture(error: error) { scope in
             scope.setTag(value: "auth", key: "subsystem")
             scope.setTag(value: path, key: "auth_path")

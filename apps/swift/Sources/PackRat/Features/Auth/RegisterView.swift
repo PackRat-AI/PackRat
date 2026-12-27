@@ -14,6 +14,9 @@ struct RegisterView: View {
     @State private var confirmPassword = ""
     @State private var isLoading = false
     @State private var error: String?
+    /// Set once the server has emailed a code; the form stays underneath so
+    /// "Wrong email?" returns to it filled in.
+    @State private var verifyingEmail: String?
 
     private var passwordMismatch: Bool {
         !confirmPassword.isEmpty && password != confirmPassword
@@ -25,6 +28,14 @@ struct RegisterView: View {
     }
 
     var body: some View {
+        if let verifyingEmail {
+            VerifyEmailView(email: verifyingEmail, onWrongEmail: { self.verifyingEmail = nil })
+        } else {
+            form
+        }
+    }
+
+    private var form: some View {
         authContainer {
             VStack(spacing: 24) {
                 AuthHeader(title: "Create Account", subtitle: "Save packs, trips, and gear across devices.", symbol: "person.crop.circle.badge.plus")
@@ -156,12 +167,15 @@ struct RegisterView: View {
         Task {
             defer { isLoading = false }
             do {
-                try await authManager.register(
-                    email: email,
+                let outcome = try await authManager.register(
+                    email: email.trimmingCharacters(in: .whitespaces),
                     password: password,
                     firstName: firstName,
                     lastName: lastName
                 )
+                if case let .verificationRequired(address) = outcome {
+                    verifyingEmail = address
+                }
             } catch {
                 self.error = error.localizedDescription
             }

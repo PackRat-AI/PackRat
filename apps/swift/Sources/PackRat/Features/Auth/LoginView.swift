@@ -11,8 +11,19 @@ struct LoginView: View {
     @State private var password = ""
     @State private var isLoading = false
     @State private var error: String?
+    /// Set when the account has not verified its email yet; the server has
+    /// just emailed it a fresh code.
+    @State private var verifyingEmail: String?
 
     var body: some View {
+        if let verifyingEmail {
+            VerifyEmailView(email: verifyingEmail, onWrongEmail: { self.verifyingEmail = nil })
+        } else {
+            form
+        }
+    }
+
+    private var form: some View {
         authContainer {
             VStack(spacing: 22) {
                 AuthHeader(title: "Sign In", subtitle: "Access your packs, trips, and saved gear.", symbol: "backpack.fill")
@@ -101,6 +112,8 @@ struct LoginView: View {
             defer { isLoading = false }
             do {
                 try await authManager.login(email: email, password: password)
+            } catch PackRatError.auth(.emailNotVerified) {
+                verifyingEmail = email.trimmingCharacters(in: .whitespaces)
             } catch {
                 self.error = error.localizedDescription
             }

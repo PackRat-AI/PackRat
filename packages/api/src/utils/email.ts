@@ -25,7 +25,7 @@ export async function sendEmail({
   });
 }
 
-// Send a verification code email
+// Send the sign-up verification code
 export async function sendVerificationCodeEmail({
   to,
   code,
@@ -35,20 +35,19 @@ export async function sendVerificationCodeEmail({
 }): Promise<void> {
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h2>Verify Your Email Address</h2>
-      <p>Thank you for signing up for PackRat! Please verify your email address by entering the code below:</p>
-      <div style="text-align: center; margin: 30px 0;">
-        <div style="background-color: #f4f4f4; padding: 15px; font-size: 24px; letter-spacing: 5px; font-weight: bold;">
+      <p>Your PackRat verification code is:</p>
+      <div style="text-align: center; margin: 24px 0;">
+        <div style="background-color: #f4f4f4; padding: 16px; font-size: 32px; letter-spacing: 8px; font-weight: bold;">
           ${code}
         </div>
       </div>
-      <p>This code will expire in 24 hours.</p>
-      <p>If you didn't create an account with us, you can safely ignore this email.</p>
-      <p>Best regards,<br>The PackRat Team</p>
+      <p>Enter it in PackRat to finish creating your account. The code expires in 15 minutes.</p>
+      <p>If you didn't sign up for PackRat, you can ignore this email.</p>
     </div>
   `;
+  const text = `Your PackRat verification code is ${code}.\n\nEnter it in PackRat to finish creating your account. The code expires in 15 minutes.\n\nIf you didn't sign up for PackRat, you can ignore this email.`;
 
-  await sendEmail({ to, subject: 'Verify Your PackRat Account', html });
+  await sendEmail({ to, subject: `${code} is your PackRat verification code`, html, text });
 }
 
 // Send a password reset email

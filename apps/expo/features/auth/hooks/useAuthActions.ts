@@ -250,6 +250,19 @@ export function useAuthActions() {
     });
     try {
       const { data, error } = await authClient.signIn.email({ email, password });
+      if (error?.code === 'EMAIL_NOT_VERIFIED') {
+        // The server has just emailed a fresh code; finish on the code screen.
+        Sentry.addBreadcrumb({
+          category: 'auth',
+          message: 'Email sign in awaiting verification',
+          level: 'info',
+        });
+        router.push({
+          pathname: '/auth/one-time-password',
+          params: { email, mode: 'verification' },
+        });
+        return false;
+      }
       if (error) throw toAuthError({ source: error, fallback: 'Sign in failed' });
       Sentry.addBreadcrumb({ category: 'auth', message: 'Email sign in succeeded', level: 'info' });
       return await completeSignIn({
@@ -521,13 +534,13 @@ export function useAuthActions() {
     }
   };
 
-  const verifyEmail = async ({ token }: { _email?: string; token: string }) => {
+  const verifyEmail = async ({ email, code }: { email: string; code: string }) => {
     Sentry.addBreadcrumb({
       category: 'auth',
       message: 'Email verification submitted',
       level: 'info',
     });
-    const { data, error } = await authClient.verifyEmail({ query: { token } });
+    const { data, error } = await authClient.emailOtp.verifyEmail({ email, otp: code });
     if (error) {
       const err = toAuthError({ source: error, fallback: 'Email verification failed' });
       Sentry.captureException(err, {
@@ -554,9 +567,9 @@ export function useAuthActions() {
       level: 'info',
       data: { emailDomain: email.split('@')[1] },
     });
-    const { error } = await authClient.sendVerificationEmail({
+    const { error } = await authClient.emailOtp.sendVerificationOtp({
       email,
-      callbackURL: 'packrat://verify-email',
+      type: 'email-verification',
     });
     if (error) {
       const err = toAuthError({ source: error, fallback: 'Failed to resend verification email' });

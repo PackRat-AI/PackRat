@@ -26,6 +26,7 @@
     "check-types": "tsc --noEmit",
     "check-types-watch": "tsc --noEmit --watch",
     "db:generate": "drizzle-kit generate --config=drizzle.config.ts",
+    "db:grandfather-email-verification": "bun run ./src/db/grandfather-email-verification.ts",
     "db:migrate": "bun run ./migrate.ts",
     "db:seed": "bun run ./src/db/seed.ts",
     "db:seed:dev": "bun run ./src/db/seed-dev.ts",

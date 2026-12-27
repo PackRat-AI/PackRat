@@ -37,6 +37,10 @@ export const testIds = Object.freeze({
     section: (id: string) => `home:section-${id}`,
     row: (id: string) => `home:row-${id}`,
   }),
+  // ── Email verification code ───────────────────────────────────────────────
+  verifyEmail: Object.freeze({
+    wrongEmailBtn: 'verify-email:wrong-email',
+  }),
   // ── Re-auth (sign in to sync) ─────────────────────────────────────────────
   reauth: Object.freeze({
     sheet: 'reauth:sheet',

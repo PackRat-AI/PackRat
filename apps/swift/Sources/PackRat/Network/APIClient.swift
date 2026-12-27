@@ -387,7 +387,11 @@ actor APIClient {
         guard let http = response as? HTTPURLResponse else { throw PackRatError.unknown }
         if (200...299).contains(http.statusCode) { return }
 
-        let message = APIErrorBody.decodeMessage(from: data)
+        let body = try? JSONDecoder().decode(APIErrorBody.self, from: data)
+        if let code = body?.code.flatMap(AuthErrorCode.init(rawValue:)) {
+            throw PackRatError.auth(code)
+        }
+        let message = body?.displayMessage
 
         switch http.statusCode {
         // A 401 on a sign-in attempt means "wrong credentials", not "your
