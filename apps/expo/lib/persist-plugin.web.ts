@@ -12,7 +12,13 @@ import AsyncStorage from 'expo-app/lib/asyncStorage';
 // tables return the initial value here, matching native.
 class WebPersistPlugin extends ObservablePersistAsyncStorage {
   override getTable(table: string, init: object) {
-    const isSaved = typeof window !== 'undefined' && window.localStorage.getItem(table) !== null;
+    let isSaved = false;
+    try {
+      isSaved = typeof window !== 'undefined' && window.localStorage.getItem(table) !== null;
+    } catch {
+      // Storage blocked by browser policy (SecurityError): treat the table as never saved.
+      return init;
+    }
     return isSaved ? super.getTable(table, init) : init;
   }
 }
