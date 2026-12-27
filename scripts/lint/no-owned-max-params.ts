@@ -68,6 +68,9 @@ const EXCLUDED_FILES = new Set([
   // Android drop-in for @expo/react-native-action-sheet: showActionSheetWithOptions must keep
   // the library's positional (options, callback) signature so call sites are unchanged.
   'packages/ui/src/action-sheet.android.tsx',
+  // Overrides Legend State's ObservablePersistAsyncStorage.getTable(table, init); the override
+  // must keep the base class's positional signature.
+  'apps/expo/lib/persist-plugin.web.ts',
   // TanStack Query's `retry` option is called as (failureCount, error); this hook's
   // retry stops on a pack that is private or deleted, so it needs both.
   'apps/expo/features/packs/hooks/usePackDetailsFromApi.ts',
