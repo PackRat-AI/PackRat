@@ -437,6 +437,11 @@ const inviteForResponseColumns = Object.freeze({
   packName: packs.name,
 });
 
+/**
+ * Moves a pending invite to its answer. Only one caller can win: the update is
+ * conditional on the invite still being pending, and the return value says
+ * whether this call was the one that changed it.
+ */
 async function markInvite({
   inviteId,
   status,
@@ -445,29 +450,87 @@ async function markInvite({
   inviteId: string;
   status: 'accepted' | 'declined';
   userId: string;
-}) {
+}): Promise<boolean> {
   const db = createDb();
-  await db
+  const claimed = await db
     .tag('sharedPacks.respondToInvite')
     .update(packInvites)
     .set({ status, respondedAt: new Date(), invitedUserId: userId })
-    .where(and(eq(packInvites.id, inviteId), eq(packInvites.status, 'pending')));
+    .where(and(eq(packInvites.id, inviteId), eq(packInvites.status, 'pending')))
+    .returning();
+  return claimed.length > 0;
 }
 
-/** Joins the invite's pack, marks it accepted and tells the inviter. */
-async function acceptResolvedInvite({
+/**
+ * Claims a pending invite and joins its pack in one transaction. The claim only
+ * lands while the invite is still pending, so when two people open the same
+ * link at once one of them gets in. If adding the member fails, the claim rolls
+ * back with it: the invite stays pending, and a Stop Sharing that ran meanwhile
+ * still cancels it. Returns null when someone else's claim landed first.
+ */
+async function claimInviteAndJoin({
   invite,
   userId,
 }: {
   invite: InviteForResponse;
   userId: string;
+}): Promise<{ role: PackMemberRole; added: boolean } | null> {
+  const db = createDb();
+  return db.transaction(async (tx) => {
+    const claimed = await tx
+      .update(packInvites)
+      .set({ status: 'accepted', respondedAt: new Date(), invitedUserId: userId })
+      .where(and(eq(packInvites.id, invite.id), eq(packInvites.status, 'pending')))
+      .returning();
+    if (claimed.length === 0) return null;
+
+    const [inserted] = await tx
+      .insert(packMembers)
+      .values({ id: crypto.randomUUID(), packId: invite.packId, userId, role: invite.role })
+      .onConflictDoNothing({ target: [packMembers.packId, packMembers.userId] })
+      .returning();
+    if (inserted) return { role: inserted.role, added: true };
+    const [existing] = await tx
+      .select({ role: packMembers.role })
+      .from(packMembers)
+      .where(and(eq(packMembers.packId, invite.packId), eq(packMembers.userId, userId)))
+      .limit(1);
+    return { role: existing?.role ?? invite.role, added: false };
+  });
+}
+
+const joinLinkGone = () =>
+  new SharedPackError({
+    message: 'This link no longer works.',
+    httpStatus: 404,
+    code: 'JOIN_LINK_NOT_FOUND',
+  });
+
+const inviteGone = () =>
+  new SharedPackError({
+    message: 'This invite is no longer available.',
+    httpStatus: 404,
+    code: 'INVITE_NOT_FOUND',
+  });
+
+/** Claims the invite, joins its pack and tells the inviter. */
+async function acceptResolvedInvite({
+  invite,
+  userId,
+  gone,
+}: {
+  invite: InviteForResponse;
+  userId: string;
+  /** The refusal to give when someone else's claim landed first. */
+  gone: () => SharedPackError;
 }): Promise<WithNotifications<{ packId: string; role: PackRole }>> {
   if (invite.packOwnerId === userId) {
     await markInvite({ inviteId: invite.id, status: 'accepted', userId });
     return { packId: invite.packId, role: 'owner', notifications: [] };
   }
-  const { role, added } = await addMember({ packId: invite.packId, userId, role: invite.role });
-  await markInvite({ inviteId: invite.id, status: 'accepted', userId });
+  const joined = await claimInviteAndJoin({ invite, userId });
+  if (!joined) throw gone();
+  const { role, added } = joined;
 
   const notifications: SharedPackNotification[] = [];
   if (added && invite.invitedByUserId !== userId) {
@@ -513,13 +576,7 @@ async function findMyPendingInvite({
       ),
     )
     .limit(1);
-  if (!invite) {
-    throw new SharedPackError({
-      message: 'This invite is no longer available.',
-      httpStatus: 404,
-      code: 'INVITE_NOT_FOUND',
-    });
-  }
+  if (!invite) throw inviteGone();
   return invite;
 }
 
@@ -529,7 +586,11 @@ export async function acceptInvite(args: {
   email: string;
 }): Promise<WithNotifications<{ packId: string }>> {
   const invite = await findMyPendingInvite(args);
-  const { packId, notifications } = await acceptResolvedInvite({ invite, userId: args.userId });
+  const { packId, notifications } = await acceptResolvedInvite({
+    invite,
+    userId: args.userId,
+    gone: inviteGone,
+  });
   return { packId, notifications };
 }
 
@@ -539,7 +600,10 @@ export async function declineInvite(args: {
   email: string;
 }): Promise<void> {
   const invite = await findMyPendingInvite(args);
-  await markInvite({ inviteId: invite.id, status: 'declined', userId: args.userId });
+  // A decline that loses to an accept that landed first is not a decline.
+  if (!(await markInvite({ inviteId: invite.id, status: 'declined', userId: args.userId }))) {
+    throw inviteGone();
+  }
 }
 
 /**
@@ -586,14 +650,8 @@ export async function joinWithToken({
       ),
     )
     .limit(1);
-  if (!invite) {
-    throw new SharedPackError({
-      message: 'This link no longer works.',
-      httpStatus: 404,
-      code: 'JOIN_LINK_NOT_FOUND',
-    });
-  }
-  return acceptResolvedInvite({ invite, userId });
+  if (!invite) throw joinLinkGone();
+  return acceptResolvedInvite({ invite, userId, gone: joinLinkGone });
 }
 
 // ── Members sheet ────────────────────────────────────────────────────────────

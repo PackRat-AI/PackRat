@@ -7,7 +7,9 @@ const mocks = vi.hoisted(() => {
   const calls: { label: string; method: string; args: unknown[] }[] = [];
   const next = (label: string) => {
     const queue = results.get(label) ?? [];
-    return Promise.resolve(queue.length > 1 ? queue.shift() : (queue[0] ?? []));
+    const value = queue.length > 1 ? queue.shift() : (queue[0] ?? []);
+    // A queued Error makes that query fail, for testing what happens on a DB error.
+    return value instanceof Error ? Promise.reject(value) : Promise.resolve(value);
   };
   const chain = (label: string): unknown =>
     new Proxy(
@@ -30,6 +32,24 @@ const mocks = vi.hoisted(() => {
     {
       get(_target, prop) {
         if (prop === 'tag') return (label: string) => chain(label);
+        // Queries inside a transaction are untagged; they share the 'tx' queue,
+        // resolving in call order. A failed query rejects the whole callback.
+        if (prop === 'transaction') {
+          return (fn: (tx: unknown) => Promise<unknown>) =>
+            fn(
+              new Proxy(
+                {},
+                {
+                  get(_t, txProp) {
+                    return (...args: unknown[]) => {
+                      calls.push({ label: 'tx', method: String(txProp), args });
+                      return chain('tx');
+                    };
+                  },
+                },
+              ),
+            );
+        }
         // Untagged builders only appear as subqueries, which are never awaited.
         return (...args: unknown[]) => {
           calls.push({ label: 'untagged', method: String(prop), args });
@@ -329,21 +349,15 @@ describe('invite lifecycle', () => {
 
   it('accepting joins the pack, marks the invite accepted and tells the inviter', async () => {
     when('sharedPacks.findMyInvite', [invite()]);
-    when('sharedPacks.addMember', [{ role: 'editor' }]);
+    // The claim, then the member insert, inside one transaction.
+    when('tx', [{ id: 'i1' }], [{ role: 'editor' }]);
     when('sharedPacks.loadPeople', [person('u2', 'Ana')]);
 
     const result = await acceptInvite({ inviteId: 'i1', userId: 'u2', email: 'a@b.co' });
 
     expect(result.packId).toBe('p1');
-    expect(argsOf('sharedPacks.addMember', 'values')[0]).toMatchObject({
-      packId: 'p1',
-      userId: 'u2',
-      role: 'editor',
-    });
-    expect(argsOf('sharedPacks.respondToInvite', 'set')[0]).toMatchObject({
-      status: 'accepted',
-      invitedUserId: 'u2',
-    });
+    expect(argsOf('tx', 'set')[0]).toMatchObject({ status: 'accepted', invitedUserId: 'u2' });
+    expect(argsOf('tx', 'values')[0]).toMatchObject({ packId: 'p1', userId: 'u2', role: 'editor' });
     expect(result.notifications).toEqual([
       {
         kind: 'push',
@@ -359,17 +373,28 @@ describe('invite lifecycle', () => {
 
   it('accepting a pack I already belong to keeps my role and notifies no one', async () => {
     when('sharedPacks.findMyInvite', [invite()]);
-    when('sharedPacks.addMember', []);
-    when('sharedPacks.getMemberRole', [{ role: 'viewer' }]);
+    when('tx', [{ id: 'i1' }], [], [{ role: 'viewer' }]);
     const result = await acceptInvite({ inviteId: 'i1', userId: 'u2', email: 'a@b.co' });
     expect(result.notifications).toEqual([]);
   });
 
   it('declining marks the invite declined without joining', async () => {
     when('sharedPacks.findMyInvite', [invite()]);
+    when('sharedPacks.respondToInvite', [{ id: 'i1' }]);
     await declineInvite({ inviteId: 'i1', userId: 'u2', email: 'a@b.co' });
     expect(argsOf('sharedPacks.respondToInvite', 'set')[0]).toMatchObject({ status: 'declined' });
-    expect(argsOf('sharedPacks.addMember', 'values')).toHaveLength(0);
+    expect(argsOf('tx', 'values')).toHaveLength(0);
+  });
+
+  it('declining an invite an accept claimed first is a 404, not a success', async () => {
+    when('sharedPacks.findMyInvite', [invite()]);
+    when('sharedPacks.respondToInvite', []);
+    expect(await refusal(declineInvite({ inviteId: 'i1', userId: 'u2', email: 'a@b.co' }))).toEqual(
+      {
+        httpStatus: 404,
+        code: 'INVITE_NOT_FOUND',
+      },
+    );
   });
 
   it('cancelling a pending invite marks it cancelled', async () => {
@@ -416,11 +441,33 @@ describe('joinWithToken', () => {
 
   it('accepts an emailed invite token', async () => {
     when('sharedPacks.findInviteByToken', [invite({ role: 'viewer' })]);
-    when('sharedPacks.addMember', [{ role: 'viewer' }]);
+    when('tx', [{ id: 'i1' }], [{ role: 'viewer' }]);
     const result = await joinWithToken({ token: 't', userId: 'u2' });
     expect(result).toMatchObject({ packId: 'p1', role: 'viewer' });
-    expect(argsOf('sharedPacks.respondToInvite', 'set')[0]).toMatchObject({ status: 'accepted' });
+    expect(argsOf('tx', 'set')[0]).toMatchObject({ status: 'accepted' });
     expect(result.notifications).toHaveLength(1);
+  });
+
+  it('lets only one person in when two open the same emailed invite at once', async () => {
+    // Both requests found the invite pending; the second one's claim changes no row.
+    when('sharedPacks.findInviteByToken', [invite()]);
+    when('tx', []);
+    expect(await refusal(joinWithToken({ token: 't', userId: 'u3' }))).toEqual({
+      httpStatus: 404,
+      code: 'JOIN_LINK_NOT_FOUND',
+    });
+    expect(argsOf('tx', 'values')).toHaveLength(0);
+  });
+
+  it('a failed join fails the whole claim, so the invite is not consumed', async () => {
+    const failure = new Error('connection reset');
+    when('sharedPacks.findInviteByToken', [invite()]);
+    when('tx', [{ id: 'i1' }], failure);
+    expect(await joinWithToken({ token: 't', userId: 'u2' }).catch((e: unknown) => e)).toBe(
+      failure,
+    );
+    // Claim and insert ran in the same transaction; nothing was written outside it.
+    expect(mocks.calls.filter((c) => c.method === 'update' && c.label !== 'tx')).toEqual([]);
   });
 
   it('is a 404 once the link is reset or turned off', async () => {
