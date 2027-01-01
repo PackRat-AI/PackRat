@@ -352,8 +352,10 @@ jobs:
 
       # ── Artifacts & cleanup ────────────────────────────────────────────────
 
+      # Maestro logs carry the typed test password. The run script writes redaction-ok only
+      # after scrubbing every log, so nothing uploads if redaction did not finish.
       - name: Upload test results
-        if: always()
+        if: always() && hashFiles('test-results/redaction-ok') != ''
         uses: actions/upload-artifact@v7
         with:
           name: android-e2e-results
@@ -361,7 +363,7 @@ jobs:
           retention-days: 30
 
       - name: Upload Maestro screenshots and videos on failure
-        if: failure()
+        if: failure() && hashFiles('test-results/redaction-ok') != ''
         uses: actions/upload-artifact@v7
         with:
           name: android-e2e-failure-artifacts
